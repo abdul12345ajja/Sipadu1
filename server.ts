@@ -1,0 +1,671 @@
+import 'dotenv/config';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import QRCode from 'qrcode';
+import { FriendlyApiError } from './src/utils/apiClient.ts';
+import { toClientFriendlyError } from './src/utils/geminiHelpers.ts';
+import { convertStaticQrisToDynamic } from './src/utils/qrisDynamic.ts';
+import {
+  extractCpFromUploadedFileServer,
+  runEkstrakurikulerStage1Server,
+  runEkstrakurikulerStage2Server,
+  runKokurikulerStage1Server,
+  runKokurikulerStage2Server,
+  runStage1Server,
+  runStage3BankSoalPgServer,
+  runStage3IsianUraianServer,
+  runStage3MetaServer,
+  runStage3RaporDanRefleksiServer,
+  runStage4AdministrasiPelengkapServer,
+  runUnitEvaluasiMandiriServer,
+  runUnitMateriLkpdCoreServer,
+  runUnitModulAjarServer,
+} from './server/geminiBackend.ts';
+import { checkReceiptPaymentStatus, isValidPaymentSku } from './server/paymentPricing.ts';
+import { lookupSchoolByNpsn } from './server/npsnLookup.ts';
+import { loginAccount, registerAccount, verifyBearerSession } from './server/authService.ts';
+import { defaultCpnsDb } from './server/cpnsDatabase.ts';
+import {
+  adminGenerateToken,
+  adminListRecords,
+  checkCpnsOrderStatus,
+  CPNS_PACKAGES,
+  createCpnsOrder,
+  finishCpnsExamSession,
+  getAdminAuthStatus,
+  loginAdminTokenConsole,
+  recordCpnsViolation,
+  redeemSipaduAdminToken,
+  registerOrLoginCpnsUser,
+  saveCpnsExamAnswer,
+  selectManualCpnsPayment,
+  setupInitialAdminPassword,
+  startCpnsExamSession,
+  validateCpnsTokenForUser,
+  verifyAdminBearer,
+  verifyCpnsBearerSession,
+} from './server/cpnsService.ts';
+import {
+  approveQrisBriByApproveToken,
+  approveQrisBriTransactionByAdmin,
+  checkBriTransactionStatus,
+  confirmBuyerTransfer,
+  createBriTransaction,
+  getEffectiveStaticQrisConfig,
+  resolveWaRedirectUrl,
+  saveAdminStaticQrisConfig,
+  updateBriTransactionContact,
+} from './server/qrisBriService.ts';
+import { renderApproveErrorHtml, renderApproveSuccessHtml } from './api/approve.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PORT = Number(process.env.PORT) || 3000;
+
+function sendApiError(res: Response, err: unknown) {
+  const friendly = toClientFriendlyError(err);
+  const status = friendly.status >= 400 ? friendly.status : friendly.status === 0 ? 502 : 500;
+  res.status(status).json({
+    ok: false,
+    error: friendly.message,
+    errorType: friendly.errorType,
+    technicalDetail: friendly.technicalDetail,
+    retryable: friendly.isRetryable,
+  });
+}
+
+function handleJsonRoute<T>(
+  handler: (req: Request) => Promise<T>
+): (req: Request, res: Response) => Promise<void> {
+  return async (req: Request, res: Response) => {
+    try {
+      const data = await handler(req);
+      res.status(200).json({ ok: true, data });
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  };
+}
+
+async function startServer() {
+  const app = express();
+
+  app.use(express.json({ limit: '12mb' }));
+  app.use(express.urlencoded({ extended: true }));
+
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (err && typeof err === 'object' && 'type' in err) {
+      const expressErr = err as { type?: string; message?: string };
+      if (expressErr.type === 'entity.too.large') {
+        res.status(413).json({
+          ok: false,
+          error: 'Ukuran payload melebihi batas maksimal server (12 MB).',
+          errorType: 'VALIDATION_400',
+          technicalDetail: expressErr.message || 'Payload too large',
+          retryable: false,
+        });
+        return;
+      }
+      if (expressErr.type === 'entity.parse.failed') {
+        res.status(400).json({
+          ok: false,
+          error: 'Format JSON permintaan tidak valid.',
+          errorType: 'VALIDATION_400',
+          technicalDetail: expressErr.message || 'Malformed JSON body',
+          retryable: false,
+        });
+        return;
+      }
+    }
+    if (req.path.startsWith('/api/')) {
+      sendApiError(res, err);
+      return;
+    }
+    next(err);
+  });
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, status: 'healthy' });
+  });
+
+  app.get(
+    '/api/school-npsn',
+    handleJsonRoute((req) => lookupSchoolByNpsn(String(req.query?.npsn ?? '')))
+  );
+
+  app.post(
+    '/api/auth/register',
+    handleJsonRoute(async (req) => registerAccount(req.body ?? {}))
+  );
+
+  app.post(
+    '/api/auth/login',
+    handleJsonRoute(async (req) => loginAccount(req.body ?? {}))
+  );
+
+  app.get(
+    '/api/auth/me',
+    handleJsonRoute(async (req) => ({
+      user: verifyBearerSession(String(req.headers.authorization ?? '')),
+    }))
+  );
+
+  app.post(
+    '/api/gemini/stage1',
+    handleJsonRoute((req) => runStage1Server(req.body?.input))
+  );
+
+  app.post(
+    '/api/gemini/unit-modul',
+    handleJsonRoute((req) => runUnitModulAjarServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/unit-materi-lkpd',
+    handleJsonRoute((req) => runUnitMateriLkpdCoreServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/unit-evaluasi',
+    handleJsonRoute((req) => runUnitEvaluasiMandiriServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/stage3-meta',
+    handleJsonRoute((req) => runStage3MetaServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/stage3-pg',
+    handleJsonRoute((req) => runStage3BankSoalPgServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/stage3-isian-uraian',
+    handleJsonRoute((req) => runStage3IsianUraianServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/stage3-rapor',
+    handleJsonRoute((req) => runStage3RaporDanRefleksiServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/stage4-administrasi',
+    handleJsonRoute((req) => runStage4AdministrasiPelengkapServer(req.body))
+  );
+
+  app.post(
+    '/api/gemini/kokurikuler-stage1',
+    handleJsonRoute((req) => runKokurikulerStage1Server(req.body?.input))
+  );
+
+  app.post(
+    '/api/gemini/kokurikuler-stage2',
+    handleJsonRoute((req) => runKokurikulerStage2Server(req.body?.input, req.body?.stage1))
+  );
+
+  app.post(
+    '/api/gemini/ekstrakurikuler-stage1',
+    handleJsonRoute((req) => runEkstrakurikulerStage1Server(req.body?.input))
+  );
+
+  app.post(
+    '/api/gemini/ekstrakurikuler-stage2',
+    handleJsonRoute((req) => runEkstrakurikulerStage2Server(req.body?.input, req.body?.stage1))
+  );
+
+  app.post(
+    '/api/gemini/extract-cp',
+    handleJsonRoute((req) => extractCpFromUploadedFileServer(req.body))
+  );
+
+  const handleCheckPaymentStatus = handleJsonRoute(async (req) => {
+    const rawOrderId = String(req.body?.merchantOrderId ?? req.query?.merchantOrderId ?? '');
+    if (rawOrderId.startsWith('BRI-')) {
+      const bri = checkBriTransactionStatus(rawOrderId);
+      return {
+        merchantOrderId: bri.id_transaksi,
+        sku: bri.sku,
+        documentId: bri.documentId,
+        unlockedDocumentIds: bri.unlockedDocumentIds,
+        schoolKey: bri.schoolKey,
+        amount: bri.total_bayar,
+        status: bri.status === 'LUNAS' ? 'PAID' : bri.status,
+        statusCode: bri.status === 'LUNAS' ? '00' : bri.status === 'EXPIRED' ? '02' : '01',
+        paidAt: bri.paid_at ?? undefined,
+        subscriptionExpiresAt: bri.subscriptionExpiresAt,
+        reference: bri.id_transaksi,
+        receiptToken: bri.receipt_token ?? undefined,
+        statusMessage:
+          bri.status === 'LUNAS'
+            ? 'Pembayaran QRIS BRImerchant terverifikasi LUNAS.'
+            : 'Menunggu pembayaran QRIS BRImerchant.',
+      };
+    }
+
+    const rawSku = req.body?.sku ?? req.query?.sku;
+    return checkReceiptPaymentStatus({
+      merchantOrderId: rawOrderId,
+      documentId:
+        typeof req.body?.documentId === 'string'
+          ? req.body.documentId
+          : typeof req.query?.documentId === 'string'
+            ? req.query.documentId
+            : undefined,
+      sku: isValidPaymentSku(rawSku) ? rawSku : undefined,
+      receiptToken:
+        typeof req.body?.receiptToken === 'string'
+          ? req.body.receiptToken
+          : typeof req.query?.receiptToken === 'string'
+            ? req.query.receiptToken
+            : undefined,
+    });
+  });
+
+  app.get('/api/check-payment-status', handleCheckPaymentStatus);
+  app.post('/api/check-payment-status', handleCheckPaymentStatus);
+
+  // ======================== CPNS CAT 2026 STRICT-GUARDED ROUTES ========================
+  app.get('/api/cpns/packages', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, data: Object.values(CPNS_PACKAGES) });
+  });
+
+  app.post(
+    '/api/cpns/auth',
+    handleJsonRoute(async (req) => registerOrLoginCpnsUser(req.body ?? {}))
+  );
+
+  app.get(
+    '/api/cpns/me',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      const transactions = defaultCpnsDb.listTransactionsByUser(user.userId);
+      const sessions = defaultCpnsDb.listExamSessionsByUser(user.userId);
+      const totalQuotaRemaining = transactions
+        .filter((t) => t.status === 'PAID')
+        .reduce((sum, t) => sum + t.quotaRemaining, 0);
+      return { user, transactions, sessions, totalQuotaRemaining };
+    })
+  );
+
+  app.post(
+    '/api/cpns/orders',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return createCpnsOrder(user, req.body?.packageSku);
+    })
+  );
+
+  app.post(
+    '/api/cpns/orders/:merchantOrderId/manual',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return selectManualCpnsPayment(user, String(req.params.merchantOrderId || ''));
+    })
+  );
+
+  app.get(
+    '/api/cpns/orders/:merchantOrderId/status',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return checkCpnsOrderStatus(user, String(req.params.merchantOrderId || ''));
+    })
+  );
+
+  app.post(
+    '/api/cpns/validate-token',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return validateCpnsTokenForUser(user, req.body?.token);
+    })
+  );
+
+  app.post(
+    '/api/cpns/exam/start',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return startCpnsExamSession(user, {
+        token: req.body?.token,
+        paktaAccepted: req.body?.paktaAccepted,
+      });
+    })
+  );
+
+  app.post(
+    '/api/cpns/exam/answer',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return saveCpnsExamAnswer(
+        user,
+        String(req.body?.sessionId ?? ''),
+        String(req.body?.questionId ?? ''),
+        req.body?.displayKey
+      );
+    })
+  );
+
+  app.post(
+    '/api/cpns/exam/violation',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return recordCpnsViolation(
+        user,
+        String(req.body?.sessionId ?? ''),
+        req.body?.answers as Record<string, unknown> | undefined
+      );
+    })
+  );
+
+  app.post(
+    '/api/cpns/exam/finish',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return finishCpnsExamSession(
+        user,
+        String(req.body?.sessionId ?? ''),
+        req.body?.answers as Record<string, unknown> | undefined
+      );
+    })
+  );
+
+  // ======================== ADMIN TOKEN GENERATOR (/admin-token) ========================
+  app.get(
+    '/api/admin-token/status',
+    handleJsonRoute(async () => getAdminAuthStatus())
+  );
+
+  app.post(
+    '/api/admin-token/setup',
+    handleJsonRoute(async (req) => setupInitialAdminPassword(req.body?.password))
+  );
+
+  app.post(
+    '/api/admin-token/login',
+    handleJsonRoute(async (req) => loginAdminTokenConsole(req.body?.password))
+  );
+
+  app.get(
+    '/api/admin-token/records',
+    handleJsonRoute(async (req) => {
+      verifyAdminBearer(String(req.headers.authorization ?? ''));
+      return adminListRecords();
+    })
+  );
+
+  app.post(
+    '/api/admin-token/generate',
+    handleJsonRoute(async (req) => {
+      verifyAdminBearer(String(req.headers.authorization ?? ''));
+      return adminGenerateToken(req.body ?? {});
+    })
+  );
+
+  app.post(
+    '/api/sipadu/validate-admin-token',
+    handleJsonRoute(async (req) => redeemSipaduAdminToken(req.body?.token))
+  );
+
+  app.get(
+    '/api/token-check',
+    handleJsonRoute(async (req) => {
+      const rawToken = String(req.query?.token ?? '').trim().toUpperCase();
+      if (!rawToken) {
+        return { found: false, message: 'Masukkan kode token untuk memeriksa status.' };
+      }
+      const cpnsTx = defaultCpnsDb.getTransactionByToken(rawToken);
+      if (cpnsTx) {
+        return {
+          found: true,
+          tokenType: 'CPNS2026',
+          token: cpnsTx.token,
+          merchantOrderId: cpnsTx.merchantOrderId,
+          status: cpnsTx.status,
+          packageName: cpnsTx.packageName,
+          amount: cpnsTx.amount,
+          quotaRemaining: cpnsTx.quotaRemaining,
+          quotaTotal: cpnsTx.quotaTotal,
+          paidAt: cpnsTx.paidAt,
+        };
+      }
+      const sipaduTok = defaultCpnsDb.getSipaduAdminToken(rawToken);
+      if (sipaduTok) {
+        return {
+          found: true,
+          tokenType: 'SIPADU',
+          token: sipaduTok.token,
+          merchantOrderId: sipaduTok.merchantOrderId,
+          status: sipaduTok.status,
+          sku: sipaduTok.sku,
+          schoolName: sipaduTok.schoolName,
+          createdAt: sipaduTok.createdAt,
+          usedAt: sipaduTok.usedAt,
+        };
+      }
+      return {
+        found: false,
+        message: 'Kode token CPNS2026 / SIPADU tidak ditemukan pada sistem.',
+      };
+    })
+  );
+
+  // ======================== PRIVACY-FIRST WHATSAPP ADMIN REDIRECT ========================
+  app.get('/api/wa', (req: Request, res: Response) => {
+    try {
+      const targetUrl = resolveWaRedirectUrl(req.query?.text);
+      res.redirect(302, targetUrl);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+
+  // ======================== DYNAMIC QRIS BRI & MACRODROID WEBHOOK ========================
+  app.get(
+    '/api/qris-bri/public-status',
+    handleJsonRoute(async () => {
+      const cfg = getEffectiveStaticQrisConfig();
+      return {
+        configured: cfg.configured,
+        merchantLabel: cfg.merchantLabel,
+      };
+    })
+  );
+
+  app.get(
+    '/api/admin-token/qris-config',
+    handleJsonRoute(async (req) => {
+      verifyAdminBearer(String(req.headers.authorization ?? ''));
+      const cfg = getEffectiveStaticQrisConfig();
+      return {
+        configured: cfg.configured,
+        source: cfg.source,
+        merchantLabel: cfg.merchantLabel,
+        updatedAt: cfg.updatedAt,
+        crcValid: cfg.crcValid,
+        previewTail: cfg.rawStaticQris
+          ? `${cfg.rawStaticQris.slice(0, 18)}...${cfg.rawStaticQris.slice(-8)}`
+          : '',
+      };
+    })
+  );
+
+  app.post(
+    '/api/admin-token/qris-config',
+    handleJsonRoute(async (req) => {
+      verifyAdminBearer(String(req.headers.authorization ?? ''));
+      return saveAdminStaticQrisConfig(req.body ?? {});
+    })
+  );
+
+  app.get('/api/qris', async (req: Request, res: Response) => {
+    try {
+      const rawAmount = String(req.query?.amount ?? '').replace(/[^\d]/g, '');
+      const amount = Math.round(Number(rawAmount));
+      if (!Number.isFinite(amount) || amount < 100 || amount > 100_000_000) {
+        sendApiError(
+          res,
+          new FriendlyApiError('Nominal pembayaran (?amount=...) tidak valid.', 400, false, 'VALIDATION_400')
+        );
+        return;
+      }
+
+      const staticCfg = getEffectiveStaticQrisConfig();
+      if (!staticCfg.configured || !staticCfg.rawStaticQris) {
+        sendApiError(
+          res,
+          new FriendlyApiError(
+            'Sedang memuat QRIS pembayaran, silakan klik Coba Ulang atau hubungi Admin via WhatsApp.',
+            503,
+            true,
+            'QRIS_BRI_NOT_CONFIGURED'
+          )
+        );
+        return;
+      }
+
+      const qrisString = convertStaticQrisToDynamic(staticCfg.rawStaticQris, amount);
+      const qrImageUrl = await QRCode.toDataURL(qrisString, {
+        width: 320,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0B192C', light: '#ffffff' },
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({
+        ok: true,
+        amount,
+        merchantLabel: staticCfg.merchantLabel,
+        qrisString,
+        qris_dinamis: qrisString,
+        qrImageUrl,
+        data: {
+          amount,
+          merchantLabel: staticCfg.merchantLabel,
+          qrisString,
+          qris_dinamis: qrisString,
+          qrImageUrl,
+        },
+      });
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+
+  app.post(
+    '/api/create-transaction',
+    handleJsonRoute(async (req) => {
+      const authHeader = String(req.headers.authorization ?? '').trim();
+      const cpnsUser = authHeader ? verifyCpnsBearerSession(authHeader) : null;
+      const tx = createBriTransaction(req.body ?? {}, cpnsUser);
+      return {
+        ...tx,
+        issued_token: tx.status === 'LUNAS' ? tx.issued_token : null,
+      };
+    })
+  );
+
+  app.post(
+    '/api/update-transaction-contact',
+    handleJsonRoute(async (req) => updateBriTransactionContact(req.body ?? {}))
+  );
+
+  app.post(
+    '/api/confirm-transfer',
+    handleJsonRoute(async (req) => {
+      const authHeader = String(req.headers.authorization ?? '').trim();
+      const cpnsUser = authHeader ? verifyCpnsBearerSession(authHeader) : null;
+      const tx = confirmBuyerTransfer(req.body ?? {}, cpnsUser);
+      const { approve_token: _hiddenApproveToken, ...safeTx } = tx;
+      return {
+        ...safeTx,
+        issued_token: tx.status === 'LUNAS' ? tx.issued_token : null,
+      };
+    })
+  );
+
+  app.get('/api/approve', (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const approved = approveQrisBriByApproveToken(req.query?.id, req.query?.key);
+      res.status(200).send(
+        renderApproveSuccessHtml({
+          token: approved.token,
+          paket: approved.transaction.paket,
+          totalBayar: approved.transaction.total_bayar,
+          idTransaksi: approved.transaction.id_transaksi,
+          buyerName: approved.transaction.buyer_name,
+          buyerWhatsapp: approved.transaction.buyer_whatsapp,
+          buyerContact: approved.transaction.buyer_contact,
+        })
+      );
+    } catch (err) {
+      const friendly = toClientFriendlyError(err);
+      const status = friendly.status >= 400 ? friendly.status : 500;
+      const title =
+        status === 403
+          ? 'Kunci Persetujuan Ditolak'
+          : status === 404
+            ? 'Transaksi Tidak Ditemukan'
+            : 'Tautan Tidak Valid';
+      res.status(status).send(renderApproveErrorHtml(title, friendly.message));
+    }
+  });
+
+  app.post(
+    '/api/admin-token/approve-qris',
+    handleJsonRoute(async (req) => {
+      verifyAdminBearer(String(req.headers.authorization ?? ''));
+      return approveQrisBriTransactionByAdmin(req.body?.id_transaksi ?? req.body?.merchantOrderId);
+    })
+  );
+
+  app.get(
+    '/api/check-status',
+    handleJsonRoute(async (req) =>
+      checkBriTransactionStatus(req.query?.id ?? req.query?.merchantOrderId)
+    )
+  );
+
+  app.all('/api/*', (req: Request, res: Response) => {
+    res.status(404).json({
+      ok: false,
+      error: `Endpoint API tidak ditemukan: ${req.method} ${req.path}`,
+      errorType: 'NOT_FOUND_404',
+      technicalDetail: `Unknown route ${req.method} ${req.originalUrl}`,
+      retryable: false,
+    });
+  });
+
+  if (process.env.NODE_ENV === 'production') {
+    const distDir = path.resolve(__dirname, 'dist');
+    const indexHtml = path.join(distDir, 'index.html');
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      if (fs.existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
+      } else {
+        res.status(404).send('Build output not found. Run npm run build first.');
+      }
+    });
+  } else {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start Express server:', err);
+  process.exit(1);
+});

@@ -1,0 +1,364 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-doc-heading: "Plus Jakarta Sans", "Cambria", "Bookman Old Style", Georgia, serif;
+  --font-doc-body: "IBM Plex Sans", "Liberation Serif", "Plus Jakarta Sans", Georgia, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #f8fafc;
+  }
+}
+
+.doc-title-font {
+  font-family: var(--font-doc-heading);
+}
+
+.doc-body-font {
+  font-family: var(--font-doc-body);
+  line-height: 1.45;
+}
+
+.doc-prose p {
+  line-height: 1.45;
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+/* Official Tata Naskah Dinas (Times New Roman 12pt, 1.5 line spacing) */
+.doc-naskah-dinas {
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  color: #0f172a;
+}
+
+.doc-naskah-dinas .doc-title-font {
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+}
+
+.doc-naskah-dinas .doc-prose p,
+.doc-naskah-dinas .doc-prose li {
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.doc-naskah-dinas .doc-subheading {
+  display: block;
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+  font-size: 12pt;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #0f172a;
+  margin-top: 10pt;
+  margin-bottom: 4pt;
+}
+
+.doc-naskah-dinas .doc-chapter-title {
+  display: block;
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+  font-size: 12pt;
+  font-weight: 700;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: #0f294a;
+  margin-bottom: 8pt;
+}
+
+.doc-naskah-dinas .doc-table {
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+  font-size: 11pt;
+  line-height: 1.38;
+}
+
+.doc-ordered-list {
+  list-style-type: decimal;
+  list-style-position: outside;
+  padding-left: 22pt;
+  margin-top: 2pt;
+  margin-bottom: 6pt;
+}
+
+.doc-ordered-list li {
+  padding-left: 4pt;
+  margin-bottom: 3pt;
+  text-align: justify;
+  text-justify: inter-word;
+  line-height: 1.5;
+}
+
+.doc-bullet-list {
+  list-style-type: disc;
+  list-style-position: outside;
+  padding-left: 20pt;
+  margin-top: 2pt;
+  margin-bottom: 6pt;
+}
+
+.doc-bullet-list li {
+  padding-left: 4pt;
+  margin-bottom: 3pt;
+  text-align: justify;
+  line-height: 1.5;
+}
+
+.doc-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6pt;
+}
+
+.doc-toc-row {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  line-height: 1.5;
+}
+
+.doc-toc-dots {
+  flex: 1 1 auto;
+  border-bottom: 1.25pt dotted #334155;
+  margin: 0 6pt;
+  min-width: 18pt;
+  transform: translateY(-2pt);
+}
+
+.doc-toc-page {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 24pt;
+}
+
+.a4-sheet {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 215mm;
+  min-height: 330mm;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  padding: 20mm 15mm 20mm 20mm;
+  margin-left: auto;
+  margin-right: auto;
+  font-family: var(--font-doc-body);
+  line-height: 1.45;
+}
+
+.a4-sheet.paper-f4 {
+  max-width: 215mm;
+  min-height: 330mm;
+}
+
+.a4-sheet.paper-a4 {
+  max-width: 210mm;
+  min-height: 297mm;
+}
+
+@media (max-width: 640px) {
+  .a4-sheet,
+  .a4-sheet.paper-f4,
+  .a4-sheet.paper-a4 {
+    padding: 1.25rem;
+    min-height: auto;
+  }
+}
+
+.sipadu-security-watermark {
+  position: absolute;
+  inset: -40px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 0;
+  opacity: 0.03;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px 28px;
+  align-content: space-around;
+  justify-items: center;
+  overflow: hidden;
+}
+
+.sipadu-security-watermark span {
+  display: block;
+  transform: rotate(-24deg);
+  font-family: var(--font-doc-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #0f294a;
+  white-space: nowrap;
+}
+
+.doc-sheet-content {
+  position: relative;
+  z-index: 1;
+}
+
+.doc-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.doc-table th,
+.doc-table td {
+  border: 1px solid #1e293b;
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
+.doc-table thead th {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: left;
+}
+
+.ui-protected {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.a4-sheet,
+.a4-sheet *,
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.print-only-watermark {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 215mm 330mm;
+    margin: 20mm 15mm 20mm 20mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body,
+  #root,
+  .app-root-shell,
+  .print-workspace {
+    background: #ffffff !important;
+    color: #000000 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  #printable-area,
+  .print-container {
+    display: block !important;
+    width: 100% !important;
+    max-width: 215mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    overflow: visible !important;
+  }
+
+  .a4-sheet,
+  .a4-sheet.paper-f4,
+  .a4-sheet.paper-a4 {
+    max-width: 100% !important;
+    width: 100% !important;
+    min-height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    overflow: hidden !important;
+  }
+
+  .a4-sheet + .a4-sheet {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .doc-page-break {
+    break-after: always !important;
+    page-break-after: always !important;
+  }
+
+  .doc-page-break:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  .doc-naskah-dinas,
+  .doc-naskah-dinas .doc-prose p,
+  .doc-naskah-dinas .doc-prose li {
+    font-family: "Times New Roman", Times, Georgia, serif !important;
+    font-size: 12pt !important;
+    line-height: 1.5 !important;
+  }
+
+  .doc-naskah-dinas .doc-subheading,
+  .doc-naskah-dinas .doc-chapter-title {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .doc-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    page-break-inside: auto;
+  }
+
+  .doc-table thead {
+    display: table-header-group;
+  }
+
+  .doc-table tr,
+  .print-avoid-break,
+  header table,
+  .a4-sheet > footer {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-only-watermark {
+    display: none !important;
+  }
+}

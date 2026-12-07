@@ -1,0 +1,8 @@
+{
+  "name": "SIPADU — Sistem Perangkat Ajar Terpadu (Sekolah \u0026 Madrasah)",
+  "description": "Sekali input data, langsung jadi 8 dokumen Perangkat Ajar Kurikulum Merdeka lengkap sesuai standar Kemendikdasmen lengkap dengan ekspor Word (.docx) dan cetak A4.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
