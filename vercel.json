@@ -2,6 +2,42 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/create-transaction",
+      "destination": "/api/gateway?__route=create-transaction"
+    },
+    {
+      "source": "/api/update-transaction-contact",
+      "destination": "/api/gateway?__route=update-transaction-contact"
+    },
+    {
+      "source": "/api/confirm-transfer",
+      "destination": "/api/gateway?__route=confirm-transfer"
+    },
+    {
+      "source": "/api/check-status",
+      "destination": "/api/gateway?__route=check-status"
+    },
+    {
+      "source": "/api/token-check",
+      "destination": "/api/gateway?__route=token-check"
+    },
+    {
+      "source": "/api/sipadu/validate-admin-token",
+      "destination": "/api/gateway?__route=sipadu/validate-admin-token"
+    },
+    {
+      "source": "/api/qris-bri/public-status",
+      "destination": "/api/gateway?__route=qris-bri/public-status"
+    },
+    {
+      "source": "/api/cpns/:path*",
+      "destination": "/api/gateway?__route=cpns/:path*"
+    },
+    {
+      "source": "/api/admin-token/:path*",
+      "destination": "/api/gateway?__route=admin-token/:path*"
+    },
+    {
       "source": "/((?!api/|assets/|favicon\\.ico|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }

@@ -1,29 +1,17 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { URLSearchParams } from 'node:url';
-
-const CPNS_QUOTA_BY_SKU = {
-  CPNS_REGULER: { name: 'Paket Reguler CPNS 2026', quota: 1, amount: 15000 },
-  CPNS_HEMAT: { name: 'Paket Hemat CPNS 2026', quota: 2, amount: 25000 },
-  CPNS_INTENSIF: { name: 'Paket Intensif CPNS 2026', quota: 3, amount: 35000 },
-};
-
-const SIPADU_PRICING_BY_SKU = {
-  TIER_2K: { amount: 2000, durationMs: 0 },
-  TIER_3K: { amount: 3000, durationMs: 0 },
-  TIER_4K: { amount: 4000, durationMs: 0 },
-  TIER_8K: { amount: 8000, durationMs: 0 },
-  TIER_15K: { amount: 15000, durationMs: 0 },
-  TIER_35K: { amount: 35000, durationMs: 0 },
-  TIER_100K: { amount: 100000, durationMs: 0 },
-  BUNDLE_MAPEL_TEACHER: { amount: 60000, durationMs: 0 },
-  TEACHER_YEARLY: { amount: 150000, durationMs: 365 * 24 * 60 * 60 * 1000 },
-  BUNDLE_KEPSEK: { amount: 170000, durationMs: 365 * 24 * 60 * 60 * 1000 },
-  SCHOOL_ALL_IN_ONE: { amount: 2000000, durationMs: 365 * 24 * 60 * 60 * 1000 },
-};
-
-const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
+import {
+  CPNS_PACKAGES_META,
+  SIPADU_SKU_META,
+  issueReceiptTokenStandalone,
+  issueStatelessActiveToken,
+  kvGetJson,
+  kvSetJson,
+  readSharedDbState,
+  resolveSharedDbPath,
+  safeEqualStrings,
+  verifyApproveKey,
+  writeSharedDbState,
+} from './_qrisShared.js';
 
 export function escapeHtml(raw) {
   return String(raw ?? '')
@@ -42,13 +30,6 @@ function getQueryParam(req, key) {
   const qIndex = url.indexOf('?');
   if (qIndex === -1) return '';
   return new URLSearchParams(url.slice(qIndex + 1)).get(key) || '';
-}
-
-function safeEqualStrings(a, b) {
-  const bufA = Buffer.from(String(a ?? ''), 'utf8');
-  const bufB = Buffer.from(String(b ?? ''), 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 function normalizeBuyerWaDigits(rawContact) {
@@ -76,10 +57,12 @@ function buildBuyerWaHref({ token, paket, totalBayar, idTransaksi, buyerName, bu
   const msg = [
     `Halo ${greetingName}, pembayaran QRIS Anda untuk *${paket}* (${formatRupiah(totalBayar)}) telah *DISETUJUI (LUNAS)*.`,
     '',
-    `Kode Token Akses Anda: *${token}*`,
+    `Kode Token Akses Anda:`,
+    `*${token}*`,
+    '',
     `ID Transaksi: ${idTransaksi}`,
     '',
-    'Silakan masukkan kode token di atas pada aplikasi SIPADU / halaman ujian (atau halaman Anda akan terbuka otomatis). Terima kasih!',
+    'Halaman Anda akan otomatis aktif. Jika belum terbuka, masukkan kode token di atas pada menu Validasi Token di aplikasi SIPADU. Terima kasih!',
   ].join('\n');
 
   return digits
@@ -135,7 +118,7 @@ export function renderApproveSuccessHtml({
       }
       .card {
         width: 100%;
-        max-width: 520px;
+        max-width: 540px;
         background: #ffffff;
         border: 2px solid #10b981;
         border-radius: 20px;
@@ -152,15 +135,16 @@ export function renderApproveSuccessHtml({
       .headline {
         margin: 0;
         color: #059669;
-        font-size: 22px;
-        line-height: 1.4;
+        font-size: 21px;
+        line-height: 1.45;
         font-weight: 800;
+        word-break: break-word;
       }
       .token-box {
         background: #0b192c;
         color: #ffffff;
         border-radius: 14px;
-        padding: 16px;
+        padding: 18px 16px;
         text-align: center;
         margin-bottom: 18px;
       }
@@ -169,15 +153,17 @@ export function renderApproveSuccessHtml({
         letter-spacing: 0.08em;
         text-transform: uppercase;
         color: #cbd5e1;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
       }
       .token-value {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 26px;
+        font-size: 22px;
+        line-height: 1.4;
         font-weight: 800;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.04em;
         color: #34d399;
         word-break: break-all;
+        user-select: all;
       }
       .details {
         background: #f8fafc;
@@ -203,7 +189,7 @@ export function renderApproveSuccessHtml({
         align-items: center;
         justify-content: center;
         width: 100%;
-        min-height: 56px;
+        min-height: 58px;
         padding: 14px 18px;
         background: #059669;
         color: #ffffff;
@@ -243,7 +229,7 @@ export function renderApproveSuccessHtml({
       </div>
 
       <div class="token-box">
-        <div class="token-label">Kode Token Pembeli</div>
+        <div class="token-label">Kode Token Aktif Pembeli</div>
         <div class="token-value">${safeToken}</div>
       </div>
 
@@ -257,7 +243,7 @@ export function renderApproveSuccessHtml({
       </div>
 
       <a class="btn-wa" href="${waHref}" target="_blank" rel="noopener noreferrer">
-        Kirim Token ke WA Pembeli
+        Kirim Token ke Pembeli via WA
       </a>
 
       <button type="button" class="btn-copy" id="copy-btn" data-token="${safeToken}">
@@ -265,7 +251,7 @@ export function renderApproveSuccessHtml({
       </button>
 
       <p class="note">
-        Halaman pembeli juga otomatis terbuka dalam beberapa detik setelah persetujuan ini.
+        Kirim token di atas ke pembeli via WhatsApp agar pembeli dapat langsung memakainya, atau halaman pembeli akan aktif otomatis dalam beberapa detik.
       </p>
     </main>
     <script>
@@ -335,49 +321,6 @@ function sendHtml(res, statusCode, html) {
   res.end(html);
 }
 
-function generateAccessToken(prefix, state) {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    const bytes = crypto.randomBytes(6);
-    let code = '';
-    for (let i = 0; i < 6; i += 1) {
-      code += alphabet[bytes[i] % alphabet.length];
-    }
-    const candidate = `${prefix}-${code}`;
-    if (!state.tokenIndex?.[candidate] && !state.sipaduAdminTokens?.[candidate]) {
-      return candidate;
-    }
-  }
-  return `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-}
-
-function issueReceiptTokenStandalone(params) {
-  const secret = (
-    process.env.PAYMENT_TOKEN_SECRET ||
-    process.env.AUTH_SESSION_SECRET ||
-    process.env.GEMINI_API_KEY ||
-    EPHEMERAL_FALLBACK_SECRET
-  ).trim();
-  const encoded = Buffer.from(
-    JSON.stringify({
-      type: 'sipadu_qris_receipt_v5',
-      merchantOrderId: params.merchantOrderId,
-      sku: params.sku,
-      documentId: params.documentId,
-      unlockedDocumentIds: params.unlockedDocumentIds,
-      schoolKey: params.schoolKey || '',
-      lockedFieldsSnapshot: null,
-      amount: params.amount,
-      reference: params.reference,
-      paidAt: params.paidAt,
-      subscriptionExpiresAt: params.subscriptionExpiresAt || null,
-    }),
-    'utf8'
-  ).toString('base64url');
-  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
-  return `${encoded}.${sig}`;
-}
-
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   if (method !== 'GET') {
@@ -400,66 +343,90 @@ export default async function handler(req, res) {
     return;
   }
 
-  const dbPath =
-    process.env.SIPADU_DB_PATH || path.resolve(process.cwd(), '.data', 'cpns-platform.json');
-
   try {
-    if (!fs.existsSync(dbPath)) {
-      sendHtml(
-        res,
-        404,
-        renderApproveErrorHtml(
-          'Transaksi Tidak Ditemukan',
-          `Transaksi ${idTransaksi} belum tercatat di penyimpanan server.`
-        )
-      );
-      return;
+    const dbPath = resolveSharedDbPath();
+    const state = readSharedDbState(dbPath);
+    const kvRecord = await kvGetJson(`qris_tx:${idTransaksi}`);
+    const dbRecord = state.qrisTransactions[idTransaksi] || null;
+    const statelessPayload = verifyApproveKey(idTransaksi, approveKey);
+
+    const existingRecord = kvRecord || dbRecord;
+
+    if (!statelessPayload) {
+      if (!existingRecord) {
+        sendHtml(
+          res,
+          404,
+          renderApproveErrorHtml(
+            'Transaksi Tidak Ditemukan',
+            `Transaksi ${idTransaksi} tidak ditemukan atau tautan persetujuan sudah kedaluwarsa.`
+          )
+        );
+        return;
+      }
+      if (!existingRecord.approve_token || !safeEqualStrings(existingRecord.approve_token, approveKey)) {
+        sendHtml(
+          res,
+          403,
+          renderApproveErrorHtml(
+            'Kunci Persetujuan Ditolak',
+            'Kunci persetujuan (approveToken) tidak cocok dengan transaksi ini.'
+          )
+        );
+        return;
+      }
     }
 
-    const raw = fs.readFileSync(dbPath, 'utf8');
-    const state = JSON.parse(raw);
-    state.transactions = state.transactions || {};
-    state.tokenIndex = state.tokenIndex || {};
-    state.sipaduAdminTokens = state.sipaduAdminTokens || {};
-    state.qrisTransactions = state.qrisTransactions || {};
+    const baseTarget = existingRecord || {
+      id_transaksi: idTransaksi,
+      moduleType: statelessPayload.m === 'CPNS' ? 'CPNS' : 'SIPADU',
+      userId: statelessPayload.uid || null,
+      paket: statelessPayload.pkg || (statelessPayload.m === 'CPNS' ? 'Try Out CAT CPNS' : 'Dokumen SIPADU'),
+      sku: statelessPayload.sku || (statelessPayload.m === 'CPNS' ? 'CPNS_REGULER' : 'TIER_4K'),
+      documentId: statelessPayload.doc || 'DOC-SIPADU',
+      unlockedDocumentIds: Array.isArray(statelessPayload.docs) && statelessPayload.docs.length > 0
+        ? statelessPayload.docs
+        : [statelessPayload.doc || 'DOC-SIPADU'],
+      schoolKey: statelessPayload.sk || undefined,
+      harga_dasar: Number(statelessPayload.amt || 0),
+      kode_unik: 0,
+      total_bayar: Number(statelessPayload.amt || 0),
+      qris_dinamis: '',
+      status: 'PENDING',
+      created_at: new Date(statelessPayload.iat || Date.now()).toISOString(),
+      paid_at: null,
+      confirmed_at: null,
+      buyer_name: statelessPayload.bn || null,
+      buyer_whatsapp: statelessPayload.bw || null,
+      buyer_contact: statelessPayload.bc || null,
+      approve_token: approveKey,
+      issued_token: null,
+      receipt_token: null,
+    };
 
-    const target = state.qrisTransactions[idTransaksi];
-    if (!target) {
-      sendHtml(
-        res,
-        404,
-        renderApproveErrorHtml(
-          'Transaksi Tidak Ditemukan',
-          `Transaksi ${idTransaksi} tidak ditemukan pada sistem.`
-        )
-      );
-      return;
+    if (statelessPayload) {
+      if (!baseTarget.buyer_name && statelessPayload.bn) baseTarget.buyer_name = statelessPayload.bn;
+      if (!baseTarget.buyer_whatsapp && statelessPayload.bw) baseTarget.buyer_whatsapp = statelessPayload.bw;
+      if (!baseTarget.buyer_contact && statelessPayload.bc) baseTarget.buyer_contact = statelessPayload.bc;
     }
 
-    if (!target.approve_token || !safeEqualStrings(target.approve_token, approveKey)) {
-      sendHtml(
-        res,
-        403,
-        renderApproveErrorHtml(
-          'Kunci Persetujuan Ditolak',
-          'Kunci persetujuan (approveToken) tidak cocok dengan transaksi ini.'
-        )
-      );
-      return;
-    }
-
-    if (target.status === 'LUNAS' && target.issued_token) {
+    if (
+      baseTarget.status === 'LUNAS' &&
+      baseTarget.issued_token &&
+      (baseTarget.moduleType === 'CPNS' || baseTarget.receipt_token)
+    ) {
+      await kvSetJson(`qris_tx:${baseTarget.id_transaksi}`, baseTarget);
       sendHtml(
         res,
         200,
         renderApproveSuccessHtml({
-          token: target.issued_token,
-          paket: target.paket,
-          totalBayar: target.total_bayar,
-          idTransaksi: target.id_transaksi,
-          buyerName: target.buyer_name,
-          buyerWhatsapp: target.buyer_whatsapp,
-          buyerContact: target.buyer_contact,
+          token: baseTarget.issued_token,
+          paket: baseTarget.paket,
+          totalBayar: baseTarget.total_bayar,
+          idTransaksi: baseTarget.id_transaksi,
+          buyerName: baseTarget.buyer_name,
+          buyerWhatsapp: baseTarget.buyer_whatsapp,
+          buyerContact: baseTarget.buyer_contact,
         })
       );
       return;
@@ -467,18 +434,29 @@ export default async function handler(req, res) {
 
     const nowMs = Date.now();
     const paidIso = new Date(nowMs).toISOString();
-    target.status = 'LUNAS';
-    target.paid_at = paidIso;
+    baseTarget.status = 'LUNAS';
+    baseTarget.paid_at = paidIso;
 
-    let finalToken = target.issued_token;
+    let finalToken = baseTarget.issued_token;
 
-    if (target.moduleType === 'CPNS' && target.userId && CPNS_QUOTA_BY_SKU[target.sku]) {
-      const pkg = CPNS_QUOTA_BY_SKU[target.sku];
-      const existingCpns = state.transactions[target.id_transaksi];
+    if (baseTarget.moduleType === 'CPNS' && baseTarget.userId && CPNS_PACKAGES_META[baseTarget.sku]) {
+      const pkg = CPNS_PACKAGES_META[baseTarget.sku];
+      const existingCpns = state.transactions[baseTarget.id_transaksi];
+      const statelessToken = issueStatelessActiveToken({
+        moduleType: 'CPNS',
+        idTransaksi: baseTarget.id_transaksi,
+        sku: pkg.sku,
+        userId: baseTarget.userId,
+        quotaTotal: pkg.quota,
+        amount: baseTarget.total_bayar,
+        paidAtMs: nowMs,
+      });
       finalToken =
-        existingCpns?.token || target.issued_token || generateAccessToken('CPNS2026', state);
+        (existingCpns?.token && existingCpns.token.length > 20 ? existingCpns.token : null) ||
+        (baseTarget.issued_token && baseTarget.issued_token.length > 20 ? baseTarget.issued_token : null) ||
+        statelessToken;
 
-      state.transactions[target.id_transaksi] = existingCpns
+      const cpnsRecord = existingCpns
         ? {
             ...existingCpns,
             status: 'PAID',
@@ -489,75 +467,93 @@ export default async function handler(req, res) {
             paidAt: existingCpns.paidAt || paidIso,
           }
         : {
-            merchantOrderId: target.id_transaksi,
-            userId: target.userId,
-            packageSku: target.sku,
+            merchantOrderId: baseTarget.id_transaksi,
+            userId: baseTarget.userId,
+            packageSku: pkg.sku,
             packageName: pkg.name,
-            amount: target.total_bayar,
+            amount: baseTarget.total_bayar,
             quotaTotal: pkg.quota,
             quotaRemaining: pkg.quota,
             status: 'PAID',
             token: finalToken,
             paymentMethod: 'QRIS_BRI',
             paymentUrl: null,
-            qrString: target.qris_dinamis,
+            qrString: baseTarget.qris_dinamis || '',
             reference: `WA-APPROVE-${nowMs}`,
-            createdAt: target.created_at,
+            createdAt: baseTarget.created_at,
             paidAt: paidIso,
           };
-      state.tokenIndex[finalToken.toUpperCase()] = target.id_transaksi;
-      target.issued_token = finalToken;
+
+      state.transactions[baseTarget.id_transaksi] = cpnsRecord;
+      state.tokenIndex[finalToken.toUpperCase()] = baseTarget.id_transaksi;
+      baseTarget.issued_token = finalToken;
+      await kvSetJson(`cpns_tx:${baseTarget.id_transaksi}`, cpnsRecord);
     } else {
-      const sku = SIPADU_PRICING_BY_SKU[target.sku] ? target.sku : 'TIER_4K';
-      const dur = SIPADU_PRICING_BY_SKU[sku].durationMs;
+      const sku = SIPADU_SKU_META[baseTarget.sku] ? baseTarget.sku : 'TIER_4K';
+      const dur = SIPADU_SKU_META[sku].durationMs;
       const subscriptionExpiresAt = dur ? new Date(nowMs + dur).toISOString() : undefined;
       const receiptToken = issueReceiptTokenStandalone({
-        merchantOrderId: target.id_transaksi,
+        merchantOrderId: baseTarget.id_transaksi,
         sku,
-        documentId: target.documentId,
-        unlockedDocumentIds: target.unlockedDocumentIds,
-        schoolKey: target.schoolKey,
-        amount: target.total_bayar,
+        documentId: baseTarget.documentId,
+        unlockedDocumentIds: baseTarget.unlockedDocumentIds,
+        schoolKey: baseTarget.schoolKey,
+        amount: baseTarget.total_bayar,
         reference: `WA-APPROVE-${nowMs}`,
         paidAt: paidIso,
         subscriptionExpiresAt,
       });
-      finalToken = target.issued_token || generateAccessToken('SIPADU', state);
+      const statelessToken = issueStatelessActiveToken({
+        moduleType: 'SIPADU',
+        idTransaksi: baseTarget.id_transaksi,
+        sku,
+        amount: baseTarget.total_bayar,
+        documentId: baseTarget.documentId,
+        schoolKey: baseTarget.schoolKey,
+        paidAtMs: nowMs,
+      });
+      finalToken =
+        (baseTarget.issued_token && baseTarget.issued_token.length > 20 ? baseTarget.issued_token : null) ||
+        statelessToken;
+
       const existingSipadu = state.sipaduAdminTokens[finalToken.toUpperCase()];
-      state.sipaduAdminTokens[finalToken.toUpperCase()] = {
+      const sipaduRec = {
         token: finalToken,
         sku,
         targetEmail:
-          target.buyer_contact || target.buyer_whatsapp || existingSipadu?.targetEmail || 'qris-buyer',
-        targetName: target.buyer_name || existingSipadu?.targetName || 'Pembeli SIPADU',
-        schoolName: target.schoolKey || target.paket,
-        merchantOrderId: target.id_transaksi,
+          baseTarget.buyer_contact ||
+          baseTarget.buyer_whatsapp ||
+          existingSipadu?.targetEmail ||
+          'qris-buyer',
+        targetName: baseTarget.buyer_name || existingSipadu?.targetName || 'Pembeli SIPADU',
+        schoolName: baseTarget.schoolKey || baseTarget.paket,
+        merchantOrderId: baseTarget.id_transaksi,
         status: existingSipadu?.status === 'USED' ? 'USED' : 'ACTIVE',
         createdAt: existingSipadu?.createdAt || paidIso,
         usedAt: existingSipadu?.usedAt || null,
         receiptToken,
       };
-      target.receipt_token = receiptToken;
-      target.issued_token = finalToken;
+      state.sipaduAdminTokens[finalToken.toUpperCase()] = sipaduRec;
+      baseTarget.receipt_token = receiptToken;
+      baseTarget.issued_token = finalToken;
+      await kvSetJson(`sipadu_tok:${finalToken.toUpperCase()}`, sipaduRec);
     }
 
-    state.qrisTransactions[target.id_transaksi] = target;
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-    const tmpPath = `${dbPath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), 'utf8');
-    fs.renameSync(tmpPath, dbPath);
+    state.qrisTransactions[baseTarget.id_transaksi] = baseTarget;
+    writeSharedDbState(state, dbPath);
+    await kvSetJson(`qris_tx:${baseTarget.id_transaksi}`, baseTarget);
 
     sendHtml(
       res,
       200,
       renderApproveSuccessHtml({
         token: finalToken,
-        paket: target.paket,
-        totalBayar: target.total_bayar,
-        idTransaksi: target.id_transaksi,
-        buyerName: target.buyer_name,
-        buyerWhatsapp: target.buyer_whatsapp,
-        buyerContact: target.buyer_contact,
+        paket: baseTarget.paket,
+        totalBayar: baseTarget.total_bayar,
+        idTransaksi: baseTarget.id_transaksi,
+        buyerName: baseTarget.buyer_name,
+        buyerWhatsapp: baseTarget.buyer_whatsapp,
+        buyerContact: baseTarget.buyer_contact,
       })
     );
   } catch (err) {

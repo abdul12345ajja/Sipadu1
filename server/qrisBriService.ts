@@ -1,4 +1,11 @@
 import crypto from 'node:crypto';
+import {
+  issueStatelessActiveToken,
+  kvGetJson,
+  kvSetJson,
+  signApproveKey,
+  verifyApproveKey,
+} from '../api/_qrisShared.js';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import {
   convertStaticQrisToDynamic,
@@ -16,7 +23,6 @@ import {
 } from './cpnsDatabase.ts';
 import {
   CPNS_PACKAGES,
-  generateUniqueAccessToken,
   isValidCpnsPackageSku,
 } from './cpnsService.ts';
 import {
@@ -295,7 +301,6 @@ export function createBriTransaction(
   const totalBayar = hargaDasar + kodeUnik;
   const qrisDinamis = convertStaticQrisToDynamic(staticCfg.rawStaticQris, totalBayar);
   const idTransaksi = `BRI-${nowMs}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-  const approveToken = crypto.randomBytes(24).toString('hex');
 
   const buyerNameClean = String(input.buyerName ?? cpnsUser?.namaLengkap ?? '')
     .replace(/[\r\n\t]+/g, ' ')
@@ -313,10 +318,39 @@ export function createBriTransaction(
     .trim()
     .slice(0, 140);
 
+  const approveToken = signApproveKey(
+    {
+      id_transaksi: idTransaksi,
+      moduleType,
+      sku,
+      total_bayar: totalBayar,
+      documentId,
+      unlockedDocumentIds,
+      schoolKey,
+      paket,
+      userId,
+      buyer_name: buyerNameClean || null,
+      buyer_whatsapp: buyerWaClean || null,
+      buyer_contact: buyerContactClean || buyerWaClean || null,
+    },
+    env
+  );
+
   let preCreatedToken: string;
   if (moduleType === 'CPNS' && userId && isValidCpnsPackageSku(sku)) {
     const pkg = CPNS_PACKAGES[sku];
-    preCreatedToken = generateUniqueAccessToken('CPNS2026', db);
+    preCreatedToken = issueStatelessActiveToken(
+      {
+        moduleType: 'CPNS',
+        idTransaksi,
+        sku: pkg.sku,
+        userId,
+        quotaTotal: pkg.quota,
+        amount: totalBayar,
+        paidAtMs: nowMs,
+      },
+      env
+    );
     const cpnsTx: CpnsTransactionRecord = {
       merchantOrderId: idTransaksi,
       userId,
@@ -337,7 +371,18 @@ export function createBriTransaction(
     db.saveTransaction(cpnsTx);
   } else {
     const sipaduSku: PaymentSku = isValidPaymentSku(sku) ? sku : 'TIER_4K';
-    preCreatedToken = generateUniqueAccessToken('SIPADU', db);
+    preCreatedToken = issueStatelessActiveToken(
+      {
+        moduleType: 'SIPADU',
+        idTransaksi,
+        sku: sipaduSku,
+        amount: totalBayar,
+        documentId,
+        schoolKey,
+        paidAtMs: nowMs,
+      },
+      env
+    );
     db.saveSipaduAdminToken({
       token: preCreatedToken,
       sku: sipaduSku,
@@ -393,8 +438,9 @@ export function updateBriTransactionContact(
     buyerWhatsapp?: unknown;
     buyerContact?: unknown;
   },
-  db: CpnsDatabase = defaultCpnsDb
-): { updated: boolean } {
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
+): { updated: boolean; approve_token?: string } {
   const idTransaksi = String(input.id_transaksi ?? '').trim();
   const approveToken = String(input.approve_token ?? '').trim();
   if (!idTransaksi || !approveToken) {
@@ -407,10 +453,12 @@ export function updateBriTransactionContact(
   }
 
   const tx = db.getQrisTransaction(idTransaksi);
-  if (!tx) {
-    throw new FriendlyApiError(`Transaksi ${idTransaksi} tidak ditemukan.`, 404, false, 'NOT_FOUND_404');
+  const statelessPayload = verifyApproveKey(idTransaksi, approveToken, env);
+
+  if (!tx && !statelessPayload) {
+    throw new FriendlyApiError('Token otorisasi transaksi tidak sesuai atau transaksi tidak ditemukan.', 403, false, 'FORBIDDEN_403');
   }
-  if (!tx.approve_token || !safeEqualStrings(tx.approve_token, approveToken)) {
+  if (tx && !statelessPayload && (!tx.approve_token || !safeEqualStrings(tx.approve_token, approveToken))) {
     throw new FriendlyApiError('Token otorisasi transaksi tidak sesuai.', 403, false, 'FORBIDDEN_403');
   }
 
@@ -427,21 +475,52 @@ export function updateBriTransactionContact(
     .trim()
     .slice(0, 140);
 
-  if (cleanName) tx.buyer_name = cleanName;
-  if (cleanWa) tx.buyer_whatsapp = cleanWa;
-  if (cleanContact) tx.buyer_contact = cleanContact;
-  db.saveQrisTransaction(tx);
+  let refreshedApproveToken = approveToken;
 
-  if (tx.moduleType === 'SIPADU' && tx.issued_token) {
-    const tokRec = db.getSipaduAdminToken(tx.issued_token);
-    if (tokRec && tokRec.status === 'PENDING') {
-      if (cleanName) tokRec.targetName = cleanName;
-      if (cleanContact || cleanWa) tokRec.targetEmail = cleanContact || cleanWa;
-      db.saveSipaduAdminToken(tokRec);
+  if (tx) {
+    if (cleanName) tx.buyer_name = cleanName;
+    if (cleanWa) tx.buyer_whatsapp = cleanWa;
+    if (cleanContact) tx.buyer_contact = cleanContact;
+    refreshedApproveToken = signApproveKey(tx, env);
+    tx.approve_token = refreshedApproveToken;
+    db.saveQrisTransaction(tx);
+
+    if (tx.moduleType === 'SIPADU' && tx.issued_token) {
+      const tokRec = db.getSipaduAdminToken(tx.issued_token);
+      if (tokRec && tokRec.status === 'PENDING') {
+        if (cleanName) tokRec.targetName = cleanName;
+        if (cleanContact || cleanWa) tokRec.targetEmail = cleanContact || cleanWa;
+        db.saveSipaduAdminToken(tokRec);
+      }
     }
+  } else if (statelessPayload) {
+    refreshedApproveToken = signApproveKey(
+      {
+        id_transaksi: idTransaksi,
+        moduleType: statelessPayload.m === 'CPNS' ? 'CPNS' : 'SIPADU',
+        sku: statelessPayload.sku,
+        total_bayar: statelessPayload.amt,
+        documentId: statelessPayload.doc,
+        unlockedDocumentIds: statelessPayload.docs,
+        schoolKey: statelessPayload.sk,
+        paket: statelessPayload.pkg,
+        userId: statelessPayload.uid || null,
+        buyer_name: cleanName || statelessPayload.bn || null,
+        buyer_whatsapp: cleanWa || statelessPayload.bw || null,
+        buyer_contact: cleanContact || statelessPayload.bc || null,
+      },
+      env
+    );
   }
 
-  return { updated: true };
+  return { updated: true, approve_token: refreshedApproveToken };
+}
+
+export async function syncQrisTransactionToKv(
+  tx: QrisBriTransactionRecord,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<void> {
+  await kvSetJson(`qris_tx:${tx.id_transaksi}`, tx, undefined, env);
 }
 
 export function checkBriTransactionStatus(
@@ -491,6 +570,29 @@ export function checkBriTransactionStatus(
     expired,
     subscriptionExpiresAt,
   };
+}
+
+export async function checkBriTransactionStatusAsync(
+  idTransaksiRaw: unknown,
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<
+  Omit<QrisBriTransactionRecord, 'approve_token'> & {
+    expired: boolean;
+    subscriptionExpiresAt?: string;
+  }
+> {
+  const idTransaksi = String(idTransaksiRaw ?? '').trim();
+  if (idTransaksi) {
+    const kvTx = (await kvGetJson(`qris_tx:${idTransaksi}`, env)) as QrisBriTransactionRecord | null;
+    if (kvTx && kvTx.id_transaksi === idTransaksi) {
+      const localTx = db.getQrisTransaction(idTransaksi);
+      if (!localTx || (kvTx.status === 'LUNAS' && localTx.status !== 'LUNAS')) {
+        db.saveQrisTransaction(kvTx);
+      }
+    }
+  }
+  return checkBriTransactionStatus(idTransaksiRaw, db);
 }
 
 export interface ConfirmTransferInput {
@@ -664,7 +766,23 @@ export function confirmBuyerTransfer(
     buyer_name: buyerName,
     buyer_whatsapp: rawWa,
     buyer_contact: rawContact || rawWa,
-    approve_token: crypto.randomBytes(24).toString('hex'),
+    approve_token: signApproveKey(
+      {
+        id_transaksi: idTransaksi,
+        moduleType,
+        sku,
+        total_bayar: totalBayar,
+        documentId,
+        unlockedDocumentIds,
+        schoolKey,
+        paket,
+        userId,
+        buyer_name: buyerName,
+        buyer_whatsapp: rawWa,
+        buyer_contact: rawContact || rawWa,
+      },
+      env
+    ),
     issued_token: null,
     receipt_token: null,
   };
@@ -698,7 +816,11 @@ export function approveQrisBriTransactionByAdmin(
     );
   }
 
-  if (target.status === 'LUNAS' && target.issued_token) {
+  if (
+    target.status === 'LUNAS' &&
+    target.issued_token &&
+    (target.moduleType === 'CPNS' || target.receipt_token)
+  ) {
     return {
       transaction: target,
       tokenType: target.moduleType === 'CPNS' ? 'CPNS2026' : 'SIPADU',
@@ -717,9 +839,20 @@ export function approveQrisBriTransactionByAdmin(
     const pkg = CPNS_PACKAGES[target.sku as CpnsPackageSku];
     const existingCpnsTx = db.getTransaction(target.id_transaksi);
     const cpnsToken =
-      existingCpnsTx?.token ||
-      target.issued_token ||
-      generateUniqueAccessToken('CPNS2026', db);
+      (existingCpnsTx?.token && existingCpnsTx.token.length > 20 ? existingCpnsTx.token : null) ||
+      (target.issued_token && target.issued_token.length > 20 ? target.issued_token : null) ||
+      issueStatelessActiveToken(
+        {
+          moduleType: 'CPNS',
+          idTransaksi: target.id_transaksi,
+          sku: pkg.sku,
+          userId: target.userId,
+          quotaTotal: pkg.quota,
+          amount: target.total_bayar,
+          paidAtMs: nowMs,
+        },
+        env
+      );
     const cpnsTx: CpnsTransactionRecord = existingCpnsTx
       ? {
           ...existingCpnsTx,
@@ -778,7 +911,20 @@ export function approveQrisBriTransactionByAdmin(
     },
     tokenSecret
   );
-  const sipaduToken = target.issued_token || generateUniqueAccessToken('SIPADU', db);
+  const sipaduToken =
+    (target.issued_token && target.issued_token.length > 20 ? target.issued_token : null) ||
+    issueStatelessActiveToken(
+      {
+        moduleType: 'SIPADU',
+        idTransaksi: target.id_transaksi,
+        sku,
+        amount: target.total_bayar,
+        documentId: target.documentId,
+        schoolKey: target.schoolKey,
+        paidAtMs: nowMs,
+      },
+      env
+    );
   const existingSipaduTok = db.getSipaduAdminToken(sipaduToken);
   db.saveSipaduAdminToken({
     token: sipaduToken,
@@ -831,23 +977,60 @@ export function approveQrisBriByApproveToken(
     );
   }
 
-  const target = db.getQrisTransaction(idTransaksi);
-  if (!target) {
-    throw new FriendlyApiError(
-      `Transaksi ${idTransaksi} tidak ditemukan pada sistem.`,
-      404,
-      false,
-      'NOT_FOUND_404'
-    );
-  }
+  let target = db.getQrisTransaction(idTransaksi);
+  const statelessPayload = verifyApproveKey(idTransaksi, approveKey, env);
 
-  if (!target.approve_token || !safeEqualStrings(target.approve_token, approveKey)) {
-    throw new FriendlyApiError(
-      'Kunci persetujuan (approveToken) tidak valid atau tidak cocok dengan transaksi ini.',
-      403,
-      false,
-      'FORBIDDEN_403'
-    );
+  if (!statelessPayload) {
+    if (!target) {
+      throw new FriendlyApiError(
+        `Transaksi ${idTransaksi} tidak ditemukan pada sistem.`,
+        404,
+        false,
+        'NOT_FOUND_404'
+      );
+    }
+    if (!target.approve_token || !safeEqualStrings(target.approve_token, approveKey)) {
+      throw new FriendlyApiError(
+        'Kunci persetujuan (approveToken) tidak valid atau tidak cocok dengan transaksi ini.',
+        403,
+        false,
+        'FORBIDDEN_403'
+      );
+    }
+  } else if (!target) {
+    target = {
+      id_transaksi: idTransaksi,
+      moduleType: statelessPayload.m === 'CPNS' ? 'CPNS' : 'SIPADU',
+      userId: statelessPayload.uid || null,
+      paket: statelessPayload.pkg || (statelessPayload.m === 'CPNS' ? 'Try Out CAT CPNS' : 'Dokumen SIPADU'),
+      sku: statelessPayload.sku || (statelessPayload.m === 'CPNS' ? 'CPNS_REGULER' : 'TIER_4K'),
+      documentId: statelessPayload.doc || 'DOC-SIPADU',
+      unlockedDocumentIds:
+        Array.isArray(statelessPayload.docs) && statelessPayload.docs.length > 0
+          ? statelessPayload.docs
+          : [statelessPayload.doc || 'DOC-SIPADU'],
+      schoolKey: statelessPayload.sk || undefined,
+      harga_dasar: Number(statelessPayload.amt || 0),
+      kode_unik: 0,
+      total_bayar: Number(statelessPayload.amt || 0),
+      qris_dinamis: '',
+      status: 'PENDING',
+      created_at: new Date(statelessPayload.iat || Date.now()).toISOString(),
+      paid_at: null,
+      confirmed_at: null,
+      buyer_name: statelessPayload.bn || null,
+      buyer_whatsapp: statelessPayload.bw || null,
+      buyer_contact: statelessPayload.bc || null,
+      approve_token: approveKey,
+      issued_token: null,
+      receipt_token: null,
+    };
+    db.saveQrisTransaction(target);
+  } else {
+    if (!target.buyer_name && statelessPayload.bn) target.buyer_name = statelessPayload.bn;
+    if (!target.buyer_whatsapp && statelessPayload.bw) target.buyer_whatsapp = statelessPayload.bw;
+    if (!target.buyer_contact && statelessPayload.bc) target.buyer_contact = statelessPayload.bc;
+    db.saveQrisTransaction(target);
   }
 
   return approveQrisBriTransactionByAdmin(idTransaksi, db, env);

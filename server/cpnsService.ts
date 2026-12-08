@@ -1,4 +1,8 @@
 import crypto from 'node:crypto';
+import {
+  deriveDeterministicCpnsUserId,
+  verifyStatelessActiveToken,
+} from '../api/_qrisShared.js';
 import { CPNS_QUESTIONS } from '../src/data/cpnsQuestions.ts';
 import {
   CPNS_EXAM_DURATION_SECONDS,
@@ -210,7 +214,16 @@ export function registerOrLoginCpnsUser(
       );
     }
     const sessionToken = signToken(
-      { userId: existing.userId, emailNorm: existing.emailNorm, exp: Date.now() + 24 * 3600 * 1000 },
+      {
+        userId: existing.userId,
+        namaLengkap: existing.namaLengkap,
+        email: existing.email,
+        emailNorm: existing.emailNorm,
+        whatsapp: existing.whatsapp,
+        whatsappNorm: existing.whatsappNorm,
+        createdAt: existing.createdAt,
+        exp: Date.now() + 24 * 3600 * 1000,
+      },
       'cpns_user',
       env
     );
@@ -218,7 +231,7 @@ export function registerOrLoginCpnsUser(
   }
 
   const user: CpnsUserRecord = {
-    userId: `CPNSU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    userId: deriveDeterministicCpnsUserId(emailNorm),
     namaLengkap,
     email: emailRaw,
     emailNorm,
@@ -229,7 +242,16 @@ export function registerOrLoginCpnsUser(
   db.saveUser(user);
 
   const sessionToken = signToken(
-    { userId: user.userId, emailNorm: user.emailNorm, exp: Date.now() + 24 * 3600 * 1000 },
+    {
+      userId: user.userId,
+      namaLengkap: user.namaLengkap,
+      email: user.email,
+      emailNorm: user.emailNorm,
+      whatsapp: user.whatsapp,
+      whatsappNorm: user.whatsappNorm,
+      createdAt: user.createdAt,
+      exp: Date.now() + 24 * 3600 * 1000,
+    },
     'cpns_user',
     env
   );
@@ -252,7 +274,16 @@ export function verifyCpnsBearerSession(
       'AUTH_401'
     );
   }
-  const decoded = verifyToken<{ userId: string; exp: number }>(token, 'cpns_user', env);
+  const decoded = verifyToken<{
+    userId: string;
+    namaLengkap?: string;
+    email?: string;
+    emailNorm?: string;
+    whatsapp?: string;
+    whatsappNorm?: string;
+    createdAt?: string;
+    exp: number;
+  }>(token, 'cpns_user', env);
   if (!decoded || !decoded.userId || !Number.isFinite(decoded.exp) || Date.now() > decoded.exp) {
     throw new FriendlyApiError(
       'Sesi peserta telah kedaluwarsa. Silakan masuk kembali di Langkah 1.',
@@ -261,7 +292,18 @@ export function verifyCpnsBearerSession(
       'AUTH_401'
     );
   }
-  const user = db.getUserById(decoded.userId);
+  let user = db.getUserById(decoded.userId);
+  if (!user && decoded.emailNorm && decoded.namaLengkap && decoded.whatsappNorm) {
+    user = db.saveUser({
+      userId: decoded.userId,
+      namaLengkap: decoded.namaLengkap,
+      email: decoded.email || decoded.emailNorm,
+      emailNorm: decoded.emailNorm,
+      whatsapp: decoded.whatsapp || decoded.whatsappNorm,
+      whatsappNorm: decoded.whatsappNorm,
+      createdAt: decoded.createdAt || new Date().toISOString(),
+    });
+  }
   if (!user) {
     throw new FriendlyApiError(
       'Data peserta tidak ditemukan di database. Silakan daftar ulang di Langkah 1.',
@@ -377,7 +419,10 @@ export async function checkCpnsOrderStatus(
   }
 
   return {
-    transaction: tx,
+    transaction: {
+      ...tx,
+      token: null,
+    },
     statusMessage:
       tx.paymentMethod === 'MANUAL'
         ? 'Menunggu verifikasi transfer manual dan penerbitan token oleh Admin.'
@@ -390,7 +435,8 @@ export async function checkCpnsOrderStatus(
 export function validateCpnsTokenForUser(
   user: CpnsUserRecord,
   tokenInput: unknown,
-  db: CpnsDatabase = defaultCpnsDb
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
 ): {
   valid: true;
   transaction: CpnsTransactionRecord;
@@ -405,7 +451,44 @@ export function validateCpnsTokenForUser(
     );
   }
 
-  const tx = db.getTransactionByToken(token);
+  let tx = db.getTransactionByToken(token);
+  if (!tx) {
+    const stateless = verifyStatelessActiveToken(token, env);
+    if (stateless && stateless.tokenType === 'CPNS2026') {
+      if (stateless.userId !== user.userId) {
+        throw new FriendlyApiError(
+          'Akses Ditolak: Token ini terikat eksklusif pada akun peserta lain dan tidak dapat dipindahtangankan.',
+          403,
+          false,
+          'FORBIDDEN_403'
+        );
+      }
+      const existingOrder = db.getTransaction(stateless.idTransaksi);
+      if (existingOrder && existingOrder.status !== 'PAID') {
+        // Order exists locally and is still PENDING -> do NOT bypass pre-approval lock!
+        tx = existingOrder;
+      } else {
+        tx = db.saveTransaction({
+          merchantOrderId: stateless.idTransaksi,
+          userId: stateless.userId,
+          packageSku: stateless.sku as CpnsPackageSku,
+          packageName: stateless.packageName || 'Paket Try Out CPNS 2026',
+          amount: stateless.amount,
+          quotaTotal: stateless.quotaTotal || 1,
+          quotaRemaining: existingOrder ? existingOrder.quotaRemaining : (stateless.quotaTotal || 1),
+          status: 'PAID',
+          token,
+          paymentMethod: 'QRIS_BRI',
+          paymentUrl: null,
+          qrString: null,
+          reference: stateless.idTransaksi,
+          createdAt: stateless.paidAt,
+          paidAt: stateless.paidAt,
+        });
+      }
+    }
+  }
+
   if (!tx) {
     throw new FriendlyApiError(
       'Token tidak ditemukan. Pastikan kode token benar atau selesaikan pembayaran terlebih dahulu.',
@@ -1027,7 +1110,8 @@ export function adminGenerateToken(
 
 export function redeemSipaduAdminToken(
   tokenInput: unknown,
-  db: CpnsDatabase = defaultCpnsDb
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
 ): {
   valid: true;
   token: string;
@@ -1040,7 +1124,51 @@ export function redeemSipaduAdminToken(
   receiptToken: string;
 } {
   const token = String(tokenInput ?? '').trim().toUpperCase();
-  const rec = db.getSipaduAdminToken(token);
+  let rec = db.getSipaduAdminToken(token);
+
+  if (!rec) {
+    const stateless = verifyStatelessActiveToken(token, env);
+    if (stateless && stateless.tokenType === 'SIPADU' && isValidPaymentSku(stateless.sku)) {
+      const localQris = db.getQrisTransaction(stateless.idTransaksi);
+      if (localQris && localQris.status !== 'LUNAS') {
+        throw new FriendlyApiError(
+          'Transaksi untuk token ini belum disetujui (masih PENDING).',
+          409,
+          false,
+          'TOKEN_EXHAUSTED'
+        );
+      }
+      const signingSecret = getPaymentTokenSecret(env) || getSigningSecret(env);
+      const docId = stateless.documentId || `DOC-${stateless.sku}`;
+      const receiptToken = issueReceiptToken(
+        {
+          merchantOrderId: stateless.idTransaksi,
+          sku: stateless.sku,
+          documentId: docId,
+          unlockedDocumentIds: stateless.unlockedDocumentIds || [docId],
+          schoolKey: stateless.schoolKey,
+          amount: stateless.amount,
+          reference: token,
+          paidAt: stateless.paidAt,
+          subscriptionExpiresAt: stateless.subscriptionExpiresAt,
+        },
+        signingSecret
+      );
+      rec = {
+        token,
+        sku: stateless.sku,
+        targetEmail: 'qris-buyer',
+        targetName: 'Pembeli SIPADU',
+        schoolName: stateless.schoolKey || stateless.paketLabel || 'Satuan Pendidikan',
+        merchantOrderId: stateless.idTransaksi,
+        status: 'ACTIVE',
+        createdAt: stateless.paidAt,
+        usedAt: null,
+        receiptToken,
+      };
+    }
+  }
+
   if (!rec) {
     throw new FriendlyApiError('Token SIPADU tidak ditemukan.', 404, false, 'NOT_FOUND_404');
   }

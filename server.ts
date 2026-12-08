@@ -50,15 +50,17 @@ import {
 import {
   approveQrisBriByApproveToken,
   approveQrisBriTransactionByAdmin,
-  checkBriTransactionStatus,
+  checkBriTransactionStatusAsync,
   confirmBuyerTransfer,
   createBriTransaction,
   getEffectiveStaticQrisConfig,
   resolveWaRedirectUrl,
   saveAdminStaticQrisConfig,
+  syncQrisTransactionToKv,
   updateBriTransactionContact,
 } from './server/qrisBriService.ts';
 import { renderApproveErrorHtml, renderApproveSuccessHtml } from './api/approve.js';
+import { kvGetJson, verifyStatelessActiveToken } from './api/_qrisShared.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -225,7 +227,7 @@ async function startServer() {
   const handleCheckPaymentStatus = handleJsonRoute(async (req) => {
     const rawOrderId = String(req.body?.merchantOrderId ?? req.query?.merchantOrderId ?? '');
     if (rawOrderId.startsWith('BRI-')) {
-      const bri = checkBriTransactionStatus(rawOrderId);
+      const bri = await checkBriTransactionStatusAsync(rawOrderId);
       return {
         merchantOrderId: bri.id_transaksi,
         sku: bri.sku,
@@ -282,7 +284,12 @@ async function startServer() {
     '/api/cpns/me',
     handleJsonRoute(async (req) => {
       const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
-      const transactions = defaultCpnsDb.listTransactionsByUser(user.userId);
+      const transactions = defaultCpnsDb
+        .listTransactionsByUser(user.userId)
+        .map((t) => ({
+          ...t,
+          token: t.status === 'PAID' ? t.token : null,
+        }));
       const sessions = defaultCpnsDb.listExamSessionsByUser(user.userId);
       const totalQuotaRemaining = transactions
         .filter((t) => t.status === 'PAID')
@@ -444,6 +451,56 @@ async function startServer() {
           usedAt: sipaduTok.usedAt,
         };
       }
+      const kvSipadu = (await kvGetJson(`sipadu_tok:${rawToken}`)) as {
+        token: string;
+        sku: string;
+        schoolName: string;
+        merchantOrderId: string;
+        status: string;
+        createdAt: string;
+        usedAt: string | null;
+      } | null;
+      if (kvSipadu) {
+        return {
+          found: true,
+          tokenType: 'SIPADU',
+          token: kvSipadu.token,
+          merchantOrderId: kvSipadu.merchantOrderId,
+          status: kvSipadu.status,
+          sku: kvSipadu.sku,
+          schoolName: kvSipadu.schoolName,
+          createdAt: kvSipadu.createdAt,
+          usedAt: kvSipadu.usedAt,
+        };
+      }
+      const stateless = verifyStatelessActiveToken(rawToken);
+      if (stateless) {
+        if (stateless.tokenType === 'CPNS2026') {
+          return {
+            found: true,
+            tokenType: 'CPNS2026',
+            token: stateless.token,
+            merchantOrderId: stateless.idTransaksi,
+            status: 'PAID',
+            packageName: stateless.packageName,
+            amount: stateless.amount,
+            quotaRemaining: stateless.quotaTotal,
+            quotaTotal: stateless.quotaTotal,
+            paidAt: stateless.paidAt,
+          };
+        }
+        return {
+          found: true,
+          tokenType: 'SIPADU',
+          token: stateless.token,
+          merchantOrderId: stateless.idTransaksi,
+          status: 'ACTIVE',
+          sku: stateless.sku,
+          schoolName: stateless.schoolKey || stateless.paketLabel,
+          createdAt: stateless.paidAt,
+          usedAt: null,
+        };
+      }
       return {
         found: false,
         message: 'Kode token CPNS2026 / SIPADU tidak ditemukan pada sistem.',
@@ -560,6 +617,7 @@ async function startServer() {
       const authHeader = String(req.headers.authorization ?? '').trim();
       const cpnsUser = authHeader ? verifyCpnsBearerSession(authHeader) : null;
       const tx = createBriTransaction(req.body ?? {}, cpnsUser);
+      await syncQrisTransactionToKv(tx);
       return {
         ...tx,
         issued_token: tx.status === 'LUNAS' ? tx.issued_token : null,
@@ -569,7 +627,15 @@ async function startServer() {
 
   app.post(
     '/api/update-transaction-contact',
-    handleJsonRoute(async (req) => updateBriTransactionContact(req.body ?? {}))
+    handleJsonRoute(async (req) => {
+      const result = updateBriTransactionContact(req.body ?? {});
+      const idTransaksi = String(req.body?.id_transaksi ?? '').trim();
+      const updatedTx = idTransaksi ? defaultCpnsDb.getQrisTransaction(idTransaksi) : null;
+      if (updatedTx) {
+        await syncQrisTransactionToKv(updatedTx);
+      }
+      return result;
+    })
   );
 
   app.post(
@@ -578,6 +644,7 @@ async function startServer() {
       const authHeader = String(req.headers.authorization ?? '').trim();
       const cpnsUser = authHeader ? verifyCpnsBearerSession(authHeader) : null;
       const tx = confirmBuyerTransfer(req.body ?? {}, cpnsUser);
+      await syncQrisTransactionToKv(tx);
       const { approve_token: _hiddenApproveToken, ...safeTx } = tx;
       return {
         ...safeTx,
@@ -586,11 +653,12 @@ async function startServer() {
     })
   );
 
-  app.get('/api/approve', (req: Request, res: Response) => {
+  app.get('/api/approve', async (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     try {
       const approved = approveQrisBriByApproveToken(req.query?.id, req.query?.key);
+      await syncQrisTransactionToKv(approved.transaction);
       res.status(200).send(
         renderApproveSuccessHtml({
           token: approved.token,
@@ -619,14 +687,18 @@ async function startServer() {
     '/api/admin-token/approve-qris',
     handleJsonRoute(async (req) => {
       verifyAdminBearer(String(req.headers.authorization ?? ''));
-      return approveQrisBriTransactionByAdmin(req.body?.id_transaksi ?? req.body?.merchantOrderId);
+      const approved = approveQrisBriTransactionByAdmin(
+        req.body?.id_transaksi ?? req.body?.merchantOrderId
+      );
+      await syncQrisTransactionToKv(approved.transaction);
+      return approved;
     })
   );
 
   app.get(
     '/api/check-status',
     handleJsonRoute(async (req) =>
-      checkBriTransactionStatus(req.query?.id ?? req.query?.merchantOrderId)
+      checkBriTransactionStatusAsync(req.query?.id ?? req.query?.merchantOrderId)
     )
   );
 

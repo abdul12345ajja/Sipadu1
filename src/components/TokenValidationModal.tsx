@@ -74,9 +74,9 @@ export const TokenValidationModal: React.FC<TokenValidationModalProps> = ({ open
       const upperToken = token.toUpperCase();
       const upperOrder = orderId.toUpperCase();
       const tokenCandidate =
-        upperToken.startsWith('CPNS2026-') || /^SIPADU-[A-Z0-9]{6}$/.test(upperToken)
+        upperToken.startsWith('CPNS2026-') || /^SIPADU-[A-Z0-9-]+$/.test(upperToken)
           ? upperToken
-          : upperOrder.startsWith('CPNS2026-') || /^SIPADU-[A-Z0-9]{6}$/.test(upperOrder)
+          : upperOrder.startsWith('CPNS2026-') || /^SIPADU-[A-Z0-9-]+$/.test(upperOrder)
             ? upperOrder
             : '';
 

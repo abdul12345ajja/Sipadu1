@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { URLSearchParams } from 'node:url';
 import { checkReceiptPaymentStatus, isValidPaymentSku } from '../server/paymentPricing.ts';
-import { checkBriTransactionStatus } from '../server/qrisBriService.ts';
+import { checkBriTransactionStatusAsync } from '../server/qrisBriService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
 
@@ -82,7 +82,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       getQueryParam(req, 'receiptToken');
 
     if (merchantOrderId.startsWith('BRI-')) {
-      const bri = checkBriTransactionStatus(merchantOrderId);
+      const bri = await checkBriTransactionStatusAsync(merchantOrderId);
       sendJson(res, 200, {
         ok: true,
         data: {

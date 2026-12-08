@@ -285,3 +285,72 @@ test('Alur CPNS QRIS BRImerchant: MENUNGGU_KONFIRMASI, TERIMA & AKTIFKAN TOKEN t
   assert.equal(validation.valid, true);
   assert.equal(validation.transaction.quotaRemaining, 1);
 });
+
+test('Stateless cold-start HMAC-SHA256: approve dan validasi token tetap sukses lintas instance meski DB awal kosong', () => {
+  const dbCreate = new CpnsDatabase(null);
+  const sipaduTx = createBriTransaction(
+    {
+      moduleType: 'SIPADU',
+      sku: 'TIER_15K',
+      documentId: 'MODUL_AJAR_IPA',
+      schoolKey: '20201122',
+      paketLabel: 'Modul Ajar IPA Kelas 7',
+      buyerName: 'Ahmad Fauzi',
+      buyerWhatsapp: '081234560000',
+    },
+    null,
+    dbCreate,
+    TEST_ENV
+  );
+
+  // Simulasi container serverless terpisah (/api/approve) tanpa DB transaksi sebelumnya
+  const dbApproveCold = new CpnsDatabase(null);
+  const sipaduApproved = approveQrisBriByApproveToken(
+    sipaduTx.id_transaksi,
+    sipaduTx.approve_token!,
+    dbApproveCold,
+    TEST_ENV
+  );
+  assert.equal(sipaduApproved.transaction.status, 'LUNAS');
+  assert.equal(sipaduApproved.transaction.buyer_name, 'Ahmad Fauzi');
+  assert.ok(sipaduApproved.token.startsWith('SIPADU-'));
+  assert.ok(sipaduApproved.receiptToken);
+
+  // Simulasi container lain menebus token SIPADU tanpa DB sebelumnya
+  const dbRedeemCold = new CpnsDatabase(null);
+  const redeemed = redeemSipaduAdminToken(sipaduApproved.token, dbRedeemCold, TEST_ENV);
+  assert.equal(redeemed.valid, true);
+  assert.equal(redeemed.merchantOrderId, sipaduTx.id_transaksi);
+  assert.equal(redeemed.sku, 'TIER_15K');
+
+  // Simulasi alur CPNS cold-start penuh
+  const reg = registerOrLoginCpnsUser(
+    { namaLengkap: 'Lina Kartika', email: 'lina@example.com', whatsapp: '081344445555' },
+    dbCreate,
+    TEST_ENV
+  );
+  const cpnsTx = createBriTransaction(
+    { moduleType: 'CPNS', packageSku: 'CPNS_INTENSIF' },
+    reg.user,
+    dbCreate,
+    TEST_ENV
+  );
+  const cpnsApproved = approveQrisBriByApproveToken(
+    cpnsTx.id_transaksi,
+    cpnsTx.approve_token!,
+    new CpnsDatabase(null),
+    TEST_ENV
+  );
+  assert.equal(cpnsApproved.transaction.status, 'LUNAS');
+  assert.ok(cpnsApproved.token.startsWith('CPNS2026-'));
+
+  const cpnsCheckCold = validateCpnsTokenForUser(
+    reg.user,
+    cpnsApproved.token,
+    new CpnsDatabase(null),
+    TEST_ENV
+  );
+  assert.equal(cpnsCheckCold.valid, true);
+  assert.equal(cpnsCheckCold.transaction.quotaRemaining, 3);
+});
+

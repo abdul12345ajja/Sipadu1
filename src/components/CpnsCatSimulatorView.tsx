@@ -317,7 +317,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     };
   }, [briTx?.qris_dinamis, briTx?.qrImageUrl]);
 
-  // Auto-poll Dynamic QRIS BRImerchant transaction status every 3 seconds
+  // Auto-poll Dynamic QRIS BRImerchant transaction status every 5 seconds
   useEffect(() => {
     if (
       phase !== 'wizard' ||
@@ -359,7 +359,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                 : prev
             );
             setTokenInput(json.data.issued_token);
-            setPaymentNotice('Pembayaran Berhasil! Token CAT CPNS Anda telah terbit otomatis.');
+            setPaymentNotice('Pembayaran Berhasil (LUNAS)! Token CAT CPNS Anda telah aktif otomatis.');
             void refreshProfile(sessionToken);
           } else if (json.data.status === 'MENUNGGU_KONFIRMASI') {
             setBriTx((prev) =>
@@ -375,7 +375,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
       } catch {
         // Ignore transient network errors
       }
-    }, 3000);
+    }, 5000);
 
     return () => window.clearInterval(timer);
   }, [phase, wizardStep, briTx, sessionToken, refreshProfile]);
@@ -845,6 +845,56 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     setStatusChecking(true);
     setPaymentNotice(null);
     try {
+      if (briTx?.id_transaksi.startsWith('BRI-')) {
+        const res = await fetch(
+          `/api/check-status?id=${encodeURIComponent(briTx.id_transaksi)}`,
+          { cache: 'no-store' }
+        );
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          data?: {
+            status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
+            issued_token?: string | null;
+          };
+        };
+        if (!res.ok || !json.ok || !json.data) {
+          setPaymentNotice(json.error || 'Gagal memeriksa status transaksi QRIS.');
+          return;
+        }
+        if (json.data.status === 'LUNAS' && json.data.issued_token) {
+          setBriTx((prev) =>
+            prev ? { ...prev, status: 'LUNAS', issued_token: json.data!.issued_token } : prev
+          );
+          setActiveOrder((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: 'PAID',
+                  token: json.data!.issued_token ?? null,
+                  quotaRemaining: prev.quotaTotal,
+                }
+              : prev
+          );
+          setTokenInput(json.data.issued_token);
+          setPaymentNotice('Pembayaran Berhasil (LUNAS)! Token CAT CPNS Anda telah aktif otomatis.');
+          void refreshProfile(sessionToken);
+        } else if (json.data.status === 'MENUNGGU_KONFIRMASI') {
+          setBriTx((prev) =>
+            prev && prev.status === 'PENDING'
+              ? { ...prev, status: 'MENUNGGU_KONFIRMASI' }
+              : prev
+          );
+          setPaymentNotice('Status saat ini: MENUNGGU KONFIRMASI ADMIN (pengecekan otomatis tiap 5 detik).');
+        } else if (json.data.status === 'EXPIRED') {
+          setBriTx((prev) => (prev ? { ...prev, status: 'EXPIRED' } : prev));
+          setPaymentNotice('Waktu pembayaran kode unik (30 menit) berakhir. Silakan buat QRIS baru.');
+        } else {
+          setPaymentNotice('Status saat ini: PENDING. Selesaikan transfer QRIS atau klik Konfirmasi ke WhatsApp Admin.');
+        }
+        return;
+      }
+
       const res = await fetch(
         `/api/cpns/orders/${encodeURIComponent(activeOrder.merchantOrderId)}/status`,
         {
@@ -1566,11 +1616,11 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                     </div>
 
                     <div className="bg-white border border-emerald-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-[11px] font-semibold text-slate-500">
                           KODE TOKEN UJIAN ANDA:
                         </p>
-                        <p className="text-xl font-mono font-extrabold text-[#0B192C] tracking-wider">
+                        <p className="text-lg sm:text-xl font-mono font-extrabold text-[#0B192C] tracking-wider break-all">
                           {activeOrder.token}
                         </p>
                       </div>
@@ -1583,7 +1633,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                         }}
                         className="min-h-[42px] px-5 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors"
                       >
-                        Lanjut ke Langkah 4 (Validasi Token &amp; Pakta) →
+                        Mulai Ujian Sekarang →
                       </button>
                     </div>
                   </div>

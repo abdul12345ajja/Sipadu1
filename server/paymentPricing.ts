@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getPaymentSecret } from '../api/_qrisShared.js';
 import type { LockedFieldsSnapshot, TeacherType } from '../src/types/schoolAdmin.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 
@@ -88,13 +89,7 @@ export function isSubscriptionPaymentSku(sku: PaymentSku): boolean {
 }
 
 export function getPaymentTokenSecret(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = (
-    env.PAYMENT_TOKEN_SECRET ||
-    env.AUTH_SESSION_SECRET ||
-    env.GEMINI_API_KEY ||
-    ''
-  ).trim();
-  return configured || EPHEMERAL_FALLBACK_SECRET;
+  return getPaymentSecret(env);
 }
 
 function sanitizeShortText(value: unknown, fallback = '', maxLen = 120): string {

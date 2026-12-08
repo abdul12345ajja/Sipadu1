@@ -1,7 +1,7 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { URLSearchParams } from 'node:url';
 import QRCode from 'qrcode';
+import { resolveSharedDbPath } from './_qrisShared.js';
 
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
@@ -134,7 +134,7 @@ function convertStaticQrisToDynamic(rawStaticQris, amount) {
 
 function readDbFallbackStaticQris() {
   try {
-    const dbPath = path.resolve(process.cwd(), '.data', 'cpns-platform.json');
+    const dbPath = resolveSharedDbPath();
     if (!fs.existsSync(dbPath)) return null;
     const raw = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
     const candidate = normalizeStaticQrisInput(raw?.qrisConfig?.rawStaticQris || '');

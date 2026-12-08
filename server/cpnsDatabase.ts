@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { resolveSharedDbPath } from '../api/_qrisShared.js';
 import type { OptionLetter } from '../src/data/cpns/types.ts';
 import type { SkdExamScoreSummary } from '../src/utils/cpnsShuffle.ts';
 import type { PaymentSku } from './paymentPricing.ts';
@@ -133,7 +135,7 @@ function createEmptyState(): CpnsPlatformDbState {
 }
 
 export class CpnsDatabase {
-  private readonly filePath: string | null;
+  private filePath: string | null;
   private state: CpnsPlatformDbState;
   private lastLoadedMtimeMs = 0;
 
@@ -143,8 +145,7 @@ export class CpnsDatabase {
       this.state = createEmptyState();
       return;
     }
-    this.filePath =
-      filePath ?? path.resolve(process.cwd(), '.data', 'cpns-platform.json');
+    this.filePath = filePath ?? resolveSharedDbPath();
     this.state = this.loadFromDisk();
   }
 
@@ -190,15 +191,30 @@ export class CpnsDatabase {
 
   private flush(): void {
     if (!this.filePath) return;
-    const dir = path.dirname(this.filePath);
-    fs.mkdirSync(dir, { recursive: true });
-    const tmpPath = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmpPath, this.filePath);
     try {
-      this.lastLoadedMtimeMs = fs.statSync(this.filePath).mtimeMs;
+      const dir = path.dirname(this.filePath);
+      fs.mkdirSync(dir, { recursive: true });
+      const tmpPath = `${this.filePath}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.filePath);
+      try {
+        this.lastLoadedMtimeMs = fs.statSync(this.filePath).mtimeMs;
+      } catch {
+        // Ignore stat error after rename
+      }
     } catch {
-      // Ignore stat error after rename
+      const fallbackPath = path.join(os.tmpdir(), 'sipadu-platform.json');
+      if (fallbackPath === this.filePath) return;
+      try {
+        fs.mkdirSync(path.dirname(fallbackPath), { recursive: true });
+        const tmpPath = `${fallbackPath}.${process.pid}.tmp`;
+        fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
+        fs.renameSync(tmpPath, fallbackPath);
+        this.filePath = fallbackPath;
+        this.lastLoadedMtimeMs = fs.statSync(fallbackPath).mtimeMs;
+      } catch {
+        // Ignore if environment forbids disk writes
+      }
     }
   }
 
