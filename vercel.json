@@ -22,6 +22,10 @@
       "destination": "/api/gateway?__route=token-check"
     },
     {
+      "source": "/api/verify-token",
+      "destination": "/api/gateway?__route=verify-token"
+    },
+    {
       "source": "/api/sipadu/validate-admin-token",
       "destination": "/api/gateway?__route=sipadu/validate-admin-token"
     },

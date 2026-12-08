@@ -82,29 +82,35 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       getQueryParam(req, 'receiptToken');
 
     if (merchantOrderId.startsWith('BRI-')) {
-      const bri = await checkBriTransactionStatusAsync(merchantOrderId);
-      sendJson(res, 200, {
-        ok: true,
-        data: {
-          merchantOrderId: bri.id_transaksi,
-          sku: bri.sku,
-          documentId: bri.documentId,
-          unlockedDocumentIds: bri.unlockedDocumentIds,
-          schoolKey: bri.schoolKey,
-          amount: bri.total_bayar,
-          status: bri.status === 'LUNAS' ? 'PAID' : bri.status,
-          statusCode: bri.status === 'LUNAS' ? '00' : bri.status === 'EXPIRED' ? '02' : '01',
-          paidAt: bri.paid_at ?? undefined,
-          subscriptionExpiresAt: bri.subscriptionExpiresAt,
-          reference: bri.id_transaksi,
-          receiptToken: bri.receipt_token ?? undefined,
-          statusMessage:
-            bri.status === 'LUNAS'
-              ? 'Pembayaran QRIS BRImerchant terverifikasi LUNAS.'
-              : 'Menunggu pembayaran QRIS BRImerchant.',
-        },
-      });
-      return;
+      try {
+        const bri = await checkBriTransactionStatusAsync(merchantOrderId);
+        sendJson(res, 200, {
+          ok: true,
+          data: {
+            merchantOrderId: bri.id_transaksi,
+            sku: bri.sku,
+            documentId: bri.documentId,
+            unlockedDocumentIds: bri.unlockedDocumentIds,
+            schoolKey: bri.schoolKey,
+            amount: bri.total_bayar,
+            status: bri.status === 'LUNAS' ? 'PAID' : bri.status,
+            statusCode: bri.status === 'LUNAS' ? '00' : bri.status === 'EXPIRED' ? '02' : '01',
+            paidAt: bri.paid_at ?? undefined,
+            subscriptionExpiresAt: bri.subscriptionExpiresAt,
+            reference: bri.id_transaksi,
+            receiptToken: bri.receipt_token ?? undefined,
+            statusMessage:
+              bri.status === 'LUNAS'
+                ? 'Pembayaran QRIS BRImerchant terverifikasi LUNAS.'
+                : 'Menunggu pembayaran QRIS BRImerchant.',
+          },
+        });
+        return;
+      } catch (err) {
+        if (!receiptToken) {
+          throw err;
+        }
+      }
     }
 
     const data = checkReceiptPaymentStatus({

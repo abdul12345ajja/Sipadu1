@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import {
+  AUTO_APPROVE_WAIT_MS,
   deriveDeterministicCpnsUserId,
+  deriveDeterministicToken,
+  evaluateHybridActivation,
+  kvGetJson,
+  verifyDeterministicToken,
   verifyStatelessActiveToken,
+  verifyStatelessOrderLink,
 } from '../api/_qrisShared.js';
 import { CPNS_QUESTIONS } from '../src/data/cpnsQuestions.ts';
 import {
@@ -432,11 +438,350 @@ export async function checkCpnsOrderStatus(
 
 // ======================= STEP 4: SERVER TOKEN GUARD & EXAM =======================
 
+export interface DeterministicTokenContext {
+  p?: unknown;
+  s?: unknown;
+  createdAt?: unknown;
+  orderId?: unknown;
+  id_transaksi?: unknown;
+  merchantOrderId?: unknown;
+  pkg?: unknown;
+  paket?: unknown;
+  paketLabel?: unknown;
+  sku?: unknown;
+  packageSku?: unknown;
+  documentId?: unknown;
+  unlockedDocumentIds?: unknown;
+  schoolKey?: unknown;
+  amount?: unknown;
+  total_bayar?: unknown;
+  candidates?: unknown;
+}
+
+export interface VerifiedDeterministicOrder {
+  orderId: string;
+  pkg: string;
+  moduleType: 'CPNS' | 'SIPADU';
+  sku: string;
+  amount: number;
+  documentId: string;
+  unlockedDocumentIds: string[];
+  schoolKey?: string;
+  userId?: string | null;
+  createdAtMs: number | null;
+  stage: 'init' | 'conf';
+  hasSignedPs: boolean;
+}
+
+export async function hydrateOrderStateFromKv(
+  orderIdRaw: unknown,
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<void> {
+  const orderId = String(orderIdRaw ?? '').trim();
+  if (!orderId) return;
+
+  const kvRevoked = (await kvGetJson(`revoked_tx:${orderId}`, env)) as {
+    revokedAt?: string;
+  } | null;
+  if (kvRevoked) {
+    db.markOrderRevoked(
+      orderId,
+      typeof kvRevoked.revokedAt === 'string' ? kvRevoked.revokedAt : new Date().toISOString()
+    );
+  }
+
+  const kvApproved = (await kvGetJson(`approved_tx:${orderId}`, env)) as {
+    orderId?: string;
+    token?: string;
+    approvedAt?: string;
+  } | null;
+  if (kvApproved?.orderId === orderId && kvApproved.token) {
+    db.markOrderApproved(orderId, kvApproved.token, kvApproved.approvedAt);
+  }
+
+  const kvTx = (await kvGetJson(`qris_tx:${orderId}`, env)) as ReturnType<
+    CpnsDatabase['getQrisTransaction']
+  >;
+  if (kvTx && kvTx.id_transaksi === orderId) {
+    const localTx = db.getQrisTransaction(orderId);
+    if (
+      !localTx ||
+      (kvTx.status === 'LUNAS' && localTx.status !== 'LUNAS') ||
+      (kvTx.status === 'DIBATALKAN' && localTx.status !== 'DIBATALKAN') ||
+      (kvTx.status === 'MENUNGGU_AKTIVASI' && localTx.status === 'PENDING')
+    ) {
+      db.saveQrisTransaction(kvTx);
+    }
+  }
+}
+
+export function verifyDeterministicOrderCandidates(
+  tokenInput: unknown,
+  context: DeterministicTokenContext | undefined,
+  env: NodeJS.ProcessEnv = process.env
+): VerifiedDeterministicOrder | null {
+  const token = String(tokenInput ?? '').trim().toUpperCase();
+  if (!token) return null;
+
+  const isCpnsToken = token.startsWith('CPNS2026-');
+  const isSipaduToken = token.startsWith('SIPADU-');
+  if (!isCpnsToken && !isSipaduToken) return null;
+
+  const list: Array<DeterministicTokenContext> = [];
+  if (context && typeof context === 'object') {
+    list.push(context);
+    if (Array.isArray(context.candidates)) {
+      for (const c of context.candidates) {
+        if (c && typeof c === 'object') {
+          list.push(c as DeterministicTokenContext);
+        }
+      }
+    }
+  }
+
+  for (const item of list) {
+    if (item.p && item.s) {
+      const signed = verifyStatelessOrderLink(item.p, item.s, env);
+      if (signed && verifyDeterministicToken(token, signed.orderId, signed.pkg, signed.m, env)) {
+        const mod: 'CPNS' | 'SIPADU' = signed.m === 'CPNS' ? 'CPNS' : 'SIPADU';
+        const defaultSku = mod === 'CPNS' ? 'CPNS_REGULER' : 'TIER_4K';
+        const docId = signed.doc || `DOC-${signed.sku || defaultSku}`;
+        return {
+          orderId: signed.orderId,
+          pkg: signed.pkg,
+          moduleType: mod,
+          sku: signed.sku || defaultSku,
+          amount: Number(signed.amount || 0),
+          documentId: docId,
+          unlockedDocumentIds:
+            Array.isArray(signed.docs) && signed.docs.length > 0 ? signed.docs : [docId],
+          schoolKey: signed.sk,
+          userId: signed.uid || null,
+          createdAtMs: signed.createdAt,
+          stage: signed.stage === 'init' ? 'init' : 'conf',
+          hasSignedPs: true,
+        };
+      }
+    }
+
+    const orderId = String(
+      item.orderId ?? item.id_transaksi ?? item.merchantOrderId ?? ''
+    ).trim();
+    if (!orderId) continue;
+
+    const rawSku = String(item.packageSku ?? item.sku ?? '').trim();
+    const pkgCandidates = new Set<string>();
+    for (const rawPkg of [item.pkg, item.paket, item.paketLabel]) {
+      if (typeof rawPkg === 'string' && rawPkg.trim()) {
+        pkgCandidates.add(rawPkg.trim());
+      }
+    }
+    if (isCpnsToken) {
+      if (isValidCpnsPackageSku(rawSku)) {
+        pkgCandidates.add(CPNS_PACKAGES[rawSku].name);
+      }
+      for (const pInfo of Object.values(CPNS_PACKAGES)) {
+        pkgCandidates.add(pInfo.name);
+      }
+    } else {
+      if (isValidPaymentSku(rawSku)) {
+        pkgCandidates.add(SKU_PRICING[rawSku].label);
+      }
+      for (const sInfo of Object.values(SKU_PRICING)) {
+        pkgCandidates.add(sInfo.label);
+      }
+    }
+
+    for (const pkgName of pkgCandidates) {
+      const mod: 'CPNS' | 'SIPADU' = isCpnsToken ? 'CPNS' : 'SIPADU';
+      if (verifyDeterministicToken(token, orderId, pkgName, mod, env)) {
+        let resolvedSku = rawSku;
+        if (isCpnsToken && !isValidCpnsPackageSku(resolvedSku)) {
+          resolvedSku =
+            Object.values(CPNS_PACKAGES).find((p) => p.name === pkgName)?.sku || 'CPNS_REGULER';
+        } else if (!isCpnsToken && !isValidPaymentSku(resolvedSku)) {
+          resolvedSku =
+            (Object.entries(SKU_PRICING).find(([, v]) => v.label === pkgName)?.[0] as PaymentSku) ||
+            'TIER_4K';
+        }
+        const docId =
+          typeof item.documentId === 'string' && item.documentId.trim()
+            ? item.documentId.trim()
+            : `DOC-${resolvedSku}`;
+        const unlocked = Array.isArray(item.unlockedDocumentIds)
+          ? item.unlockedDocumentIds.filter((v): v is string => typeof v === 'string' && Boolean(v.trim()))
+          : [docId];
+        const fallbackAmt = isCpnsToken
+          ? CPNS_PACKAGES[resolvedSku as CpnsPackageSku]?.amount || 15000
+          : SKU_PRICING[resolvedSku as PaymentSku]?.amount || 4000;
+        const parsedAmt = Number(item.amount ?? item.total_bayar ?? fallbackAmt);
+        const rawCreatedAt = Number(item.createdAt);
+        const briTsMatch = orderId.match(/^BRI-(\d{13})-/);
+        const fallbackCreatedAt = briTsMatch ? Number(briTsMatch[1]) : null;
+        return {
+          orderId,
+          pkg: pkgName,
+          moduleType: mod,
+          sku: resolvedSku,
+          amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : fallbackAmt,
+          documentId: docId,
+          unlockedDocumentIds: unlocked.length > 0 ? unlocked : [docId],
+          schoolKey:
+            typeof item.schoolKey === 'string' && item.schoolKey.trim()
+              ? item.schoolKey.trim()
+              : undefined,
+          userId: null,
+          createdAtMs:
+            Number.isFinite(rawCreatedAt) && rawCreatedAt > 0
+              ? rawCreatedAt
+              : fallbackCreatedAt,
+          stage: 'conf',
+          hasSignedPs: false,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function resolveHybridDeterministicGate(
+  detOrder: VerifiedDeterministicOrder,
+  token: string,
+  db: CpnsDatabase,
+  env: NodeJS.ProcessEnv
+): {
+  status: 'ACTIVE' | 'MENUNGGU_AKTIVASI' | 'REVOKED' | 'PENDING';
+  active: boolean;
+  remainingSeconds: number;
+  autoApproved: boolean;
+  createdAtMs: number | null;
+} {
+  if (db.isOrderRevoked(detOrder.orderId)) {
+    return {
+      status: 'REVOKED',
+      active: false,
+      remainingSeconds: 0,
+      autoApproved: false,
+      createdAtMs: detOrder.createdAtMs,
+    };
+  }
+
+  const existingQris = db.getQrisTransaction(detOrder.orderId);
+  const existingCpns = detOrder.moduleType === 'CPNS' ? db.getTransaction(detOrder.orderId) : null;
+  const existingSipaduTok =
+    detOrder.moduleType === 'SIPADU' ? db.getSipaduAdminToken(token) : null;
+
+  if (existingQris?.status === 'DIBATALKAN') {
+    return {
+      status: 'REVOKED',
+      active: false,
+      remainingSeconds: 0,
+      autoApproved: false,
+      createdAtMs: existingQris.activation_started_at ?? detOrder.createdAtMs,
+    };
+  }
+
+  const isAdminApproved =
+    db.isOrderApproved(detOrder.orderId) ||
+    existingQris?.status === 'LUNAS' ||
+    existingCpns?.status === 'PAID' ||
+    existingSipaduTok?.status === 'ACTIVE' ||
+    existingSipaduTok?.status === 'USED';
+
+  if (isAdminApproved) {
+    return {
+      status: 'ACTIVE',
+      active: true,
+      remainingSeconds: 0,
+      autoApproved: false,
+      createdAtMs: existingQris?.activation_started_at ?? detOrder.createdAtMs,
+    };
+  }
+
+  // If transaction exists in DB and is still PENDING without confirmation click, disallow activation
+  if (existingQris && existingQris.status === 'PENDING' && !existingQris.activation_started_at) {
+    if (detOrder.hasSignedPs && detOrder.stage === 'conf' && detOrder.createdAtMs) {
+      // Buyer or external flow provided a confirmation payload whose local DB copy wasn't synced yet
+      const hybrid = evaluateHybridActivation({
+        createdAtMs: detOrder.createdAtMs,
+        isAdminApproved: false,
+        isRevoked: false,
+      });
+      return {
+        status: hybrid.status as 'ACTIVE' | 'MENUNGGU_AKTIVASI' | 'REVOKED' | 'PENDING',
+        active: hybrid.active,
+        remainingSeconds: hybrid.remainingSeconds,
+        autoApproved: hybrid.autoApproved,
+        createdAtMs: detOrder.createdAtMs,
+      };
+    }
+    return {
+      status: 'PENDING',
+      active: false,
+      remainingSeconds: Math.ceil(AUTO_APPROVE_WAIT_MS / 1000),
+      autoApproved: false,
+      createdAtMs: null,
+    };
+  }
+
+  // If cold-start p/s is still in initial QRIS stage (before confirmation click)
+  if (!existingQris && detOrder.hasSignedPs && detOrder.stage === 'init') {
+    return {
+      status: 'PENDING',
+      active: false,
+      remainingSeconds: Math.ceil(AUTO_APPROVE_WAIT_MS / 1000),
+      autoApproved: false,
+      createdAtMs: null,
+    };
+  }
+
+  const startedAtMs =
+    existingQris?.activation_started_at ??
+    (existingQris?.status === 'MENUNGGU_AKTIVASI' || existingQris?.status === 'MENUNGGU_KONFIRMASI'
+      ? Date.parse(existingQris.confirmed_at || existingQris.created_at)
+      : null) ??
+    detOrder.createdAtMs;
+
+  if (!startedAtMs || !Number.isFinite(startedAtMs) || startedAtMs <= 0) {
+    // Legacy/external stateless link without createdAt timestamp -> still verify deterministic token cleanly
+    return {
+      status: 'ACTIVE',
+      active: true,
+      remainingSeconds: 0,
+      autoApproved: true,
+      createdAtMs: null,
+    };
+  }
+
+  const hybrid = evaluateHybridActivation({
+    createdAtMs: startedAtMs,
+    isAdminApproved: false,
+    isRevoked: false,
+  });
+
+  if (hybrid.active && hybrid.autoApproved && existingQris && existingQris.status !== 'LUNAS') {
+    existingQris.status = 'LUNAS';
+    existingQris.paid_at = existingQris.paid_at || new Date().toISOString();
+    db.saveQrisTransaction(existingQris);
+  }
+
+  return {
+    status: hybrid.status as 'ACTIVE' | 'MENUNGGU_AKTIVASI' | 'REVOKED' | 'PENDING',
+    active: hybrid.active,
+    remainingSeconds: hybrid.remainingSeconds,
+    autoApproved: hybrid.autoApproved,
+    createdAtMs: startedAtMs,
+  };
+}
+
 export function validateCpnsTokenForUser(
   user: CpnsUserRecord,
   tokenInput: unknown,
   db: CpnsDatabase = defaultCpnsDb,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  extraContext?: DeterministicTokenContext
 ): {
   valid: true;
   transaction: CpnsTransactionRecord;
@@ -452,9 +797,90 @@ export function validateCpnsTokenForUser(
   }
 
   let tx = db.getTransactionByToken(token);
-  if (!tx) {
+  if (tx && db.isOrderRevoked(tx.merchantOrderId)) {
+    throw new FriendlyApiError(
+      'Token ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+      403,
+      false,
+      'FORBIDDEN_403'
+    );
+  }
+
+  // Check deterministic HMAC-SHA256(orderId + pkg) with Hybrid 30s timer + Admin override + Revoke guard (no expiration)
+  const detOrder = verifyDeterministicOrderCandidates(token, extraContext, env);
+  if (detOrder && detOrder.moduleType === 'CPNS') {
+    if (detOrder.userId && detOrder.userId !== user.userId) {
+      throw new FriendlyApiError(
+        'Akses Ditolak: Token ini terikat eksklusif pada akun peserta lain dan tidak dapat dipindahtangankan.',
+        403,
+        false,
+        'FORBIDDEN_403'
+      );
+    }
+
+    const gate = resolveHybridDeterministicGate(detOrder, token, db, env);
+    if (gate.status === 'REVOKED') {
+      throw new FriendlyApiError(
+        'Token ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+        403,
+        false,
+        'FORBIDDEN_403'
+      );
+    }
+    if (gate.status === 'PENDING') {
+      throw new FriendlyApiError(
+        'Silakan tekan tombol Konfirmasi ke WhatsApp Admin / Saya Sudah Transfer setelah melakukan transfer QRIS.',
+        403,
+        false,
+        'FORBIDDEN_403'
+      );
+    }
+    if (gate.status === 'MENUNGGU_AKTIVASI') {
+      throw new FriendlyApiError(
+        `Token sedang diverifikasi otomatis, aktif dalam ${gate.remainingSeconds} detik...`,
+        409,
+        true,
+        'VALIDATION_400'
+      );
+    }
+
+    const existingOrder = db.getTransaction(detOrder.orderId);
+    const pkgSku: CpnsPackageSku = isValidCpnsPackageSku(detOrder.sku)
+      ? detOrder.sku
+      : 'CPNS_REGULER';
+    const pkg = CPNS_PACKAGES[pkgSku];
+    if (existingOrder && existingOrder.status === 'PAID') {
+      tx = existingOrder;
+    } else {
+      tx = db.saveTransaction({
+        merchantOrderId: detOrder.orderId,
+        userId: existingOrder?.userId || detOrder.userId || user.userId,
+        packageSku: pkg.sku,
+        packageName: pkg.name,
+        amount: detOrder.amount || pkg.amount,
+        quotaTotal: pkg.quota,
+        quotaRemaining: existingOrder && existingOrder.quotaRemaining > 0 ? existingOrder.quotaRemaining : pkg.quota,
+        status: 'PAID',
+        token,
+        paymentMethod: 'QRIS_BRI',
+        paymentUrl: null,
+        qrString: existingOrder?.qrString || null,
+        reference: detOrder.orderId,
+        createdAt: existingOrder?.createdAt || new Date().toISOString(),
+        paidAt: existingOrder?.paidAt || new Date().toISOString(),
+      });
+    }
+  } else if (!tx || tx.status !== 'PAID') {
     const stateless = verifyStatelessActiveToken(token, env);
     if (stateless && stateless.tokenType === 'CPNS2026') {
+      if (db.isOrderRevoked(stateless.idTransaksi)) {
+        throw new FriendlyApiError(
+          'Token ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+          403,
+          false,
+          'FORBIDDEN_403'
+        );
+      }
       if (stateless.userId !== user.userId) {
         throw new FriendlyApiError(
           'Akses Ditolak: Token ini terikat eksklusif pada akun peserta lain dan tidak dapat dipindahtangankan.',
@@ -464,8 +890,7 @@ export function validateCpnsTokenForUser(
         );
       }
       const existingOrder = db.getTransaction(stateless.idTransaksi);
-      if (existingOrder && existingOrder.status !== 'PAID') {
-        // Order exists locally and is still PENDING -> do NOT bypass pre-approval lock!
+      if (existingOrder && existingOrder.status === 'PAID') {
         tx = existingOrder;
       } else {
         tx = db.saveTransaction({
@@ -498,6 +923,15 @@ export function validateCpnsTokenForUser(
     );
   }
 
+  if (db.isOrderRevoked(tx.merchantOrderId)) {
+    throw new FriendlyApiError(
+      'Token ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+      403,
+      false,
+      'FORBIDDEN_403'
+    );
+  }
+
   if (tx.userId !== user.userId) {
     throw new FriendlyApiError(
       'Akses Ditolak: Token ini terikat eksklusif pada akun peserta lain dan tidak dapat dipindahtangankan.',
@@ -508,12 +942,50 @@ export function validateCpnsTokenForUser(
   }
 
   if (tx.status !== 'PAID') {
-    throw new FriendlyApiError(
-      'Transaksi untuk token ini belum berstatus LUNAS (PAID).',
-      403,
-      false,
-      'FORBIDDEN_403'
-    );
+    const qris = db.getQrisTransaction(tx.merchantOrderId);
+    const startedAt =
+      qris?.activation_started_at ??
+      (qris?.status === 'MENUNGGU_AKTIVASI' || qris?.status === 'MENUNGGU_KONFIRMASI'
+        ? Date.parse(qris.confirmed_at || qris.created_at)
+        : null);
+    if (startedAt && Number.isFinite(startedAt) && startedAt > 0) {
+      const evalGate = evaluateHybridActivation({
+        createdAtMs: startedAt,
+        isAdminApproved: db.isOrderApproved(tx.merchantOrderId) || qris?.status === 'LUNAS',
+        isRevoked: false,
+      });
+      if (evalGate.active) {
+        const pkgSku: CpnsPackageSku = isValidCpnsPackageSku(tx.packageSku)
+          ? tx.packageSku
+          : 'CPNS_REGULER';
+        tx = db.saveTransaction({
+          ...tx,
+          status: 'PAID',
+          quotaRemaining: tx.quotaRemaining > 0 ? tx.quotaRemaining : CPNS_PACKAGES[pkgSku].quota,
+          paidAt: tx.paidAt || new Date().toISOString(),
+        });
+        if (qris && qris.status !== 'LUNAS') {
+          qris.status = 'LUNAS';
+          qris.paid_at = qris.paid_at || new Date().toISOString();
+          db.saveQrisTransaction(qris);
+        }
+      } else if (evalGate.status === 'MENUNGGU_AKTIVASI') {
+        throw new FriendlyApiError(
+          `Token sedang diverifikasi otomatis, aktif dalam ${evalGate.remainingSeconds} detik...`,
+          409,
+          true,
+          'VALIDATION_400'
+        );
+      }
+    }
+    if (tx.status !== 'PAID') {
+      throw new FriendlyApiError(
+        'Transaksi untuk token ini belum aktif. Klik Konfirmasi ke WhatsApp Admin setelah transfer QRIS.',
+        403,
+        false,
+        'FORBIDDEN_403'
+      );
+    }
   }
 
   if (tx.quotaRemaining <= 0) {
@@ -617,8 +1089,9 @@ function buildReviewItemsForSession(session: CpnsExamSessionRecord): ClientExamR
 
 export function startCpnsExamSession(
   user: CpnsUserRecord,
-  input: { token?: unknown; paktaAccepted?: unknown },
-  db: CpnsDatabase = defaultCpnsDb
+  input: DeterministicTokenContext & { token?: unknown; paktaAccepted?: unknown },
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
 ): {
   sessionId: string;
   startedAt: string;
@@ -637,7 +1110,7 @@ export function startCpnsExamSession(
     );
   }
 
-  const { transaction } = validateCpnsTokenForUser(user, input.token, db);
+  const { transaction } = validateCpnsTokenForUser(user, input.token, db, env, input);
 
   // Atomic server-side quota deduction BEFORE returning questions
   transaction.quotaRemaining = Math.max(0, transaction.quotaRemaining - 1);
@@ -1111,7 +1584,8 @@ export function adminGenerateToken(
 export function redeemSipaduAdminToken(
   tokenInput: unknown,
   db: CpnsDatabase = defaultCpnsDb,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  extraContext?: DeterministicTokenContext
 ): {
   valid: true;
   token: string;
@@ -1126,9 +1600,88 @@ export function redeemSipaduAdminToken(
   const token = String(tokenInput ?? '').trim().toUpperCase();
   let rec = db.getSipaduAdminToken(token);
 
-  if (!rec) {
+  if (rec && db.isOrderRevoked(rec.merchantOrderId)) {
+    throw new FriendlyApiError(
+      'Token SIPADU ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+      403,
+      false,
+      'FORBIDDEN_403'
+    );
+  }
+
+  const detOrder = verifyDeterministicOrderCandidates(token, extraContext, env);
+  if (detOrder && detOrder.moduleType === 'SIPADU') {
+    const gate = resolveHybridDeterministicGate(detOrder, token, db, env);
+    if (gate.status === 'REVOKED') {
+      throw new FriendlyApiError(
+        'Token SIPADU ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+        403,
+        false,
+        'FORBIDDEN_403'
+      );
+    }
+    if (gate.status === 'PENDING') {
+      throw new FriendlyApiError(
+        'Silakan tekan tombol Konfirmasi ke WhatsApp Admin / Saya Sudah Transfer setelah melakukan transfer QRIS.',
+        409,
+        false,
+        'TOKEN_EXHAUSTED'
+      );
+    }
+    if (gate.status === 'MENUNGGU_AKTIVASI') {
+      throw new FriendlyApiError(
+        `Token sedang diverifikasi otomatis, aktif dalam ${gate.remainingSeconds} detik...`,
+        409,
+        true,
+        'VALIDATION_400'
+      );
+    }
+
+    const signingSecret = getPaymentTokenSecret(env) || getSigningSecret(env);
+    const sku: PaymentSku = isValidPaymentSku(detOrder.sku) ? detOrder.sku : 'TIER_4K';
+    const docId = detOrder.documentId || `DOC-${sku}`;
+    const dur = SKU_PRICING[sku].durationMs;
+    const paidIso = rec?.createdAt || new Date().toISOString();
+    const subscriptionExpiresAt = dur ? new Date(Date.now() + dur).toISOString() : undefined;
+    const receiptToken =
+      rec?.receiptToken ||
+      issueReceiptToken(
+        {
+          merchantOrderId: detOrder.orderId,
+          sku,
+          documentId: docId,
+          unlockedDocumentIds: detOrder.unlockedDocumentIds || [docId],
+          schoolKey: detOrder.schoolKey,
+          amount: detOrder.amount || SKU_PRICING[sku].amount,
+          reference: token,
+          paidAt: paidIso,
+          subscriptionExpiresAt,
+        },
+        signingSecret
+      );
+    rec = {
+      token,
+      sku,
+      targetEmail: rec?.targetEmail || 'qris-buyer',
+      targetName: rec?.targetName || 'Pembeli SIPADU',
+      schoolName: detOrder.schoolKey || rec?.schoolName || detOrder.pkg || 'Satuan Pendidikan',
+      merchantOrderId: detOrder.orderId,
+      status: 'ACTIVE',
+      createdAt: paidIso,
+      usedAt: rec?.usedAt || null,
+      receiptToken,
+    };
+  } else if (!rec || rec.status === 'PENDING') {
     const stateless = verifyStatelessActiveToken(token, env);
     if (stateless && stateless.tokenType === 'SIPADU' && isValidPaymentSku(stateless.sku)) {
+      if (db.isOrderRevoked(stateless.idTransaksi)) {
+        throw new FriendlyApiError(
+          'Token SIPADU ini telah DIBATALKAN oleh Admin.',
+          403,
+          false,
+          'FORBIDDEN_403'
+        );
+      }
       const localQris = db.getQrisTransaction(stateless.idTransaksi);
       if (localQris && localQris.status !== 'LUNAS') {
         throw new FriendlyApiError(
@@ -1166,21 +1719,86 @@ export function redeemSipaduAdminToken(
         usedAt: null,
         receiptToken,
       };
+    } else if (rec && rec.status === 'PENDING') {
+      const qris = db.getQrisTransaction(rec.merchantOrderId);
+      const startedAt =
+        qris?.activation_started_at ??
+        (qris?.status === 'MENUNGGU_AKTIVASI' || qris?.status === 'MENUNGGU_KONFIRMASI'
+          ? Date.parse(qris.confirmed_at || qris.created_at)
+          : null);
+      if (startedAt && Number.isFinite(startedAt) && startedAt > 0) {
+        const evalGate = evaluateHybridActivation({
+          createdAtMs: startedAt,
+          isAdminApproved: db.isOrderApproved(rec.merchantOrderId) || qris?.status === 'LUNAS',
+          isRevoked: false,
+        });
+        if (evalGate.active) {
+          const signingSecret = getPaymentTokenSecret(env) || getSigningSecret(env);
+          const sku = isValidPaymentSku(rec.sku) ? rec.sku : 'TIER_4K';
+          const docId = qris?.documentId || `DOC-${sku}`;
+          const dur = SKU_PRICING[sku].durationMs;
+          const subscriptionExpiresAt = dur ? new Date(Date.now() + dur).toISOString() : undefined;
+          const receiptToken =
+            rec.receiptToken ||
+            issueReceiptToken(
+              {
+                merchantOrderId: rec.merchantOrderId,
+                sku,
+                documentId: docId,
+                unlockedDocumentIds: qris?.unlockedDocumentIds || [docId],
+                schoolKey: qris?.schoolKey,
+                amount: qris?.total_bayar || SKU_PRICING[sku].amount,
+                reference: token,
+                paidAt: new Date().toISOString(),
+                subscriptionExpiresAt,
+              },
+              signingSecret
+            );
+          rec = db.saveSipaduAdminToken({
+            ...rec,
+            status: 'ACTIVE',
+            receiptToken,
+          });
+          if (qris && qris.status !== 'LUNAS') {
+            qris.status = 'LUNAS';
+            qris.paid_at = qris.paid_at || new Date().toISOString();
+            qris.receipt_token = receiptToken;
+            db.saveQrisTransaction(qris);
+          }
+        } else if (evalGate.status === 'MENUNGGU_AKTIVASI') {
+          throw new FriendlyApiError(
+            `Token sedang diverifikasi otomatis, aktif dalam ${evalGate.remainingSeconds} detik...`,
+            409,
+            true,
+            'VALIDATION_400'
+          );
+        }
+      }
     }
   }
 
   if (!rec) {
     throw new FriendlyApiError('Token SIPADU tidak ditemukan.', 404, false, 'NOT_FOUND_404');
   }
-  if (rec.status !== 'ACTIVE') {
+  if (db.isOrderRevoked(rec.merchantOrderId) || rec.status === 'REVOKED') {
     throw new FriendlyApiError(
-      'Token SIPADU ini sudah pernah digunakan atau dibatalkan (hangus setelah dipakai).',
+      'Token SIPADU ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+      403,
+      false,
+      'FORBIDDEN_403'
+    );
+  }
+  if (!detOrder && rec.status !== 'ACTIVE') {
+    throw new FriendlyApiError(
+      rec.status === 'PENDING'
+        ? 'Token SIPADU masih menunggu verifikasi pembayaran. Klik Konfirmasi ke WhatsApp Admin setelah transfer QRIS.'
+        : 'Token SIPADU ini sudah pernah digunakan atau dibatalkan.',
       409,
       false,
       'TOKEN_EXHAUSTED'
     );
   }
-  rec.status = 'USED';
+  rec.status = detOrder ? 'ACTIVE' : 'USED';
   rec.usedAt = new Date().toISOString();
   db.saveSipaduAdminToken(rec);
 
@@ -1194,5 +1812,566 @@ export function redeemSipaduAdminToken(
     targetName: rec.targetName,
     schoolName: rec.schoolName,
     receiptToken: rec.receiptToken || rec.token,
+  };
+}
+
+export interface HybridVerifyTokenResult {
+  found: boolean;
+  valid: boolean;
+  active: boolean;
+  status: 'ACTIVE' | 'PAID' | 'MENUNGGU_AKTIVASI' | 'REVOKED' | 'PENDING' | 'USED' | 'NOT_FOUND';
+  remainingSeconds: number;
+  createdAt?: number | null;
+  autoApproved: boolean;
+  revoked: boolean;
+  token?: string | null;
+  tokenType?: 'CPNS2026' | 'SIPADU';
+  merchantOrderId?: string;
+  sku?: string;
+  packageName?: string;
+  schoolName?: string;
+  amount?: number;
+  receiptToken?: string | null;
+  quotaRemaining?: number;
+  quotaTotal?: number;
+  paidAt?: string | null;
+  usedAt?: string | null;
+  message: string;
+}
+
+export async function verifyHybridTokenAsync(
+  input: DeterministicTokenContext & { token?: unknown },
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<HybridVerifyTokenResult> {
+  const rawToken = String(input.token ?? '').trim().toUpperCase();
+  if (!rawToken) {
+    return {
+      found: false,
+      valid: false,
+      active: false,
+      status: 'NOT_FOUND',
+      remainingSeconds: 0,
+      autoApproved: false,
+      revoked: false,
+      message: 'Masukkan kode token untuk memeriksa status.',
+    };
+  }
+
+  // Hydrate KV for explicit orderId & candidates before checking
+  const idsToHydrate = new Set<string>();
+  const directOrderId = String(input.orderId ?? input.id_transaksi ?? input.merchantOrderId ?? '').trim();
+  if (directOrderId) idsToHydrate.add(directOrderId);
+  if (input.p && input.s) {
+    const signed = verifyStatelessOrderLink(input.p, input.s, env);
+    if (signed?.orderId) idsToHydrate.add(signed.orderId);
+  }
+  if (Array.isArray(input.candidates)) {
+    for (const c of input.candidates) {
+      if (!c || typeof c !== 'object') continue;
+      const cand = c as DeterministicTokenContext;
+      const cid = String(cand.orderId ?? cand.id_transaksi ?? cand.merchantOrderId ?? '').trim();
+      if (cid) idsToHydrate.add(cid);
+      if (cand.p && cand.s) {
+        const sCand = verifyStatelessOrderLink(cand.p, cand.s, env);
+        if (sCand?.orderId) idsToHydrate.add(sCand.orderId);
+      }
+    }
+  }
+
+  const localCpns = db.getTransactionByToken(rawToken);
+  const localSipadu = db.getSipaduAdminToken(rawToken);
+  if (localCpns?.merchantOrderId) idsToHydrate.add(localCpns.merchantOrderId);
+  if (localSipadu?.merchantOrderId) idsToHydrate.add(localSipadu.merchantOrderId);
+
+  for (const oid of idsToHydrate) {
+    await hydrateOrderStateFromKv(oid, db, env);
+  }
+
+  const det = verifyDeterministicOrderCandidates(rawToken, input, env);
+  if (det) {
+    await hydrateOrderStateFromKv(det.orderId, db, env);
+    const gate = resolveHybridDeterministicGate(det, rawToken, db, env);
+
+    if (gate.status === 'REVOKED') {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'REVOKED',
+        remainingSeconds: 0,
+        createdAt: gate.createdAtMs,
+        autoApproved: false,
+        revoked: true,
+        token: rawToken,
+        tokenType: det.moduleType === 'CPNS' ? 'CPNS2026' : 'SIPADU',
+        merchantOrderId: det.orderId,
+        sku: det.sku,
+        packageName: det.pkg,
+        schoolName: det.schoolKey || det.pkg,
+        amount: det.amount,
+        message: 'Token ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.',
+      };
+    }
+
+    if (gate.status === 'PENDING') {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'PENDING',
+        remainingSeconds: Math.ceil(AUTO_APPROVE_WAIT_MS / 1000),
+        createdAt: gate.createdAtMs,
+        autoApproved: false,
+        revoked: false,
+        token: rawToken,
+        tokenType: det.moduleType === 'CPNS' ? 'CPNS2026' : 'SIPADU',
+        merchantOrderId: det.orderId,
+        sku: det.sku,
+        packageName: det.pkg,
+        schoolName: det.schoolKey || det.pkg,
+        amount: det.amount,
+        message: 'Pembayaran masih berstatus PENDING. Klik Konfirmasi ke WhatsApp Admin setelah transfer QRIS.',
+      };
+    }
+
+    if (gate.status === 'MENUNGGU_AKTIVASI') {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'MENUNGGU_AKTIVASI',
+        remainingSeconds: gate.remainingSeconds,
+        createdAt: gate.createdAtMs,
+        autoApproved: false,
+        revoked: false,
+        token: rawToken,
+        tokenType: det.moduleType === 'CPNS' ? 'CPNS2026' : 'SIPADU',
+        merchantOrderId: det.orderId,
+        sku: det.sku,
+        packageName: det.pkg,
+        schoolName: det.schoolKey || det.pkg,
+        amount: det.amount,
+        message: `Token sedang diverifikasi otomatis, aktif dalam ${gate.remainingSeconds} detik...`,
+      };
+    }
+
+    // ACTIVE! Finalize CPNS quota / SIPADU receiptToken deterministically (never expires)
+    if (det.moduleType === 'CPNS') {
+      const existingCpns = db.getTransaction(det.orderId);
+      const pkgSku: CpnsPackageSku = isValidCpnsPackageSku(det.sku) ? det.sku : 'CPNS_REGULER';
+      const pkg = CPNS_PACKAGES[pkgSku];
+      return {
+        found: true,
+        valid: true,
+        active: true,
+        status: 'ACTIVE',
+        remainingSeconds: 0,
+        createdAt: gate.createdAtMs,
+        autoApproved: gate.autoApproved,
+        revoked: false,
+        token: rawToken,
+        tokenType: 'CPNS2026',
+        merchantOrderId: det.orderId,
+        sku: pkg.sku,
+        packageName: det.pkg,
+        amount: det.amount || pkg.amount,
+        quotaRemaining: existingCpns ? existingCpns.quotaRemaining : pkg.quota,
+        quotaTotal: pkg.quota,
+        paidAt: existingCpns?.paidAt || new Date().toISOString(),
+        message: gate.autoApproved
+          ? 'Token CPNS AKTIF otomatis dan berlaku selamanya sesuai sisa kuota.'
+          : 'Token CPNS AKTIF dan disetujui Admin.',
+      };
+    }
+
+    const sku: PaymentSku = isValidPaymentSku(det.sku) ? det.sku : 'TIER_4K';
+    const docId = det.documentId || `DOC-${sku}`;
+    const existingSipadu = db.getSipaduAdminToken(rawToken);
+    const signingSecret = getPaymentTokenSecret(env) || getSigningSecret(env);
+    const dur = SKU_PRICING[sku].durationMs;
+    const paidIso = existingSipadu?.createdAt || new Date().toISOString();
+    const subscriptionExpiresAt = dur ? new Date(Date.now() + dur).toISOString() : undefined;
+    const receiptToken =
+      existingSipadu?.receiptToken ||
+      issueReceiptToken(
+        {
+          merchantOrderId: det.orderId,
+          sku,
+          documentId: docId,
+          unlockedDocumentIds: det.unlockedDocumentIds || [docId],
+          schoolKey: det.schoolKey,
+          amount: det.amount || SKU_PRICING[sku].amount,
+          reference: rawToken,
+          paidAt: paidIso,
+          subscriptionExpiresAt,
+        },
+        signingSecret
+      );
+    db.saveSipaduAdminToken({
+      token: rawToken,
+      sku,
+      targetEmail: existingSipadu?.targetEmail || 'qris-buyer',
+      targetName: existingSipadu?.targetName || 'Pembeli SIPADU',
+      schoolName: det.schoolKey || det.pkg || 'Satuan Pendidikan',
+      merchantOrderId: det.orderId,
+      status: 'ACTIVE',
+      createdAt: paidIso,
+      usedAt: existingSipadu?.usedAt || null,
+      receiptToken,
+    });
+    return {
+      found: true,
+      valid: true,
+      active: true,
+      status: 'ACTIVE',
+      remainingSeconds: 0,
+      createdAt: gate.createdAtMs,
+      autoApproved: gate.autoApproved,
+      revoked: false,
+      token: rawToken,
+      tokenType: 'SIPADU',
+      merchantOrderId: det.orderId,
+      sku,
+      packageName: det.pkg,
+      schoolName: det.schoolKey || det.pkg,
+      amount: det.amount || SKU_PRICING[sku].amount,
+      receiptToken,
+      paidAt: paidIso,
+      message: gate.autoApproved
+        ? 'Token SIPADU AKTIF otomatis setelah verifikasi 30 detik.'
+        : 'Token SIPADU AKTIF dan disetujui Admin.',
+    };
+  }
+
+  // Fallback to local DB / KV records by token string
+  const cpnsTx = db.getTransactionByToken(rawToken);
+  if (cpnsTx) {
+    await hydrateOrderStateFromKv(cpnsTx.merchantOrderId, db, env);
+    if (db.isOrderRevoked(cpnsTx.merchantOrderId)) {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'REVOKED',
+        remainingSeconds: 0,
+        autoApproved: false,
+        revoked: true,
+        token: cpnsTx.token,
+        tokenType: 'CPNS2026',
+        merchantOrderId: cpnsTx.merchantOrderId,
+        packageName: cpnsTx.packageName,
+        amount: cpnsTx.amount,
+        message: 'Token ini telah DIBATALKAN oleh Admin.',
+      };
+    }
+    const qris = db.getQrisTransaction(cpnsTx.merchantOrderId);
+    const startedAt =
+      qris?.activation_started_at ??
+      (qris?.status === 'MENUNGGU_AKTIVASI' || qris?.status === 'MENUNGGU_KONFIRMASI'
+        ? Date.parse(qris.confirmed_at || qris.created_at)
+        : null);
+    const isApproved = db.isOrderApproved(cpnsTx.merchantOrderId) || cpnsTx.status === 'PAID' || qris?.status === 'LUNAS';
+    if (!isApproved && startedAt) {
+      const ev = evaluateHybridActivation({
+        createdAtMs: startedAt,
+        isAdminApproved: false,
+        isRevoked: false,
+      });
+      if (ev.status === 'MENUNGGU_AKTIVASI') {
+        return {
+          found: true,
+          valid: false,
+          active: false,
+          status: 'MENUNGGU_AKTIVASI',
+          remainingSeconds: ev.remainingSeconds,
+          createdAt: startedAt,
+          autoApproved: false,
+          revoked: false,
+          token: cpnsTx.token,
+          tokenType: 'CPNS2026',
+          merchantOrderId: cpnsTx.merchantOrderId,
+          packageName: cpnsTx.packageName,
+          amount: cpnsTx.amount,
+          message: `Token sedang diverifikasi otomatis, aktif dalam ${ev.remainingSeconds} detik...`,
+        };
+      }
+      if (ev.active && ev.autoApproved) {
+        const pkgSku: CpnsPackageSku = isValidCpnsPackageSku(cpnsTx.packageSku)
+          ? cpnsTx.packageSku
+          : 'CPNS_REGULER';
+        const updatedCpns = db.saveTransaction({
+          ...cpnsTx,
+          status: 'PAID',
+          quotaRemaining: cpnsTx.quotaRemaining > 0 ? cpnsTx.quotaRemaining : CPNS_PACKAGES[pkgSku].quota,
+          paidAt: cpnsTx.paidAt || new Date().toISOString(),
+        });
+        return {
+          found: true,
+          valid: true,
+          active: true,
+          status: 'ACTIVE',
+          remainingSeconds: 0,
+          createdAt: startedAt,
+          autoApproved: true,
+          revoked: false,
+          token: updatedCpns.token,
+          tokenType: 'CPNS2026',
+          merchantOrderId: updatedCpns.merchantOrderId,
+          packageName: updatedCpns.packageName,
+          amount: updatedCpns.amount,
+          quotaRemaining: updatedCpns.quotaRemaining,
+          quotaTotal: updatedCpns.quotaTotal,
+          paidAt: updatedCpns.paidAt,
+          message: 'Token CPNS AKTIF otomatis setelah verifikasi 30 detik.',
+        };
+      }
+    }
+    return {
+      found: true,
+      valid: isApproved,
+      active: isApproved,
+      status: isApproved ? 'ACTIVE' : 'PENDING',
+      remainingSeconds: 0,
+      autoApproved: false,
+      revoked: false,
+      token: cpnsTx.token,
+      tokenType: 'CPNS2026',
+      merchantOrderId: cpnsTx.merchantOrderId,
+      packageName: cpnsTx.packageName,
+      amount: cpnsTx.amount,
+      quotaRemaining: cpnsTx.quotaRemaining,
+      quotaTotal: cpnsTx.quotaTotal,
+      paidAt: cpnsTx.paidAt,
+      message: isApproved ? 'Token CPNS AKTIF.' : 'Token CPNS masih menunggu konfirmasi pembayaran.',
+    };
+  }
+
+  const sipaduTok = db.getSipaduAdminToken(rawToken);
+  if (sipaduTok) {
+    await hydrateOrderStateFromKv(sipaduTok.merchantOrderId, db, env);
+    if (db.isOrderRevoked(sipaduTok.merchantOrderId) || sipaduTok.status === 'REVOKED') {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'REVOKED',
+        remainingSeconds: 0,
+        autoApproved: false,
+        revoked: true,
+        token: sipaduTok.token,
+        tokenType: 'SIPADU',
+        merchantOrderId: sipaduTok.merchantOrderId,
+        sku: sipaduTok.sku,
+        schoolName: sipaduTok.schoolName,
+        message: 'Token SIPADU ini telah DIBATALKAN oleh Admin.',
+      };
+    }
+    const qris = db.getQrisTransaction(sipaduTok.merchantOrderId);
+    const isApproved =
+      db.isOrderApproved(sipaduTok.merchantOrderId) ||
+      sipaduTok.status === 'ACTIVE' ||
+      qris?.status === 'LUNAS';
+    const startedAt =
+      qris?.activation_started_at ??
+      (qris?.status === 'MENUNGGU_AKTIVASI' || qris?.status === 'MENUNGGU_KONFIRMASI'
+        ? Date.parse(qris.confirmed_at || qris.created_at)
+        : null);
+    if (!isApproved && sipaduTok.status === 'PENDING' && startedAt) {
+      const ev = evaluateHybridActivation({
+        createdAtMs: startedAt,
+        isAdminApproved: false,
+        isRevoked: false,
+      });
+      if (ev.status === 'MENUNGGU_AKTIVASI') {
+        return {
+          found: true,
+          valid: false,
+          active: false,
+          status: 'MENUNGGU_AKTIVASI',
+          remainingSeconds: ev.remainingSeconds,
+          createdAt: startedAt,
+          autoApproved: false,
+          revoked: false,
+          token: sipaduTok.token,
+          tokenType: 'SIPADU',
+          merchantOrderId: sipaduTok.merchantOrderId,
+          sku: sipaduTok.sku,
+          schoolName: sipaduTok.schoolName,
+          message: `Token sedang diverifikasi otomatis, aktif dalam ${ev.remainingSeconds} detik...`,
+        };
+      }
+      if (ev.active && ev.autoApproved) {
+        const signingSecret = getPaymentTokenSecret(env) || getSigningSecret(env);
+        const sku = isValidPaymentSku(sipaduTok.sku) ? sipaduTok.sku : 'TIER_4K';
+        const docId = qris?.documentId || `DOC-${sku}`;
+        const dur = SKU_PRICING[sku].durationMs;
+        const receiptToken =
+          sipaduTok.receiptToken ||
+          issueReceiptToken(
+            {
+              merchantOrderId: sipaduTok.merchantOrderId,
+              sku,
+              documentId: docId,
+              unlockedDocumentIds: qris?.unlockedDocumentIds || [docId],
+              schoolKey: qris?.schoolKey,
+              amount: qris?.total_bayar || SKU_PRICING[sku].amount,
+              reference: sipaduTok.token,
+              paidAt: new Date().toISOString(),
+              subscriptionExpiresAt: dur ? new Date(Date.now() + dur).toISOString() : undefined,
+            },
+            signingSecret
+          );
+        const updatedTok = db.saveSipaduAdminToken({
+          ...sipaduTok,
+          status: 'ACTIVE',
+          receiptToken,
+        });
+        return {
+          found: true,
+          valid: true,
+          active: true,
+          status: 'ACTIVE',
+          remainingSeconds: 0,
+          createdAt: startedAt,
+          autoApproved: true,
+          revoked: false,
+          token: updatedTok.token,
+          tokenType: 'SIPADU',
+          merchantOrderId: updatedTok.merchantOrderId,
+          sku: updatedTok.sku,
+          schoolName: updatedTok.schoolName,
+          receiptToken: updatedTok.receiptToken,
+          paidAt: updatedTok.createdAt,
+          message: 'Token SIPADU AKTIF otomatis setelah verifikasi 30 detik.',
+        };
+      }
+    }
+    const isUsable = sipaduTok.status === 'ACTIVE' || isApproved;
+    return {
+      found: true,
+      valid: isUsable,
+      active: isUsable,
+      status: sipaduTok.status,
+      remainingSeconds: 0,
+      autoApproved: false,
+      revoked: false,
+      token: sipaduTok.token,
+      tokenType: 'SIPADU',
+      merchantOrderId: sipaduTok.merchantOrderId,
+      sku: sipaduTok.sku,
+      schoolName: sipaduTok.schoolName,
+      receiptToken: sipaduTok.receiptToken,
+      paidAt: sipaduTok.createdAt,
+      usedAt: sipaduTok.usedAt,
+      message: isUsable ? 'Token SIPADU AKTIF.' : `Status token: ${sipaduTok.status}`,
+    };
+  }
+
+  const kvSipadu = (await kvGetJson(`sipadu_tok:${rawToken}`, env)) as SipaduAdminTokenRecord | null;
+  if (kvSipadu) {
+    await hydrateOrderStateFromKv(kvSipadu.merchantOrderId, db, env);
+    if (db.isOrderRevoked(kvSipadu.merchantOrderId)) {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'REVOKED',
+        remainingSeconds: 0,
+        autoApproved: false,
+        revoked: true,
+        token: kvSipadu.token,
+        tokenType: 'SIPADU',
+        merchantOrderId: kvSipadu.merchantOrderId,
+        sku: kvSipadu.sku,
+        schoolName: kvSipadu.schoolName,
+        message: 'Token SIPADU ini telah DIBATALKAN oleh Admin.',
+      };
+    }
+    return {
+      found: true,
+      valid: kvSipadu.status === 'ACTIVE',
+      active: kvSipadu.status === 'ACTIVE',
+      status: kvSipadu.status,
+      remainingSeconds: 0,
+      autoApproved: false,
+      revoked: false,
+      token: kvSipadu.token,
+      tokenType: 'SIPADU',
+      merchantOrderId: kvSipadu.merchantOrderId,
+      sku: kvSipadu.sku,
+      schoolName: kvSipadu.schoolName,
+      receiptToken: kvSipadu.receiptToken,
+      paidAt: kvSipadu.createdAt,
+      usedAt: kvSipadu.usedAt,
+      message: kvSipadu.status === 'ACTIVE' ? 'Token SIPADU AKTIF.' : `Status token: ${kvSipadu.status}`,
+    };
+  }
+
+  const stateless = verifyStatelessActiveToken(rawToken, env);
+  if (stateless) {
+    await hydrateOrderStateFromKv(stateless.idTransaksi, db, env);
+    if (db.isOrderRevoked(stateless.idTransaksi)) {
+      return {
+        found: true,
+        valid: false,
+        active: false,
+        status: 'REVOKED',
+        remainingSeconds: 0,
+        autoApproved: false,
+        revoked: true,
+        token: stateless.token,
+        tokenType: stateless.tokenType === 'CPNS2026' ? 'CPNS2026' : 'SIPADU',
+        merchantOrderId: stateless.idTransaksi,
+        message: 'Token ini telah DIBATALKAN oleh Admin.',
+      };
+    }
+    if (stateless.tokenType === 'CPNS2026') {
+      return {
+        found: true,
+        valid: true,
+        active: true,
+        status: 'ACTIVE',
+        remainingSeconds: 0,
+        autoApproved: false,
+        revoked: false,
+        token: stateless.token,
+        tokenType: 'CPNS2026',
+        merchantOrderId: stateless.idTransaksi,
+        packageName: stateless.packageName,
+        amount: stateless.amount,
+        quotaRemaining: stateless.quotaTotal,
+        quotaTotal: stateless.quotaTotal,
+        paidAt: stateless.paidAt,
+        message: 'Token CPNS AKTIF.',
+      };
+    }
+    return {
+      found: true,
+      valid: true,
+      active: true,
+      status: 'ACTIVE',
+      remainingSeconds: 0,
+      autoApproved: false,
+      revoked: false,
+      token: stateless.token,
+      tokenType: 'SIPADU',
+      merchantOrderId: stateless.idTransaksi,
+      sku: stateless.sku,
+      schoolName: stateless.schoolKey || stateless.paketLabel,
+      paidAt: stateless.paidAt,
+      message: 'Token SIPADU AKTIF.',
+    };
+  }
+
+  return {
+    found: false,
+    valid: false,
+    active: false,
+    status: 'NOT_FOUND',
+    remainingSeconds: 0,
+    autoApproved: false,
+    revoked: false,
+    message: 'Kode token CPNS2026 / SIPADU tidak ditemukan pada sistem.',
   };
 }

@@ -162,6 +162,39 @@ function formatHms(seconds: number): string {
   return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const CPNS_PENDING_ORDERS_KEY = 'cpns_pending_orders_v1';
+
+interface StoredPendingCpnsOrder {
+  orderId: string;
+  pkg: string;
+  sku: CpnsPackageSku;
+  amount: number;
+  createdAt?: number;
+  p?: string;
+  s?: string;
+}
+
+function loadPendingCpnsOrders(): StoredPendingCpnsOrder[] {
+  try {
+    const raw = window.localStorage.getItem(CPNS_PENDING_ORDERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as StoredPendingCpnsOrder[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePendingCpnsOrder(entry: StoredPendingCpnsOrder): void {
+  try {
+    const prev = loadPendingCpnsOrders().filter((item) => item.orderId !== entry.orderId);
+    const next = [entry, ...prev].slice(0, 20);
+    window.localStorage.setItem(CPNS_PENDING_ORDERS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
 export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   onBackToPortal,
   onOpenTokenValidation,
@@ -192,10 +225,21 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     total_bayar: number;
     qris_dinamis: string;
     qrImageUrl?: string;
-    status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
+    status:
+      | 'PENDING'
+      | 'MENUNGGU_AKTIVASI'
+      | 'MENUNGGU_KONFIRMASI'
+      | 'LUNAS'
+      | 'EXPIRED'
+      | 'DIBATALKAN';
     merchantLabel?: string;
     issued_token?: string | null;
     approve_token?: string | null;
+    p?: string | null;
+    s?: string | null;
+    revokeSig?: string | null;
+    activation_started_at?: number | null;
+    remainingSeconds?: number;
   } | null>(null);
   const [briQrDataUrl, setBriQrDataUrl] = useState<string | null>(null);
   const [briLoading, setBriLoading] = useState(false);
@@ -203,9 +247,12 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   const [confirmingBriTransfer, setConfirmingBriTransfer] = useState(false);
   const [statusChecking, setStatusChecking] = useState(false);
   const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
+  const [briCountdownSec, setBriCountdownSec] = useState<number>(30);
+  const briZeroTriggeredRef = useRef(false);
 
   // Step 4: Token Validation & Pakta Integritas
   const [tokenInput, setTokenInput] = useState('');
+  const [manualCpnsOrderId, setManualCpnsOrderId] = useState('');
   const [validatedTokenTx, setValidatedTokenTx] = useState<CpnsTransaction | null>(null);
   const [tokenValidating, setTokenValidating] = useState(false);
   const [paktaAccepted, setPaktaAccepted] = useState(false);
@@ -317,68 +364,146 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     };
   }, [briTx?.qris_dinamis, briTx?.qrImageUrl]);
 
-  // Auto-poll Dynamic QRIS BRImerchant transaction status every 5 seconds
+  const pollCpnsBriStatus = useCallback(async () => {
+    if (!briTx || !briTx.id_transaksi.startsWith('BRI-') || !sessionToken) return;
+    try {
+      const qs = new URLSearchParams({ id: briTx.id_transaksi });
+      if (briTx.p && briTx.s) {
+        qs.set('p', briTx.p);
+        qs.set('s', briTx.s);
+      }
+      const res = await fetch(`/api/check-status?${qs.toString()}`, { cache: 'no-store' });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        data?: {
+          status:
+            | 'PENDING'
+            | 'MENUNGGU_AKTIVASI'
+            | 'MENUNGGU_KONFIRMASI'
+            | 'LUNAS'
+            | 'EXPIRED'
+            | 'DIBATALKAN';
+          issued_token?: string | null;
+          total_bayar: number;
+          activation_started_at?: number | null;
+          remainingSeconds?: number;
+          revoked?: boolean;
+        };
+      };
+      if (!res.ok || !json.ok || !json.data) return;
+
+      if (json.data.status === 'DIBATALKAN' || json.data.revoked) {
+        setBriTx((prev) =>
+          prev
+            ? { ...prev, status: 'DIBATALKAN', issued_token: null, remainingSeconds: 0 }
+            : prev
+        );
+        setPaymentNotice(
+          'Token dan transaksi ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.'
+        );
+      } else if (json.data.status === 'LUNAS' && json.data.issued_token) {
+        setBriCountdownSec(0);
+        setBriTx((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'LUNAS',
+                issued_token: json.data!.issued_token,
+                remainingSeconds: 0,
+              }
+            : prev
+        );
+        setActiveOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'PAID',
+                token: json.data!.issued_token ?? null,
+                quotaRemaining: prev.quotaTotal,
+              }
+            : prev
+        );
+        setTokenInput(json.data.issued_token);
+        setPaymentNotice('Pembayaran Berhasil (LUNAS)! Token CAT CPNS Anda telah aktif otomatis.');
+        void refreshProfile(sessionToken);
+      } else if (
+        json.data.status === 'MENUNGGU_AKTIVASI' ||
+        json.data.status === 'MENUNGGU_KONFIRMASI'
+      ) {
+        const startedAt = json.data.activation_started_at ?? briTx.activation_started_at ?? Date.now();
+        const rem =
+          typeof json.data.remainingSeconds === 'number'
+            ? json.data.remainingSeconds
+            : Math.max(0, Math.ceil((startedAt + 30_000 - Date.now()) / 1000));
+        setBriCountdownSec(rem);
+        setBriTx((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'MENUNGGU_AKTIVASI',
+                issued_token: json.data!.issued_token ?? prev.issued_token,
+                activation_started_at: startedAt,
+                remainingSeconds: rem,
+              }
+            : prev
+        );
+      } else if (json.data.status === 'EXPIRED') {
+        setBriTx((prev) => (prev ? { ...prev, status: 'EXPIRED' } : prev));
+        setPaymentNotice('Waktu pembayaran kode unik (30 menit) berakhir. Silakan buat QRIS baru.');
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  }, [briTx, sessionToken, refreshProfile]);
+
+  // 1-second live countdown during 30s auto-approve verification window
   useEffect(() => {
     if (
       phase !== 'wizard' ||
       wizardStep !== 3 ||
       !briTx ||
-      (briTx.status !== 'PENDING' && briTx.status !== 'MENUNGGU_KONFIRMASI') ||
+      (briTx.status !== 'MENUNGGU_AKTIVASI' && briTx.status !== 'MENUNGGU_KONFIRMASI')
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setBriCountdownSec((prev) => {
+        const computed = briTx.activation_started_at
+          ? Math.max(0, Math.ceil((briTx.activation_started_at + 30_000 - Date.now()) / 1000))
+          : Math.max(0, prev - 1);
+        if (computed <= 0 && !briZeroTriggeredRef.current) {
+          briZeroTriggeredRef.current = true;
+          void pollCpnsBriStatus();
+        }
+        return computed;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [phase, wizardStep, briTx, pollCpnsBriStatus]);
+
+  // Auto-poll Dynamic QRIS BRImerchant transaction status
+  useEffect(() => {
+    if (
+      phase !== 'wizard' ||
+      wizardStep !== 3 ||
+      !briTx ||
+      (briTx.status !== 'PENDING' &&
+        briTx.status !== 'MENUNGGU_AKTIVASI' &&
+        briTx.status !== 'MENUNGGU_KONFIRMASI') ||
       !briTx.id_transaksi.startsWith('BRI-') ||
       !sessionToken
     ) {
       return;
     }
-    const timer = window.setInterval(async () => {
-      try {
-        const res = await fetch(
-          `/api/check-status?id=${encodeURIComponent(briTx.id_transaksi)}`,
-          { cache: 'no-store' }
-        );
-        const json = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          data?: {
-            status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
-            issued_token?: string | null;
-            total_bayar: number;
-          };
-        };
-        if (res.ok && json.ok && json.data) {
-          if (json.data.status === 'LUNAS' && json.data.issued_token) {
-            setBriTx((prev) =>
-              prev ? { ...prev, status: 'LUNAS', issued_token: json.data!.issued_token } : prev
-            );
-            setActiveOrder((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    status: 'PAID',
-                    token: json.data!.issued_token ?? null,
-                    quotaRemaining: prev.quotaTotal,
-                  }
-                : prev
-            );
-            setTokenInput(json.data.issued_token);
-            setPaymentNotice('Pembayaran Berhasil (LUNAS)! Token CAT CPNS Anda telah aktif otomatis.');
-            void refreshProfile(sessionToken);
-          } else if (json.data.status === 'MENUNGGU_KONFIRMASI') {
-            setBriTx((prev) =>
-              prev && prev.status === 'PENDING'
-                ? { ...prev, status: 'MENUNGGU_KONFIRMASI' }
-                : prev
-            );
-          } else if (json.data.status === 'EXPIRED') {
-            setBriTx((prev) => (prev ? { ...prev, status: 'EXPIRED' } : prev));
-            setPaymentNotice('Waktu pembayaran kode unik (30 menit) berakhir. Silakan buat QRIS baru.');
-          }
-        }
-      } catch {
-        // Ignore transient network errors
-      }
-    }, 5000);
+    const intervalMs = briTx.status === 'PENDING' ? 5000 : 3000;
+    const timer = window.setInterval(() => {
+      void pollCpnsBriStatus();
+    }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [phase, wizardStep, briTx, sessionToken, refreshProfile]);
+  }, [phase, wizardStep, briTx, sessionToken, pollCpnsBriStatus]);
 
   // Finish Exam helper
   const submitFinishExam = useCallback(async () => {
@@ -638,6 +763,9 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           status: 'PENDING' | 'LUNAS' | 'EXPIRED';
           merchantLabel?: string;
           approve_token?: string | null;
+          p?: string | null;
+          s?: string | null;
+          revokeSig?: string | null;
         } | null = null;
 
         try {
@@ -667,6 +795,9 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
               status: 'PENDING' | 'LUNAS' | 'EXPIRED';
               merchantLabel?: string;
               approve_token?: string | null;
+              p?: string | null;
+              s?: string | null;
+              revokeSig?: string | null;
             };
           };
           if (txRes.ok && txJson.ok && txJson.data) {
@@ -726,10 +857,27 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           merchantLabel:
             briData?.merchantLabel || qrJson.merchantLabel || qrJson.data?.merchantLabel,
           approve_token: briData?.approve_token ?? null,
+          p: briData?.p ?? null,
+          s: briData?.s ?? null,
+          revokeSig: briData?.revokeSig ?? null,
+          activation_started_at: null,
+          remainingSeconds: 30,
         };
 
+        briZeroTriggeredRef.current = false;
+        setBriCountdownSec(30);
         setBriQrDataUrl(qrImageUrl);
         setBriTx(resolvedTx);
+        if (resolvedTx.id_transaksi.startsWith('BRI-')) {
+          savePendingCpnsOrder({
+            orderId: resolvedTx.id_transaksi,
+            pkg: targetOrder.packageName,
+            sku: targetOrder.packageSku,
+            amount: resolvedTx.total_bayar,
+            p: resolvedTx.p || undefined,
+            s: resolvedTx.s || undefined,
+          });
+        }
         setPaymentNotice(
           resolvedTx.kode_unik > 0
             ? `QRIS Dinamis berhasil dibuat! Nominal ${formatRupiah(resolvedTx.total_bayar)} (termasuk kode unik ${resolvedTx.kode_unik}) sudah terkunci otomatis.`
@@ -746,9 +894,20 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     [activeOrder, sessionToken, user]
   );
 
-  const handleConfirmCpnsTransfer = async () => {
+  const handleConfirmCpnsTransfer = async (fromWaConfirm = false) => {
     if (!sessionToken || !activeOrder || !briTx) return;
-    setConfirmingBriTransfer(true);
+    if (fromWaConfirm) {
+      const startedAtNow = briTx.activation_started_at || Date.now();
+      briZeroTriggeredRef.current = false;
+      setBriCountdownSec(Math.max(0, Math.ceil((startedAtNow + 30_000 - Date.now()) / 1000)));
+      setBriTx((prev) =>
+        prev && prev.status === 'PENDING'
+          ? { ...prev, status: 'MENUNGGU_AKTIVASI', activation_started_at: startedAtNow }
+          : prev
+      );
+    } else {
+      setConfirmingBriTransfer(true);
+    }
     setPaymentNotice(null);
     setBriError(null);
     try {
@@ -758,13 +917,17 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${sessionToken}`,
         },
+        keepalive: true,
         body: JSON.stringify({
+          fromWaConfirm,
           id_transaksi: briTx.id_transaksi,
           moduleType: 'CPNS',
           packageSku: activeOrder.packageSku,
           total_bayar: briTx.total_bayar,
           buyerName: user?.namaLengkap,
           buyerWhatsapp: user?.whatsapp,
+          p: briTx.p || undefined,
+          s: briTx.s || undefined,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -772,29 +935,79 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         error?: string;
         data?: {
           id_transaksi: string;
-          status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
+          status:
+            | 'PENDING'
+            | 'MENUNGGU_AKTIVASI'
+            | 'MENUNGGU_KONFIRMASI'
+            | 'LUNAS'
+            | 'EXPIRED'
+            | 'DIBATALKAN';
+          issued_token?: string | null;
+          p?: string | null;
+          s?: string | null;
+          revokeSig?: string | null;
+          activation_started_at?: number | null;
+          remainingSeconds?: number;
         };
       };
       if (!res.ok || !json.ok || !json.data) {
-        setPaymentNotice(json.error || 'Gagal mencatat konfirmasi transfer.');
+        if (!fromWaConfirm) {
+          setPaymentNotice(json.error || 'Gagal mencatat konfirmasi transfer.');
+        }
         return;
       }
+      const d = json.data;
+      const startedAt = d.activation_started_at || Date.now();
+      const rem =
+        typeof d.remainingSeconds === 'number'
+          ? d.remainingSeconds
+          : Math.max(0, Math.ceil((startedAt + 30_000 - Date.now()) / 1000));
+      setBriCountdownSec(rem);
+      savePendingCpnsOrder({
+        orderId: d.id_transaksi,
+        pkg: activeOrder.packageName,
+        sku: activeOrder.packageSku,
+        amount: briTx.total_bayar,
+        createdAt: startedAt,
+        p: d.p || briTx.p || undefined,
+        s: d.s || briTx.s || undefined,
+      });
       setBriTx((prev) =>
         prev
           ? {
               ...prev,
-              id_transaksi: json.data!.id_transaksi,
-              status: json.data!.status === 'LUNAS' ? 'LUNAS' : 'MENUNGGU_KONFIRMASI',
+              id_transaksi: d.id_transaksi,
+              status: d.status === 'LUNAS' ? 'LUNAS' : 'MENUNGGU_AKTIVASI',
+              issued_token: d.issued_token ?? prev.issued_token,
+              p: d.p || prev.p,
+              s: d.s || prev.s,
+              revokeSig: d.revokeSig || prev.revokeSig,
+              activation_started_at: startedAt,
+              remainingSeconds: rem,
             }
           : prev
       );
-      setPaymentNotice(
-        'Konfirmasi transfer tercatat (MENUNGGU KONFIRMASI). Silakan kirim bukti ke WhatsApp Admin jika diperlukan; token akan otomatis aktif setelah disetujui Admin.'
-      );
+      if (d.status === 'LUNAS' && d.issued_token) {
+        setActiveOrder((prev) =>
+          prev
+            ? { ...prev, status: 'PAID', token: d.issued_token ?? null, quotaRemaining: prev.quotaTotal }
+            : prev
+        );
+        setTokenInput(d.issued_token);
+        void refreshProfile(sessionToken);
+      } else {
+        setPaymentNotice(
+          'Sistem sedang memverifikasi pembayaran QRIS secara otomatis (aktif otomatis dalam 30 detik, atau lebih cepat via 1-klik Admin di WhatsApp).'
+        );
+      }
     } catch (err) {
-      setPaymentNotice(err instanceof Error ? err.message : 'Gagal menghubungi server konfirmasi.');
+      if (!fromWaConfirm) {
+        setPaymentNotice(err instanceof Error ? err.message : 'Gagal menghubungi server konfirmasi.');
+      }
     } finally {
-      setConfirmingBriTransfer(false);
+      if (!fromWaConfirm) {
+        setConfirmingBriTransfer(false);
+      }
     }
   };
 
@@ -846,25 +1059,51 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     setPaymentNotice(null);
     try {
       if (briTx?.id_transaksi.startsWith('BRI-')) {
-        const res = await fetch(
-          `/api/check-status?id=${encodeURIComponent(briTx.id_transaksi)}`,
-          { cache: 'no-store' }
-        );
+        const qs = new URLSearchParams({ id: briTx.id_transaksi });
+        if (briTx.p && briTx.s) {
+          qs.set('p', briTx.p);
+          qs.set('s', briTx.s);
+        }
+        const res = await fetch(`/api/check-status?${qs.toString()}`, { cache: 'no-store' });
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           error?: string;
           data?: {
-            status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
+            status:
+              | 'PENDING'
+              | 'MENUNGGU_AKTIVASI'
+              | 'MENUNGGU_KONFIRMASI'
+              | 'LUNAS'
+              | 'EXPIRED'
+              | 'DIBATALKAN';
             issued_token?: string | null;
+            activation_started_at?: number | null;
+            remainingSeconds?: number;
+            revoked?: boolean;
           };
         };
         if (!res.ok || !json.ok || !json.data) {
           setPaymentNotice(json.error || 'Gagal memeriksa status transaksi QRIS.');
           return;
         }
-        if (json.data.status === 'LUNAS' && json.data.issued_token) {
+        if (json.data.status === 'DIBATALKAN' || json.data.revoked) {
           setBriTx((prev) =>
-            prev ? { ...prev, status: 'LUNAS', issued_token: json.data!.issued_token } : prev
+            prev ? { ...prev, status: 'DIBATALKAN', issued_token: null, remainingSeconds: 0 } : prev
+          );
+          setPaymentNotice(
+            'Token ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.'
+          );
+        } else if (json.data.status === 'LUNAS' && json.data.issued_token) {
+          setBriCountdownSec(0);
+          setBriTx((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: 'LUNAS',
+                  issued_token: json.data!.issued_token,
+                  remainingSeconds: 0,
+                }
+              : prev
           );
           setActiveOrder((prev) =>
             prev
@@ -879,13 +1118,30 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           setTokenInput(json.data.issued_token);
           setPaymentNotice('Pembayaran Berhasil (LUNAS)! Token CAT CPNS Anda telah aktif otomatis.');
           void refreshProfile(sessionToken);
-        } else if (json.data.status === 'MENUNGGU_KONFIRMASI') {
+        } else if (
+          json.data.status === 'MENUNGGU_AKTIVASI' ||
+          json.data.status === 'MENUNGGU_KONFIRMASI'
+        ) {
+          const startedAt = json.data.activation_started_at ?? briTx.activation_started_at ?? Date.now();
+          const rem =
+            typeof json.data.remainingSeconds === 'number'
+              ? json.data.remainingSeconds
+              : Math.max(0, Math.ceil((startedAt + 30_000 - Date.now()) / 1000));
+          setBriCountdownSec(rem);
           setBriTx((prev) =>
-            prev && prev.status === 'PENDING'
-              ? { ...prev, status: 'MENUNGGU_KONFIRMASI' }
+            prev
+              ? {
+                  ...prev,
+                  status: 'MENUNGGU_AKTIVASI',
+                  issued_token: json.data!.issued_token ?? prev.issued_token,
+                  activation_started_at: startedAt,
+                  remainingSeconds: rem,
+                }
               : prev
           );
-          setPaymentNotice('Status saat ini: MENUNGGU KONFIRMASI ADMIN (pengecekan otomatis tiap 5 detik).');
+          setPaymentNotice(
+            `Sistem sedang memverifikasi pembayaran QRIS secara otomatis... Token aktif otomatis dalam ${rem} detik.`
+          );
         } else if (json.data.status === 'EXPIRED') {
           setBriTx((prev) => (prev ? { ...prev, status: 'EXPIRED' } : prev));
           setPaymentNotice('Waktu pembayaran kode unik (30 menit) berakhir. Silakan buat QRIS baru.');
@@ -940,13 +1196,22 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     setValidatedTokenTx(null);
 
     try {
+      const candidates = loadPendingCpnsOrders();
       const res = await fetch('/api/cpns/validate-token', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${sessionToken}`,
         },
-        body: JSON.stringify({ token: candidate }),
+        body: JSON.stringify({
+          token: candidate,
+          orderId: manualCpnsOrderId.trim() || briTx?.id_transaksi || activeOrder?.merchantOrderId,
+          pkg: activeOrder?.packageName,
+          sku: activeOrder?.packageSku,
+          p: briTx?.p || undefined,
+          s: briTx?.s || undefined,
+          candidates,
+        }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -972,6 +1237,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     setStartingExam(true);
 
     try {
+      const candidates = loadPendingCpnsOrders();
       const res = await fetch('/api/cpns/exam/start', {
         method: 'POST',
         headers: {
@@ -981,6 +1247,16 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         body: JSON.stringify({
           token: validatedTokenTx.token,
           paktaAccepted: true,
+          orderId:
+            validatedTokenTx.merchantOrderId ||
+            manualCpnsOrderId.trim() ||
+            briTx?.id_transaksi ||
+            activeOrder?.merchantOrderId,
+          pkg: validatedTokenTx.packageName || activeOrder?.packageName,
+          sku: validatedTokenTx.packageSku || activeOrder?.packageSku,
+          p: briTx?.p || undefined,
+          s: briTx?.s || undefined,
+          candidates,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -1735,21 +2011,58 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                               {user?.whatsapp})
                             </p>
 
-                            {briTx.status === 'MENUNGGU_KONFIRMASI' ? (
-                              <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 space-y-2.5">
+                            {briTx.status === 'DIBATALKAN' ? (
+                              <div className="rounded-xl border border-red-300 bg-red-50 p-3.5 space-y-2 text-xs text-red-950">
+                                <div className="flex items-center gap-2 font-extrabold text-red-900">
+                                  <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
+                                  <span>Status: DIBATALKAN ADMIN</span>
+                                </div>
+                                <p>
+                                  Token untuk transaksi ini dibatalkan oleh Admin karena dana transfer
+                                  tidak masuk ke BRImerchant. Silakan buat pesanan baru atau hubungi Admin.
+                                </p>
+                              </div>
+                            ) : briTx.status === 'MENUNGGU_AKTIVASI' ||
+                              briTx.status === 'MENUNGGU_KONFIRMASI' ? (
+                              <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0B192C]">
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#059669]" />
-                                    <span>Status: MENUNGGU KONFIRMASI ADMIN</span>
+                                  <span className="inline-flex items-center gap-2 font-extrabold text-[#0B192C]">
+                                    <Loader2 className="w-4 h-4 animate-spin text-[#059669] shrink-0" />
+                                    <span>
+                                      Sistem sedang memverifikasi pembayaran QRIS secara otomatis...
+                                    </span>
                                   </span>
                                   <span className="font-mono font-bold text-[#059669]">
                                     {formatRupiah(briTx.total_bayar)}
                                   </span>
                                 </div>
+
+                                <div className="rounded-lg bg-white border border-emerald-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
+                                    <Clock className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                                    <span>Status: MENUNGGU AKTIVASI</span>
+                                  </span>
+                                  <span className="font-mono font-extrabold text-[#0B192C] tabular-nums">
+                                    {briCountdownSec > 0
+                                      ? `Aktif otomatis dalam ${briCountdownSec} detik`
+                                      : 'Mengaktifkan token otomatis...'}
+                                  </span>
+                                </div>
+
+                                {briTx.issued_token && (
+                                  <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-center">
+                                    <p className="text-[10px] font-semibold text-slate-500 uppercase">
+                                      Kode Token Ujian Anda (Segera Aktif Otomatis)
+                                    </p>
+                                    <p className="font-mono text-sm font-extrabold text-[#0B192C] tracking-wider mt-0.5">
+                                      {briTx.issued_token}
+                                    </p>
+                                  </div>
+                                )}
+
                                 <p className="text-[11px] text-emerald-950">
-                                  Klik tombol di bawah untuk mengirim pesan konfirmasi ke WhatsApp
-                                  Admin. Admin cukup 1-klik tautan di WhatsApp agar token CPNS Anda
-                                  langsung aktif otomatis.
+                                  Token aktif otomatis setelah 30 detik (berlaku selamanya), atau Admin
+                                  dapat mengaktifkan seketika via 1-klik tautan WhatsApp.
                                 </p>
                                 <a
                                   href={getWhatsAppSupportPath(
@@ -1759,20 +2072,33 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                                       `- Nominal: ${formatRupiah(briTx.total_bayar)}`,
                                       `- Email/WA: ${[user?.email, user?.whatsapp].filter(Boolean).join(' / ') || user?.namaLengkap || '-'}`,
                                       '',
-                                      ...(briTx.approve_token
+                                      ...(briTx.p && briTx.s
                                         ? [
                                             'Klik link berikut untuk mengaktifkan token secara otomatis:',
-                                            `${APP_DOMAIN_URL}/api/approve?id=${encodeURIComponent(briTx.id_transaksi)}&key=${encodeURIComponent(briTx.approve_token)}`,
+                                            `${APP_DOMAIN_URL}/api/approve?p=${encodeURIComponent(briTx.p)}&s=${encodeURIComponent(briTx.s)}`,
                                           ]
-                                        : [`ID Transaksi: ${briTx.id_transaksi}`]),
+                                        : briTx.approve_token
+                                          ? [
+                                              'Klik link berikut untuk mengaktifkan token secara otomatis:',
+                                              `${APP_DOMAIN_URL}/api/approve?id=${encodeURIComponent(briTx.id_transaksi)}&key=${encodeURIComponent(briTx.approve_token)}`,
+                                            ]
+                                          : [`ID Transaksi: ${briTx.id_transaksi}`]),
+                                      ...(briTx.revokeSig
+                                        ? [
+                                            '',
+                                            'Klik di sini HANYA jika dana tidak masuk ke BRImerchant:',
+                                            `${APP_DOMAIN_URL}/api/revoke?id=${encodeURIComponent(briTx.id_transaksi)}&s=${encodeURIComponent(briTx.revokeSig)}`,
+                                          ]
+                                        : []),
                                     ].join('\n')
                                   )}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={() => void handleConfirmCpnsTransfer(true)}
                                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg"
                                 >
                                   <MessageCircle className="w-4 h-4" />
-                                  <span>Konfirmasi ke WhatsApp Admin</span>
+                                  <span>Kirim Ulang Konfirmasi ke WhatsApp Admin</span>
                                 </a>
                               </div>
                             ) : (
@@ -1780,7 +2106,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                                 <button
                                   type="button"
                                   disabled={confirmingBriTransfer}
-                                  onClick={() => void handleConfirmCpnsTransfer()}
+                                  onClick={() => void handleConfirmCpnsTransfer(false)}
                                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-extrabold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-lg disabled:opacity-60"
                                 >
                                   {confirmingBriTransfer ? (
@@ -1802,16 +2128,29 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                                       `- Nominal: ${formatRupiah(briTx.total_bayar)}`,
                                       `- Email/WA: ${[user?.email, user?.whatsapp].filter(Boolean).join(' / ') || user?.namaLengkap || '-'}`,
                                       '',
-                                      ...(briTx.approve_token
+                                      ...(briTx.p && briTx.s
                                         ? [
                                             'Klik link berikut untuk mengaktifkan token secara otomatis:',
-                                            `${APP_DOMAIN_URL}/api/approve?id=${encodeURIComponent(briTx.id_transaksi)}&key=${encodeURIComponent(briTx.approve_token)}`,
+                                            `${APP_DOMAIN_URL}/api/approve?p=${encodeURIComponent(briTx.p)}&s=${encodeURIComponent(briTx.s)}`,
                                           ]
-                                        : [`ID Transaksi: ${briTx.id_transaksi}`]),
+                                        : briTx.approve_token
+                                          ? [
+                                              'Klik link berikut untuk mengaktifkan token secara otomatis:',
+                                              `${APP_DOMAIN_URL}/api/approve?id=${encodeURIComponent(briTx.id_transaksi)}&key=${encodeURIComponent(briTx.approve_token)}`,
+                                            ]
+                                          : [`ID Transaksi: ${briTx.id_transaksi}`]),
+                                      ...(briTx.revokeSig
+                                        ? [
+                                            '',
+                                            'Klik di sini HANYA jika dana tidak masuk ke BRImerchant:',
+                                            `${APP_DOMAIN_URL}/api/revoke?id=${encodeURIComponent(briTx.id_transaksi)}&s=${encodeURIComponent(briTx.revokeSig)}`,
+                                          ]
+                                        : []),
                                     ].join('\n')
                                   )}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={() => void handleConfirmCpnsTransfer(true)}
                                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg"
                                 >
                                   <MessageCircle className="w-3.5 h-3.5" />
@@ -1880,29 +2219,41 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                   </div>
 
                   <p className="text-xs text-slate-600">
-                    Token bersifat privat dan hanya dapat dipakai oleh akun{' '}
-                    <strong>{user?.email}</strong> selama kuota percobaan masih tersedia.
+                    Token bersifat privat untuk akun <strong>{user?.email}</strong> selama kuota
+                    percobaan masih tersedia dan berlaku tanpa batas waktu kadaluarsa.
                   </p>
 
-                  <div className="flex gap-2">
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={tokenInput}
+                        onChange={(e) => {
+                          setTokenInput(e.target.value.toUpperCase());
+                          setValidatedTokenTx(null);
+                        }}
+                        placeholder="CPNS2026-XXXXXXXX"
+                        className="flex-1 px-3.5 py-2.5 text-sm font-mono font-bold uppercase border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
+                      />
+                      <button
+                        type="button"
+                        disabled={tokenValidating}
+                        onClick={() => void handleValidateToken()}
+                        className="px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl whitespace-nowrap disabled:opacity-60"
+                      >
+                        {tokenValidating ? 'Memeriksa...' : 'Validasi Token'}
+                      </button>
+                    </div>
                     <input
                       type="text"
-                      value={tokenInput}
+                      value={manualCpnsOrderId}
                       onChange={(e) => {
-                        setTokenInput(e.target.value.toUpperCase());
+                        setManualCpnsOrderId(e.target.value.trim());
                         setValidatedTokenTx(null);
                       }}
-                      placeholder="CPNS2026-XXXXXX"
-                      className="flex-1 px-3.5 py-2.5 text-sm font-mono font-bold uppercase border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
+                      placeholder="Order ID BRI-... (opsional, isi jika verifikasi dari perangkat berbeda)"
+                      className="w-full px-3.5 py-2 text-xs font-mono border border-slate-200 rounded-xl focus:outline-none focus:border-[#0B192C]"
                     />
-                    <button
-                      type="button"
-                      disabled={tokenValidating}
-                      onClick={() => void handleValidateToken()}
-                      className="px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl whitespace-nowrap disabled:opacity-60"
-                    >
-                      {tokenValidating ? 'Memeriksa...' : 'Validasi Token'}
-                    </button>
                   </div>
 
                   {validatedTokenTx && (

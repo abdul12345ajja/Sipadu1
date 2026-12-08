@@ -59,8 +59,7 @@ export const SIPADU_SKU_META = {
 
 const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const APPROVE_KEY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const KV_TTL_SECONDS = 7 * 24 * 60 * 60;
+const KV_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 export function getAuthSessionSecret(env = process.env) {
   const configured = String(
@@ -109,6 +108,8 @@ export function readSharedDbState(dbPath = resolveSharedDbPath()) {
     adminCredential: null,
     qrisConfig: null,
     qrisTransactions: {},
+    revokedOrders: {},
+    approvedOrders: {},
   };
   try {
     if (!fs.existsSync(dbPath)) return empty;
@@ -124,6 +125,8 @@ export function readSharedDbState(dbPath = resolveSharedDbPath()) {
       adminCredential: parsed.adminCredential ?? null,
       qrisConfig: parsed.qrisConfig ?? null,
       qrisTransactions: parsed.qrisTransactions || {},
+      revokedOrders: parsed.revokedOrders || {},
+      approvedOrders: parsed.approvedOrders || {},
     };
   } catch {
     return empty;
@@ -217,6 +220,20 @@ export async function kvSetJson(key, value, ttlSeconds = KV_TTL_SECONDS, env = p
   }
 }
 
+export async function kvDeleteKey(key, env = process.env) {
+  const cfg = getKvConfig(env);
+  if (!cfg || !key) return false;
+  try {
+    const res = await fetch(`${cfg.url}/del/${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.token}` },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 // ==================== RFC 4648 BASE32 (UPPERCASE-SAFE) ====================
 
 export function encodeBase32(buf) {
@@ -258,7 +275,182 @@ export function decodeBase32(str) {
   return Buffer.from(bytes);
 }
 
-// ==================== STATELESS APPROVE KEY (HMAC-SHA256) ====================
+// ==================== STATELESS HYBRID APPROVAL & REVOKE (NO EXPIRATION) ====================
+
+export const AUTO_APPROVE_WAIT_MS = 30_000;
+
+export function signStatelessOrderLink(params, env = process.env) {
+  const secret = getAuthSessionSecret(env);
+  const parsedCreatedAt = Number(params.createdAt);
+  const createdAt =
+    Number.isFinite(parsedCreatedAt) && parsedCreatedAt > 0 ? Math.round(parsedCreatedAt) : Date.now();
+  const payload = {
+    pkg: String(params.pkg ?? params.paket ?? '').slice(0, 140),
+    amount: Number(params.amount ?? params.total_bayar ?? 0),
+    buyer: String(params.buyer ?? params.buyer_contact ?? params.buyer_whatsapp ?? params.buyer_name ?? '').slice(0, 140),
+    orderId: String(params.orderId ?? params.id_transaksi ?? '').trim(),
+    createdAt,
+    ...(params.stage === 'init' ? { st: 'init' } : {}),
+    ...(params.sku ? { sku: String(params.sku).slice(0, 40) } : {}),
+    ...(params.moduleType ? { m: params.moduleType === 'CPNS' ? 'CPNS' : 'SIPADU' } : {}),
+    ...(params.documentId ? { doc: String(params.documentId).slice(0, 120) } : {}),
+    ...(Array.isArray(params.unlockedDocumentIds) && params.unlockedDocumentIds.length > 0
+      ? { docs: params.unlockedDocumentIds.slice(0, 12) }
+      : {}),
+    ...(params.schoolKey ? { sk: String(params.schoolKey).slice(0, 120) } : {}),
+    ...(params.userId ? { uid: String(params.userId).slice(0, 60) } : {}),
+    ...(params.buyer_name ? { bn: String(params.buyer_name).slice(0, 100) } : {}),
+    ...(params.buyer_whatsapp ? { wa: String(params.buyer_whatsapp).slice(0, 60) } : {}),
+  };
+  const p = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const s = crypto.createHmac('sha256', secret).update(p).digest('base64url');
+  return { p, s, payload };
+}
+
+export function verifyStatelessOrderLink(pRaw, sRaw, env = process.env) {
+  const p = String(pRaw ?? '').trim();
+  const s = String(sRaw ?? '').trim();
+  if (!p || !s) return null;
+
+  const secret = getAuthSessionSecret(env);
+  const expectedB64u = crypto.createHmac('sha256', secret).update(p).digest('base64url');
+  const expectedHex = crypto.createHmac('sha256', secret).update(p).digest('hex');
+
+  if (!safeEqualStrings(s, expectedB64u) && !safeEqualStrings(s.toLowerCase(), expectedHex)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    const orderId = String(parsed.orderId || parsed.id || '').trim();
+    const pkg = String(parsed.pkg || '').trim();
+    if (!orderId || !pkg) return null;
+    const rawCreatedAt = Number(parsed.createdAt);
+    return {
+      pkg,
+      amount: Number(parsed.amount || 0),
+      buyer: String(parsed.buyer || '').trim(),
+      orderId,
+      createdAt: Number.isFinite(rawCreatedAt) && rawCreatedAt > 0 ? rawCreatedAt : null,
+      stage: parsed.st === 'init' ? 'init' : 'conf',
+      sku: parsed.sku ? String(parsed.sku) : undefined,
+      m:
+        parsed.m === 'CPNS' ||
+        pkg.toUpperCase().includes('CPNS') ||
+        orderId.toUpperCase().includes('CPNS')
+          ? 'CPNS'
+          : 'SIPADU',
+      doc: parsed.doc ? String(parsed.doc) : undefined,
+      docs: Array.isArray(parsed.docs) ? parsed.docs : undefined,
+      sk: parsed.sk ? String(parsed.sk) : undefined,
+      uid: parsed.uid ? String(parsed.uid) : undefined,
+      bn: parsed.bn ? String(parsed.bn) : undefined,
+      wa: parsed.wa ? String(parsed.wa) : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function signRevokeLink(orderId, env = process.env) {
+  const cleanId = String(orderId ?? '').trim();
+  if (!cleanId) return '';
+  const secret = getAuthSessionSecret(env);
+  return crypto
+    .createHmac('sha256', `${secret}:qris_revoke_v1`)
+    .update(cleanId)
+    .digest('base64url');
+}
+
+export function verifyRevokeLink(orderId, sigRaw, env = process.env) {
+  const cleanId = String(orderId ?? '').trim();
+  const sig = String(sigRaw ?? '').trim();
+  if (!cleanId || !sig) return false;
+  const secret = getAuthSessionSecret(env);
+  const expectedB64u = crypto
+    .createHmac('sha256', `${secret}:qris_revoke_v1`)
+    .update(cleanId)
+    .digest('base64url');
+  const expectedHex = crypto
+    .createHmac('sha256', `${secret}:qris_revoke_v1`)
+    .update(cleanId)
+    .digest('hex');
+  return safeEqualStrings(sig, expectedB64u) || safeEqualStrings(sig.toLowerCase(), expectedHex);
+}
+
+export function evaluateHybridActivation({
+  createdAtMs,
+  isAdminApproved = false,
+  isRevoked = false,
+  nowMs = Date.now(),
+  waitMs = AUTO_APPROVE_WAIT_MS,
+}) {
+  if (isRevoked) {
+    return {
+      status: 'REVOKED',
+      active: false,
+      remainingSeconds: 0,
+      autoApproved: false,
+    };
+  }
+  if (isAdminApproved) {
+    return {
+      status: 'ACTIVE',
+      active: true,
+      remainingSeconds: 0,
+      autoApproved: false,
+    };
+  }
+  const ts = Number(createdAtMs);
+  if (!Number.isFinite(ts) || ts <= 0) {
+    return {
+      status: 'PENDING',
+      active: false,
+      remainingSeconds: Math.ceil(waitMs / 1000),
+      autoApproved: false,
+    };
+  }
+  const elapsed = Math.max(0, nowMs - ts);
+  if (elapsed >= waitMs) {
+    return {
+      status: 'ACTIVE',
+      active: true,
+      remainingSeconds: 0,
+      autoApproved: true,
+    };
+  }
+  return {
+    status: 'MENUNGGU_AKTIVASI',
+    active: false,
+    remainingSeconds: Math.max(1, Math.ceil((waitMs - elapsed) / 1000)),
+    autoApproved: false,
+  };
+}
+
+export function deriveDeterministicToken(orderId, pkg, moduleType, env = process.env) {
+  const secret = getAuthSessionSecret(env);
+  const cleanOrderId = String(orderId ?? '').trim();
+  const cleanPkg = String(pkg ?? '').trim();
+  const digest = crypto
+    .createHmac('sha256', secret)
+    .update(`${cleanOrderId}${cleanPkg}`)
+    .digest('hex')
+    .toUpperCase();
+  const isCpns =
+    moduleType === 'CPNS' ||
+    cleanPkg.toUpperCase().includes('CPNS') ||
+    cleanOrderId.toUpperCase().includes('CPNS');
+  const prefix = isCpns ? 'CPNS2026' : 'SIPADU';
+  return `${prefix}-${digest.slice(0, 8)}`;
+}
+
+export function verifyDeterministicToken(tokenInput, orderId, pkg, moduleType, env = process.env) {
+  const candidate = String(tokenInput ?? '').trim().toUpperCase();
+  if (!candidate || !orderId || !pkg) return false;
+  const expected = deriveDeterministicToken(orderId, pkg, moduleType, env);
+  return safeEqualStrings(candidate, expected);
+}
 
 export function signApproveKey(params, env = process.env) {
   const secret = getAuthSessionSecret(env);
@@ -278,7 +470,6 @@ export function signApproveKey(params, env = process.env) {
     bn: params.buyer_name ? String(params.buyer_name).slice(0, 100) : '',
     bw: params.buyer_whatsapp ? String(params.buyer_whatsapp).slice(0, 60) : '',
     bc: params.buyer_contact ? String(params.buyer_contact).slice(0, 140) : '',
-    iat: Date.now(),
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -308,12 +499,6 @@ export function verifyApproveKey(idTransaksi, approveKey, env = process.env) {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
     if (!parsed || parsed.v !== 1 || !parsed.id) return null;
     if (idTransaksi && parsed.id !== String(idTransaksi).trim()) return null;
-    if (
-      typeof parsed.iat === 'number' &&
-      Date.now() - parsed.iat > APPROVE_KEY_TTL_MS
-    ) {
-      return null;
-    }
     return parsed;
   } catch {
     return null;

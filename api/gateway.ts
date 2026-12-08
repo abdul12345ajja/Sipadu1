@@ -9,6 +9,7 @@ import {
   createCpnsOrder,
   finishCpnsExamSession,
   getAdminAuthStatus,
+  hydrateOrderStateFromKv,
   loginAdminTokenConsole,
   recordCpnsViolation,
   redeemSipaduAdminToken,
@@ -20,6 +21,7 @@ import {
   validateCpnsTokenForUser,
   verifyAdminBearer,
   verifyCpnsBearerSession,
+  verifyHybridTokenAsync,
 } from '../server/cpnsService.ts';
 import {
   approveQrisBriTransactionByAdmin,
@@ -33,7 +35,7 @@ import {
 } from '../server/qrisBriService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
-import { kvGetJson, verifyStatelessActiveToken } from './_qrisShared.js';
+import { kvDeleteKey, kvSetJson, verifyStatelessOrderLink } from './_qrisShared.js';
 
 type VercelRequest = IncomingMessage & {
   body?: unknown;
@@ -141,7 +143,8 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
         ok: true,
         data: {
           ...safeTx,
-          issued_token: tx.status === 'LUNAS' ? tx.issued_token : null,
+          issued_token:
+            tx.status === 'LUNAS' || tx.status === 'MENUNGGU_AKTIVASI' ? tx.issued_token : null,
         },
       });
       return;
@@ -149,136 +152,58 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
     if (route === 'check-status' && method === 'GET') {
       const id = getQueryParam(req, 'id') || getQueryParam(req, 'merchantOrderId');
-      const data = await checkBriTransactionStatusAsync(id);
+      const p = getQueryParam(req, 'p');
+      const s = getQueryParam(req, 's');
+      const data = await checkBriTransactionStatusAsync(id, defaultCpnsDb, process.env, { p, s });
       sendJson(res, 200, { ok: true, data });
       return;
     }
 
-    if (route === 'token-check' && method === 'GET') {
-      const rawToken = getQueryParam(req, 'token').trim().toUpperCase();
-      if (!rawToken) {
-        sendJson(res, 200, {
-          ok: true,
-          data: { found: false, message: 'Masukkan kode token untuk memeriksa status.' },
-        });
-        return;
-      }
-
-      const cpnsTx = defaultCpnsDb.getTransactionByToken(rawToken);
-      if (cpnsTx) {
-        sendJson(res, 200, {
-          ok: true,
-          data: {
-            found: true,
-            tokenType: 'CPNS2026',
-            token: cpnsTx.token,
-            merchantOrderId: cpnsTx.merchantOrderId,
-            status: cpnsTx.status,
-            packageName: cpnsTx.packageName,
-            amount: cpnsTx.amount,
-            quotaRemaining: cpnsTx.quotaRemaining,
-            quotaTotal: cpnsTx.quotaTotal,
-            paidAt: cpnsTx.paidAt,
-          },
-        });
-        return;
-      }
-
-      const sipaduTok = defaultCpnsDb.getSipaduAdminToken(rawToken);
-      if (sipaduTok) {
-        sendJson(res, 200, {
-          ok: true,
-          data: {
-            found: true,
-            tokenType: 'SIPADU',
-            token: sipaduTok.token,
-            merchantOrderId: sipaduTok.merchantOrderId,
-            status: sipaduTok.status,
-            sku: sipaduTok.sku,
-            schoolName: sipaduTok.schoolName,
-            createdAt: sipaduTok.createdAt,
-            usedAt: sipaduTok.usedAt,
-          },
-        });
-        return;
-      }
-
-      const kvSipadu = (await kvGetJson(`sipadu_tok:${rawToken}`)) as {
-        token: string;
-        sku: string;
-        schoolName: string;
-        merchantOrderId: string;
-        status: string;
-        createdAt: string;
-        usedAt: string | null;
-      } | null;
-      if (kvSipadu) {
-        sendJson(res, 200, {
-          ok: true,
-          data: {
-            found: true,
-            tokenType: 'SIPADU',
-            token: kvSipadu.token,
-            merchantOrderId: kvSipadu.merchantOrderId,
-            status: kvSipadu.status,
-            sku: kvSipadu.sku,
-            schoolName: kvSipadu.schoolName,
-            createdAt: kvSipadu.createdAt,
-            usedAt: kvSipadu.usedAt,
-          },
-        });
-        return;
-      }
-
-      const stateless = verifyStatelessActiveToken(rawToken);
-      if (stateless) {
-        if (stateless.tokenType === 'CPNS2026') {
-          sendJson(res, 200, {
-            ok: true,
-            data: {
-              found: true,
-              tokenType: 'CPNS2026',
-              token: stateless.token,
-              merchantOrderId: stateless.idTransaksi,
-              status: 'PAID',
-              packageName: stateless.packageName,
-              amount: stateless.amount,
-              quotaRemaining: stateless.quotaTotal,
-              quotaTotal: stateless.quotaTotal,
-              paidAt: stateless.paidAt,
-            },
-          });
-          return;
-        }
-        sendJson(res, 200, {
-          ok: true,
-          data: {
-            found: true,
-            tokenType: 'SIPADU',
-            token: stateless.token,
-            merchantOrderId: stateless.idTransaksi,
-            status: 'ACTIVE',
-            sku: stateless.sku,
-            schoolName: stateless.schoolKey || stateless.paketLabel,
-            createdAt: stateless.paidAt,
-            usedAt: null,
-          },
-        });
-        return;
-      }
-
-      sendJson(res, 200, {
-        ok: true,
-        data: {
-          found: false,
-          message: 'Kode token CPNS2026 / SIPADU tidak ditemukan pada sistem.',
-        },
+    if ((route === 'verify-token' || route === 'token-check') && (method === 'GET' || method === 'POST')) {
+      const data = await verifyHybridTokenAsync({
+        token: body.token ?? getQueryParam(req, 'token'),
+        p: body.p ?? getQueryParam(req, 'p'),
+        s: body.s ?? getQueryParam(req, 's'),
+        createdAt: body.createdAt ?? getQueryParam(req, 'createdAt'),
+        orderId: body.orderId ?? getQueryParam(req, 'orderId'),
+        id_transaksi: body.id_transaksi ?? getQueryParam(req, 'id_transaksi'),
+        merchantOrderId: body.merchantOrderId ?? getQueryParam(req, 'merchantOrderId'),
+        pkg: body.pkg ?? getQueryParam(req, 'pkg'),
+        paket: body.paket ?? getQueryParam(req, 'paket'),
+        paketLabel: body.paketLabel ?? getQueryParam(req, 'paketLabel'),
+        sku: body.sku ?? getQueryParam(req, 'sku'),
+        packageSku: body.packageSku ?? getQueryParam(req, 'packageSku'),
+        documentId: body.documentId ?? getQueryParam(req, 'documentId'),
+        unlockedDocumentIds: body.unlockedDocumentIds,
+        schoolKey: body.schoolKey ?? getQueryParam(req, 'schoolKey'),
+        amount: body.amount ?? getQueryParam(req, 'amount'),
+        candidates: body.candidates,
       });
+      sendJson(res, 200, { ok: true, data });
       return;
     }
 
     if (route === 'sipadu/validate-admin-token' && method === 'POST') {
-      const data = redeemSipaduAdminToken(body.token);
+      const oid = String(body.orderId ?? body.id_transaksi ?? body.merchantOrderId ?? '').trim();
+      if (oid) await hydrateOrderStateFromKv(oid);
+      if (body.p && body.s) {
+        const signed = verifyStatelessOrderLink(body.p, body.s);
+        if (signed?.orderId) await hydrateOrderStateFromKv(signed.orderId);
+      }
+      if (Array.isArray(body.candidates)) {
+        for (const c of body.candidates) {
+          if (c && typeof c === 'object') {
+            const co = c as Record<string, unknown>;
+            const coid = String(co.orderId ?? co.id_transaksi ?? co.merchantOrderId ?? '').trim();
+            if (coid) await hydrateOrderStateFromKv(coid);
+            if (co.p && co.s) {
+              const sc = verifyStatelessOrderLink(co.p, co.s);
+              if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
+            }
+          }
+        }
+      }
+      const data = redeemSipaduAdminToken(body.token, defaultCpnsDb, process.env, body);
       sendJson(res, 200, { ok: true, data });
       return;
     }
@@ -345,15 +270,34 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
     if (route === 'cpns/validate-token' && method === 'POST') {
       const user = verifyCpnsBearerSession(authHeader);
-      sendJson(res, 200, { ok: true, data: validateCpnsTokenForUser(user, body.token) });
+      const oid = String(body.orderId ?? body.id_transaksi ?? body.merchantOrderId ?? '').trim();
+      if (oid) await hydrateOrderStateFromKv(oid);
+      if (body.p && body.s) {
+        const sc = verifyStatelessOrderLink(body.p, body.s);
+        if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
+      }
+      sendJson(res, 200, {
+        ok: true,
+        data: validateCpnsTokenForUser(user, body.token, defaultCpnsDb, process.env, body),
+      });
       return;
     }
 
     if (route === 'cpns/exam/start' && method === 'POST') {
       const user = verifyCpnsBearerSession(authHeader);
+      const oid = String(body.orderId ?? body.id_transaksi ?? body.merchantOrderId ?? '').trim();
+      if (oid) await hydrateOrderStateFromKv(oid);
+      if (body.p && body.s) {
+        const sc = verifyStatelessOrderLink(body.p, body.s);
+        if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
+      }
       sendJson(res, 200, {
         ok: true,
-        data: startCpnsExamSession(user, { token: body.token, paktaAccepted: body.paktaAccepted }),
+        data: startCpnsExamSession(user, {
+          ...body,
+          token: body.token,
+          paktaAccepted: body.paktaAccepted,
+        }),
       });
       return;
     }
@@ -454,6 +398,12 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     if (route === 'admin-token/approve-qris' && method === 'POST') {
       verifyAdminBearer(authHeader);
       const approved = approveQrisBriTransactionByAdmin(body.id_transaksi ?? body.merchantOrderId);
+      await kvDeleteKey(`revoked_tx:${approved.transaction.id_transaksi}`);
+      await kvSetJson(`approved_tx:${approved.transaction.id_transaksi}`, {
+        orderId: approved.transaction.id_transaksi,
+        token: approved.token,
+        approvedAt: approved.transaction.paid_at || new Date().toISOString(),
+      });
       await syncQrisTransactionToKv(approved.transaction);
       sendJson(res, 200, { ok: true, data: approved });
       return;

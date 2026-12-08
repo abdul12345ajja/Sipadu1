@@ -95,10 +95,11 @@ export interface QrisBriTransactionRecord {
   kode_unik: number;
   total_bayar: number;
   qris_dinamis: string;
-  status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
+  status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'MENUNGGU_AKTIVASI' | 'LUNAS' | 'EXPIRED' | 'DIBATALKAN';
   created_at: string;
   paid_at: string | null;
   confirmed_at?: string | null;
+  activation_started_at?: number | null;
   buyer_name?: string | null;
   buyer_whatsapp?: string | null;
   buyer_contact?: string | null;
@@ -118,6 +119,8 @@ export interface CpnsPlatformDbState {
   adminCredential: AdminCredentialRecord | null;
   qrisConfig: QrisStaticConfigRecord | null;
   qrisTransactions: Record<string, QrisBriTransactionRecord>;
+  revokedOrders: Record<string, { orderId: string; revokedAt: string }>;
+  approvedOrders: Record<string, { orderId: string; approvedAt: string; token: string }>;
 }
 
 function createEmptyState(): CpnsPlatformDbState {
@@ -131,20 +134,26 @@ function createEmptyState(): CpnsPlatformDbState {
     adminCredential: null,
     qrisConfig: null,
     qrisTransactions: {},
+    revokedOrders: {},
+    approvedOrders: {},
   };
 }
 
 export class CpnsDatabase {
   private filePath: string | null;
+  private usesDynamicEnvPath: boolean;
   private state: CpnsPlatformDbState;
   private lastLoadedMtimeMs = 0;
+  private lastLoadedSize = -1;
 
   constructor(filePath?: string | null) {
     if (filePath === null) {
       this.filePath = null;
+      this.usesDynamicEnvPath = false;
       this.state = createEmptyState();
       return;
     }
+    this.usesDynamicEnvPath = filePath === undefined;
     this.filePath = filePath ?? resolveSharedDbPath();
     this.state = this.loadFromDisk();
   }
@@ -154,10 +163,12 @@ export class CpnsDatabase {
     try {
       if (!fs.existsSync(this.filePath)) {
         this.lastLoadedMtimeMs = 0;
+        this.lastLoadedSize = -1;
         return createEmptyState();
       }
       const stat = fs.statSync(this.filePath);
       this.lastLoadedMtimeMs = stat.mtimeMs;
+      this.lastLoadedSize = stat.size;
       const raw = fs.readFileSync(this.filePath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<CpnsPlatformDbState>;
       return {
@@ -170,6 +181,8 @@ export class CpnsDatabase {
         adminCredential: parsed.adminCredential ?? null,
         qrisConfig: parsed.qrisConfig ?? null,
         qrisTransactions: parsed.qrisTransactions ?? {},
+        revokedOrders: parsed.revokedOrders ?? {},
+        approvedOrders: parsed.approvedOrders ?? {},
       };
     } catch {
       return createEmptyState();
@@ -177,11 +190,28 @@ export class CpnsDatabase {
   }
 
   private reloadIfChanged(): void {
+    if (this.usesDynamicEnvPath) {
+      const currentTarget = resolveSharedDbPath();
+      if (currentTarget !== this.filePath) {
+        this.filePath = currentTarget;
+        this.lastLoadedMtimeMs = 0;
+        this.lastLoadedSize = -1;
+        this.state = this.loadFromDisk();
+        return;
+      }
+    }
     if (!this.filePath) return;
     try {
-      if (!fs.existsSync(this.filePath)) return;
+      if (!fs.existsSync(this.filePath)) {
+        if (this.lastLoadedMtimeMs > 0 || this.lastLoadedSize >= 0) {
+          this.lastLoadedMtimeMs = 0;
+          this.lastLoadedSize = -1;
+          this.state = createEmptyState();
+        }
+        return;
+      }
       const stat = fs.statSync(this.filePath);
-      if (stat.mtimeMs > this.lastLoadedMtimeMs) {
+      if (stat.mtimeMs !== this.lastLoadedMtimeMs || stat.size !== this.lastLoadedSize) {
         this.state = this.loadFromDisk();
       }
     } catch {
@@ -198,7 +228,9 @@ export class CpnsDatabase {
       fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
       fs.renameSync(tmpPath, this.filePath);
       try {
-        this.lastLoadedMtimeMs = fs.statSync(this.filePath).mtimeMs;
+        const st = fs.statSync(this.filePath);
+        this.lastLoadedMtimeMs = st.mtimeMs;
+        this.lastLoadedSize = st.size;
       } catch {
         // Ignore stat error after rename
       }
@@ -361,6 +393,66 @@ export class CpnsDatabase {
     this.state.qrisTransactions[tx.id_transaksi] = tx;
     this.flush();
     return tx;
+  }
+
+  isOrderRevoked(orderId: string): boolean {
+    this.reloadIfChanged();
+    const id = orderId.trim();
+    if (!id) return false;
+    if (this.state.revokedOrders[id]) return true;
+    const qrisTx = this.state.qrisTransactions[id];
+    return qrisTx?.status === 'DIBATALKAN';
+  }
+
+  markOrderRevoked(orderId: string, revokedAt = new Date().toISOString()): void {
+    this.reloadIfChanged();
+    const id = orderId.trim();
+    if (!id) return;
+    this.state.revokedOrders[id] = { orderId: id, revokedAt };
+    delete this.state.approvedOrders[id];
+    const qrisTx = this.state.qrisTransactions[id];
+    if (qrisTx) {
+      qrisTx.status = 'DIBATALKAN';
+      qrisTx.issued_token = null;
+      qrisTx.receipt_token = null;
+    }
+    const cpnsTx = this.state.transactions[id];
+    if (cpnsTx) {
+      cpnsTx.status = 'FAILED';
+      cpnsTx.quotaRemaining = 0;
+      cpnsTx.token = null;
+    }
+    this.flush();
+  }
+
+  clearOrderRevoked(orderId: string): void {
+    this.reloadIfChanged();
+    const id = orderId.trim();
+    if (!id) return;
+    delete this.state.revokedOrders[id];
+    this.flush();
+  }
+
+  isOrderApproved(orderId: string): boolean {
+    this.reloadIfChanged();
+    const id = orderId.trim();
+    if (!id) return false;
+    if (this.state.approvedOrders[id]) return true;
+    const qrisTx = this.state.qrisTransactions[id];
+    return qrisTx?.status === 'LUNAS';
+  }
+
+  markOrderApproved(
+    orderId: string,
+    token: string,
+    approvedAt = new Date().toISOString()
+  ): void {
+    this.reloadIfChanged();
+    const id = orderId.trim();
+    if (!id) return;
+    delete this.state.revokedOrders[id];
+    this.state.approvedOrders[id] = { orderId: id, approvedAt, token };
+    this.flush();
   }
 }
 

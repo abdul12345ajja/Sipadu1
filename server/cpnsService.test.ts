@@ -72,7 +72,7 @@ test('Alur berurutan 4 langkah CPNS, kunci kepemilikan token 1 akun, pemotongan 
     db,
     TEST_ENV
   );
-  assert.equal(confirmed.status, 'MENUNGGU_KONFIRMASI');
+  assert.equal(confirmed.status, 'MENUNGGU_AKTIVASI');
   assert.equal(confirmed.buyer_name, 'Andi Pratama');
 
   const approved = approveQrisBriTransactionByAdmin(briTx.id_transaksi, db, TEST_ENV);

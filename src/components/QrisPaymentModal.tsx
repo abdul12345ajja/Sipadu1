@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Clock,
   Crown,
   Download,
   KeyRound,
@@ -12,6 +13,7 @@ import {
   PackageCheck,
   QrCode,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -45,14 +47,63 @@ interface CreatedOrderState {
   reference: string;
   qrString: string;
   paymentUrl: string | null;
-  status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'PAID' | 'FAILED' | 'EXPIRED';
+  status:
+    | 'PENDING'
+    | 'MENUNGGU_AKTIVASI'
+    | 'MENUNGGU_KONFIRMASI'
+    | 'PAID'
+    | 'FAILED'
+    | 'EXPIRED'
+    | 'DIBATALKAN';
   statusCode: string;
   expiresAt: string;
   hargaDasar: number;
   kodeUnik: number;
   merchantLabel?: string;
   approveToken?: string;
+  p?: string;
+  s?: string;
+  revokeSig?: string;
+  issuedToken?: string | null;
+  activationStartedAt?: number | null;
+  remainingSeconds?: number;
   paketLabel?: string;
+}
+
+const SIPADU_PENDING_ORDERS_KEY = 'sipadu_pending_orders_v1';
+
+interface StoredPendingSipaduOrder {
+  orderId: string;
+  pkg: string;
+  sku: PaymentSku;
+  documentId: string;
+  unlockedDocumentIds: string[];
+  schoolKey?: string;
+  amount: number;
+  createdAt?: number;
+  p?: string;
+  s?: string;
+}
+
+function loadPendingSipaduOrders(): StoredPendingSipaduOrder[] {
+  try {
+    const raw = window.localStorage.getItem(SIPADU_PENDING_ORDERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as StoredPendingSipaduOrder[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePendingSipaduOrder(entry: StoredPendingSipaduOrder): void {
+  try {
+    const prev = loadPendingSipaduOrders().filter((item) => item.orderId !== entry.orderId);
+    const next = [entry, ...prev].slice(0, 20);
+    window.localStorage.setItem(SIPADU_PENDING_ORDERS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota issues
+  }
 }
 
 interface QrisPaymentModalProps {
@@ -107,6 +158,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
   const [paidConfirmed, setPaidConfirmed] = useState(false);
   const [verifiedReceipt, setVerifiedReceipt] = useState<VerifiedPaymentReceipt | null>(null);
   const [manualOrderInput, setManualOrderInput] = useState('');
+  const [manualOrderIdRefInput, setManualOrderIdRefInput] = useState('');
   const [manualTokenStatus, setManualTokenStatus] = useState<string | null>(null);
   const [validatingToken, setValidatingToken] = useState(false);
   const [buyerName, setBuyerName] = useState<string>(
@@ -115,8 +167,10 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
   const [buyerWhatsapp, setBuyerWhatsapp] = useState<string>(() => customerContact || '');
   const [confirmingTransfer, setConfirmingTransfer] = useState(false);
   const [confirmTransferError, setConfirmTransferError] = useState<string | null>(null);
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(30);
 
   const paidHandledRef = useRef(false);
+  const zeroPollTriggeredRef = useRef(false);
   const lastSyncedContactRef = useRef('');
   const onSuccessRef = useRef(onPaymentSuccess);
   onSuccessRef.current = onPaymentSuccess;
@@ -194,7 +248,9 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
       setQrDataUrl('');
       setPaidConfirmed(false);
       setVerifiedReceipt(null);
+      setCountdownSeconds(30);
       paidHandledRef.current = false;
+      zeroPollTriggeredRef.current = false;
       lastSyncedContactRef.current = '';
 
       try {
@@ -207,6 +263,9 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           qris_dinamis: string;
           merchantLabel?: string;
           approve_token?: string | null;
+          p?: string | null;
+          s?: string | null;
+          revokeSig?: string | null;
         } | null = null;
 
         try {
@@ -239,6 +298,9 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
               status: 'PENDING' | 'LUNAS' | 'EXPIRED';
               merchantLabel?: string;
               approve_token?: string | null;
+              p?: string | null;
+              s?: string | null;
+              revokeSig?: string | null;
             };
           };
           if (txRes.ok && txJson.ok && txJson.data) {
@@ -291,7 +353,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           briTxData?.id_transaksi ||
           `QRIS-${skuToOrder}-${Date.now().toString(36).toUpperCase()}`;
 
-        setOrder({
+        const createdState: CreatedOrderState = {
           merchantOrderId: resolvedOrderId,
           sku: skuToOrder,
           documentId: targetDocId,
@@ -310,8 +372,28 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           merchantLabel:
             briTxData?.merchantLabel || qrJson.merchantLabel || qrJson.data?.merchantLabel,
           approveToken: briTxData?.approve_token ?? undefined,
+          p: briTxData?.p ?? undefined,
+          s: briTxData?.s ?? undefined,
+          revokeSig: briTxData?.revokeSig ?? undefined,
+          issuedToken: null,
+          activationStartedAt: null,
+          remainingSeconds: 30,
           paketLabel: briTxData?.paket || effectiveTitle,
-        });
+        };
+        setOrder(createdState);
+        if (resolvedOrderId.startsWith('BRI-')) {
+          savePendingSipaduOrder({
+            orderId: resolvedOrderId,
+            pkg: createdState.paketLabel || effectiveTitle,
+            sku: skuToOrder,
+            documentId: targetDocId,
+            unlockedDocumentIds: unlockedIds,
+            schoolKey,
+            amount: targetAmount,
+            p: createdState.p,
+            s: createdState.s,
+          });
+        }
         setManualOrderInput(resolvedOrderId);
         setQrDataUrl(qrImageUrl);
       } catch (err) {
@@ -346,10 +428,15 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
     if (paidHandledRef.current) return;
     setPollingActive(true);
     try {
-      const res = await fetch(
-        `/api/check-status?id=${encodeURIComponent(targetOrder.merchantOrderId)}`,
-        { method: 'GET', cache: 'no-store' }
-      );
+      const qs = new URLSearchParams({ id: targetOrder.merchantOrderId });
+      if (targetOrder.p && targetOrder.s) {
+        qs.set('p', targetOrder.p);
+        qs.set('s', targetOrder.s);
+      }
+      const res = await fetch(`/api/check-status?${qs.toString()}`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         data?: {
@@ -359,18 +446,46 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           unlockedDocumentIds: string[];
           schoolKey?: string;
           total_bayar: number;
-          status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
+          status:
+            | 'PENDING'
+            | 'MENUNGGU_AKTIVASI'
+            | 'MENUNGGU_KONFIRMASI'
+            | 'LUNAS'
+            | 'EXPIRED'
+            | 'DIBATALKAN';
           paid_at?: string | null;
           subscriptionExpiresAt?: string;
           issued_token?: string | null;
           receipt_token?: string | null;
+          activation_started_at?: number | null;
+          remainingSeconds?: number;
+          revoked?: boolean;
         };
       };
       if (!res.ok || !json.ok || !json.data) return;
 
+      if (json.data.status === 'DIBATALKAN' || json.data.revoked) {
+        setOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'DIBATALKAN',
+                statusCode: '03',
+                issuedToken: null,
+                remainingSeconds: 0,
+              }
+            : prev
+        );
+        setErrorText(
+          'Token transaksi ini telah DIBATALKAN oleh Admin karena dana transfer tidak masuk ke BRImerchant.'
+        );
+        return;
+      }
+
       if (json.data.status === 'LUNAS' && json.data.receipt_token && !paidHandledRef.current) {
         paidHandledRef.current = true;
-        const activeToken = json.data.issued_token || targetOrder.reference;
+        const activeToken = json.data.issued_token || targetOrder.issuedToken || targetOrder.reference;
+        setCountdownSeconds(0);
         setPaidConfirmed(true);
         setOrder((prev) =>
           prev
@@ -379,6 +494,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                 status: 'PAID',
                 statusCode: '00',
                 reference: activeToken || prev.reference,
+                issuedToken: activeToken,
+                remainingSeconds: 0,
               }
             : prev
         );
@@ -399,9 +516,26 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           receiptToken: json.data.receipt_token,
         };
         setVerifiedReceipt(receipt);
-      } else if (json.data.status === 'MENUNGGU_KONFIRMASI') {
+      } else if (
+        json.data.status === 'MENUNGGU_AKTIVASI' ||
+        json.data.status === 'MENUNGGU_KONFIRMASI'
+      ) {
+        const startedAt = json.data.activation_started_at ?? targetOrder.activationStartedAt ?? Date.now();
+        const rem =
+          typeof json.data.remainingSeconds === 'number'
+            ? json.data.remainingSeconds
+            : Math.max(0, Math.ceil((startedAt + 30_000 - Date.now()) / 1000));
+        setCountdownSeconds(rem);
         setOrder((prev) =>
-          prev && prev.status === 'PENDING' ? { ...prev, status: 'MENUNGGU_KONFIRMASI' } : prev
+          prev
+            ? {
+                ...prev,
+                status: 'MENUNGGU_AKTIVASI',
+                issuedToken: json.data!.issued_token ?? prev.issuedToken,
+                activationStartedAt: startedAt,
+                remainingSeconds: rem,
+              }
+            : prev
         );
       } else if (json.data.status === 'EXPIRED') {
         setOrder((prev) => (prev ? { ...prev, status: 'EXPIRED', statusCode: '02' } : prev));
@@ -414,68 +548,156 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
     }
   }, []);
 
+  const submitConfirmTransfer = useCallback(
+    async (targetOrder: CreatedOrderState, fromWaConfirm: boolean) => {
+      const cleanName = buyerNameRef.current.trim();
+      const cleanWa = buyerWhatsappRef.current.trim();
+      const waDigits = cleanWa.replace(/[^\d]/g, '');
+      if (!fromWaConfirm) {
+        if (cleanName.length < 2) {
+          setConfirmTransferError('Masukkan Nama Lengkap Anda terlebih dahulu.');
+          return;
+        }
+        if (waDigits.length < 8) {
+          setConfirmTransferError('Masukkan Nomor WhatsApp aktif (contoh: 0812xxxxxxxx).');
+          return;
+        }
+      }
+
+      if (fromWaConfirm) {
+        const startedAtNow = targetOrder.activationStartedAt || Date.now();
+        zeroPollTriggeredRef.current = false;
+        setCountdownSeconds(
+          Math.max(0, Math.ceil((startedAtNow + 30_000 - Date.now()) / 1000))
+        );
+        setOrder((prev) =>
+          prev && prev.merchantOrderId === targetOrder.merchantOrderId && prev.status === 'PENDING'
+            ? {
+                ...prev,
+                status: 'MENUNGGU_AKTIVASI',
+                activationStartedAt: startedAtNow,
+              }
+            : prev
+        );
+      } else {
+        setConfirmingTransfer(true);
+      }
+      setConfirmTransferError(null);
+
+      try {
+        const res = await fetch('/api/confirm-transfer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            fromWaConfirm,
+            id_transaksi: targetOrder.merchantOrderId,
+            moduleType: 'SIPADU',
+            sku: targetOrder.sku,
+            documentId: targetOrder.documentId,
+            unlockedDocumentIds: targetOrder.unlockedDocumentIds,
+            schoolKey: targetOrder.schoolKey,
+            paketLabel: targetOrder.paketLabel || activeTierMeta.title,
+            total_bayar: targetOrder.amount,
+            buyerName: cleanName || undefined,
+            buyerWhatsapp: cleanWa || undefined,
+            buyerContact: cleanWa || undefined,
+            p: targetOrder.p,
+            s: targetOrder.s,
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          data?: {
+            id_transaksi: string;
+            status:
+              | 'PENDING'
+              | 'MENUNGGU_AKTIVASI'
+              | 'MENUNGGU_KONFIRMASI'
+              | 'LUNAS'
+              | 'EXPIRED'
+              | 'DIBATALKAN';
+            issued_token?: string | null;
+            p?: string;
+            s?: string;
+            revokeSig?: string;
+            activation_started_at?: number | null;
+            remainingSeconds?: number;
+          };
+        };
+        if (!res.ok || !json.ok || !json.data) {
+          if (!fromWaConfirm) {
+            setConfirmTransferError(json.error || 'Gagal mencatat konfirmasi transfer.');
+          }
+          return;
+        }
+        const d = json.data;
+        const startedAt = d.activation_started_at || Date.now();
+        const rem =
+          typeof d.remainingSeconds === 'number'
+            ? d.remainingSeconds
+            : Math.max(0, Math.ceil((startedAt + 30_000 - Date.now()) / 1000));
+        setCountdownSeconds(rem);
+        savePendingSipaduOrder({
+          orderId: d.id_transaksi,
+          pkg: targetOrder.paketLabel || activeTierMeta.title,
+          sku: targetOrder.sku,
+          documentId: targetOrder.documentId,
+          unlockedDocumentIds: targetOrder.unlockedDocumentIds,
+          schoolKey: targetOrder.schoolKey,
+          amount: targetOrder.amount,
+          createdAt: startedAt,
+          p: d.p || targetOrder.p,
+          s: d.s || targetOrder.s,
+        });
+        setOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                merchantOrderId: d.id_transaksi,
+                status:
+                  d.status === 'LUNAS'
+                    ? 'PAID'
+                    : d.status === 'DIBATALKAN'
+                      ? 'DIBATALKAN'
+                      : 'MENUNGGU_AKTIVASI',
+                p: d.p || prev.p,
+                s: d.s || prev.s,
+                revokeSig: d.revokeSig || prev.revokeSig,
+                issuedToken: d.issued_token ?? prev.issuedToken,
+                activationStartedAt: startedAt,
+                remainingSeconds: rem,
+              }
+            : prev
+        );
+        setManualOrderInput(d.issued_token || d.id_transaksi);
+        if (d.status === 'LUNAS') {
+          void pollBriStatus({
+            ...targetOrder,
+            merchantOrderId: d.id_transaksi,
+            p: d.p || targetOrder.p,
+            s: d.s || targetOrder.s,
+          });
+        }
+      } catch (err) {
+        if (!fromWaConfirm) {
+          setConfirmTransferError(
+            err instanceof Error ? err.message : 'Gagal menghubungi server konfirmasi transfer.'
+          );
+        }
+      } finally {
+        if (!fromWaConfirm) {
+          setConfirmingTransfer(false);
+        }
+      }
+    },
+    [activeTierMeta.title, pollBriStatus]
+  );
+
   const handleConfirmBuyerTransfer = async () => {
     if (!order) return;
-    setConfirmTransferError(null);
-    const cleanName = buyerName.trim();
-    const waDigits = buyerWhatsapp.replace(/[^\d]/g, '');
-    if (cleanName.length < 2) {
-      setConfirmTransferError('Masukkan Nama Lengkap Anda terlebih dahulu.');
-      return;
-    }
-    if (waDigits.length < 8) {
-      setConfirmTransferError('Masukkan Nomor WhatsApp aktif (contoh: 0812xxxxxxxx).');
-      return;
-    }
-
-    setConfirmingTransfer(true);
-    try {
-      const res = await fetch('/api/confirm-transfer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id_transaksi: order.merchantOrderId,
-          moduleType: 'SIPADU',
-          sku: order.sku,
-          documentId: order.documentId,
-          unlockedDocumentIds: order.unlockedDocumentIds,
-          schoolKey: order.schoolKey,
-          paketLabel: activeTierMeta.title,
-          total_bayar: order.amount,
-          buyerName: cleanName,
-          buyerWhatsapp: buyerWhatsapp.trim(),
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        data?: {
-          id_transaksi: string;
-          status: 'PENDING' | 'MENUNGGU_KONFIRMASI' | 'LUNAS' | 'EXPIRED';
-        };
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setConfirmTransferError(json.error || 'Gagal mencatat konfirmasi transfer.');
-        return;
-      }
-      setOrder((prev) =>
-        prev
-          ? {
-              ...prev,
-              merchantOrderId: json.data!.id_transaksi,
-              status:
-                json.data!.status === 'LUNAS' ? 'PAID' : 'MENUNGGU_KONFIRMASI',
-            }
-          : prev
-      );
-      setManualOrderInput(json.data.id_transaksi);
-    } catch (err) {
-      setConfirmTransferError(
-        err instanceof Error ? err.message : 'Gagal menghubungi server konfirmasi transfer.'
-      );
-    } finally {
-      setConfirmingTransfer(false);
-    }
+    await submitConfirmTransfer(order, false);
   };
 
   const syncBuyerContactToServer = useCallback(
@@ -485,7 +707,13 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
       contactVal: string,
       forceSync = false
     ) => {
-      if (!targetOrder?.approveToken || !targetOrder.merchantOrderId.startsWith('BRI-')) return;
+      if (
+        !targetOrder ||
+        (!targetOrder.approveToken && !(targetOrder.p && targetOrder.s)) ||
+        !targetOrder.merchantOrderId.startsWith('BRI-')
+      ) {
+        return;
+      }
       const cleanName = nameVal.trim();
       const cleanContact = contactVal.trim();
       if (!cleanName && !cleanContact) return;
@@ -501,6 +729,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           body: JSON.stringify({
             id_transaksi: targetOrder.merchantOrderId,
             approve_token: targetOrder.approveToken,
+            p: targetOrder.p,
+            s: targetOrder.s,
             buyerName: cleanName,
             buyerWhatsapp: cleanContact,
             buyerContact: cleanContact,
@@ -508,13 +738,34 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         });
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
-          data?: { updated?: boolean; approve_token?: string };
+          data?: {
+            updated?: boolean;
+            approve_token?: string;
+            p?: string;
+            s?: string;
+            revokeSig?: string;
+          };
         };
-        if (res.ok && json.ok && json.data?.approve_token) {
-          const nextKey = json.data.approve_token;
+        if (res.ok && json.ok && json.data) {
+          const nextKey = json.data.approve_token ?? targetOrder.approveToken;
+          const nextP = json.data.p ?? targetOrder.p;
+          const nextS = json.data.s ?? targetOrder.s;
+          const nextRevokeSig = json.data.revokeSig ?? targetOrder.revokeSig;
+          savePendingSipaduOrder({
+            orderId: targetOrder.merchantOrderId,
+            pkg: targetOrder.paketLabel || activeTierMeta.title,
+            sku: targetOrder.sku,
+            documentId: targetOrder.documentId,
+            unlockedDocumentIds: targetOrder.unlockedDocumentIds,
+            schoolKey: targetOrder.schoolKey,
+            amount: targetOrder.amount,
+            createdAt: targetOrder.activationStartedAt ?? undefined,
+            p: nextP,
+            s: nextS,
+          });
           setOrder((prev) =>
-            prev && prev.merchantOrderId === targetOrder.merchantOrderId && prev.approveToken !== nextKey
-              ? { ...prev, approveToken: nextKey }
+            prev && prev.merchantOrderId === targetOrder.merchantOrderId
+              ? { ...prev, approveToken: nextKey, p: nextP, s: nextS, revokeSig: nextRevokeSig }
               : prev
           );
         }
@@ -522,11 +773,11 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         // Non-blocking sync failure
       }
     },
-    []
+    [activeTierMeta.title]
   );
 
   useEffect(() => {
-    if (!open || !order?.approveToken) return;
+    if (!open || (!order?.approveToken && !(order?.p && order?.s))) return;
     const timer = window.setTimeout(() => {
       void syncBuyerContactToServer(order, buyerName, buyerWhatsapp);
     }, 400);
@@ -535,6 +786,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
     open,
     order?.merchantOrderId,
     order?.approveToken,
+    order?.p,
+    order?.s,
     buyerName,
     buyerWhatsapp,
     order,
@@ -552,7 +805,13 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         `- Nominal: ${formatRupiah(targetOrder.amount)}`,
         `- Email/WA: ${kontakPembeli}`,
       ];
-      if (targetOrder.approveToken) {
+      if (targetOrder.p && targetOrder.s) {
+        lines.push('');
+        lines.push('Klik link berikut untuk mengaktifkan token secara otomatis:');
+        lines.push(
+          `${APP_DOMAIN_URL}/api/approve?p=${encodeURIComponent(targetOrder.p)}&s=${encodeURIComponent(targetOrder.s)}`
+        );
+      } else if (targetOrder.approveToken) {
         lines.push('');
         lines.push('Klik link berikut untuk mengaktifkan token secara otomatis:');
         lines.push(
@@ -562,25 +821,68 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         lines.push('');
         lines.push(`ID Transaksi: ${targetOrder.merchantOrderId}`);
       }
+      if (targetOrder.revokeSig) {
+        lines.push('');
+        lines.push('Klik di sini HANYA jika dana tidak masuk ke BRImerchant:');
+        lines.push(
+          `${APP_DOMAIN_URL}/api/revoke?id=${encodeURIComponent(targetOrder.merchantOrderId)}&s=${encodeURIComponent(targetOrder.revokeSig)}`
+        );
+      }
       return getWhatsAppSupportPath(lines.join('\n'));
     },
     [activeTierMeta.title, buyerName, buyerWhatsapp, customerContact]
   );
 
+  // 1-second live countdown during 30s auto-approve verification window
   useEffect(() => {
     if (
       !open ||
       !order ||
-      (order.status !== 'PENDING' && order.status !== 'MENUNGGU_KONFIRMASI') ||
+      (order.status !== 'MENUNGGU_AKTIVASI' && order.status !== 'MENUNGGU_KONFIRMASI') ||
+      paidConfirmed
+    ) {
+      return;
+    }
+
+    const computeRemaining = () => {
+      if (order.activationStartedAt) {
+        return Math.max(0, Math.ceil((order.activationStartedAt + 30_000 - Date.now()) / 1000));
+      }
+      return null;
+    };
+
+    const timer = window.setInterval(() => {
+      setCountdownSeconds((prev) => {
+        const computed = computeRemaining();
+        const nextVal = computed !== null ? computed : Math.max(0, prev - 1);
+        if (nextVal <= 0 && !zeroPollTriggeredRef.current) {
+          zeroPollTriggeredRef.current = true;
+          void pollBriStatus(order);
+        }
+        return nextVal;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [open, order, paidConfirmed, pollBriStatus]);
+
+  useEffect(() => {
+    if (
+      !open ||
+      !order ||
+      (order.status !== 'PENDING' &&
+        order.status !== 'MENUNGGU_AKTIVASI' &&
+        order.status !== 'MENUNGGU_KONFIRMASI') ||
       paidConfirmed ||
       !order.merchantOrderId.startsWith('BRI-')
     ) {
       return;
     }
 
+    const intervalMs = order.status === 'PENDING' ? 5000 : 3000;
     const timer = window.setInterval(() => {
       void pollBriStatus(order);
-    }, 5000);
+    }, intervalMs);
 
     return () => window.clearInterval(timer);
   }, [open, order, paidConfirmed, pollBriStatus]);
@@ -595,10 +897,23 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
     setManualTokenStatus(null);
     try {
       if (orderIdToCheck.toUpperCase().startsWith('SIPADU-')) {
+        const candidates = loadPendingSipaduOrders();
         const res = await fetch('/api/sipadu/validate-admin-token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: orderIdToCheck.toUpperCase() }),
+          body: JSON.stringify({
+            token: orderIdToCheck.toUpperCase(),
+            orderId: manualOrderIdRefInput.trim() || order?.merchantOrderId,
+            pkg: order?.paketLabel || activeTierMeta.title,
+            sku: order?.sku || activeSku,
+            documentId: order?.documentId || documentId,
+            unlockedDocumentIds: order?.unlockedDocumentIds || [documentId],
+            schoolKey: order?.schoolKey || schoolKey,
+            amount: order?.amount,
+            p: order?.p,
+            s: order?.s,
+            candidates,
+          }),
         });
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
@@ -613,7 +928,9 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           };
         };
         if (!res.ok || !json.ok || !json.data) {
-          setManualTokenStatus(json.error || 'Token SIPADU tidak valid atau sudah hangus.');
+          setManualTokenStatus(
+            json.error || 'Token SIPADU tidak cocok atau belum memiliki Order ID yang sesuai.'
+          );
           return;
         }
         const sku = json.data.sku;
@@ -638,7 +955,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         setVerifiedReceipt(receipt);
         setPaidConfirmed(true);
         setManualTokenStatus(
-          `Token Admin ${json.data.token} terverifikasi dan telah dipakai. Mengaktifkan lisensi...`
+          `Token ${json.data.token} terverifikasi sah. Mengaktifkan akses dokumen...`
         );
         if (!paidHandledRef.current) {
           paidHandledRef.current = true;
@@ -649,10 +966,15 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         return;
       }
 
-      const res = await fetch(
-        `/api/check-payment-status?merchantOrderId=${encodeURIComponent(orderIdToCheck)}`,
-        { method: 'GET', cache: 'no-store' }
-      );
+      const qsCheck = new URLSearchParams({ merchantOrderId: orderIdToCheck });
+      if (order?.merchantOrderId === orderIdToCheck && order.p && order.s) {
+        qsCheck.set('p', order.p);
+        qsCheck.set('s', order.s);
+      }
+      const res = await fetch(`/api/check-payment-status?${qsCheck.toString()}`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
@@ -1119,37 +1441,73 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                         </p>
                       </div>
 
-                      {order.status === 'MENUNGGU_KONFIRMASI' ? (
-                        <div className="w-full rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 space-y-2.5 text-xs">
+                      {order.status === 'DIBATALKAN' ? (
+                        <div className="w-full rounded-xl border border-red-300 bg-red-50 p-4 space-y-2 text-xs text-red-950">
+                          <div className="flex items-center gap-2 font-extrabold text-red-900">
+                            <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
+                            <span>Status: DIBATALKAN ADMIN</span>
+                          </div>
+                          <p className="leading-relaxed">
+                            Token dan transaksi ini dibatalkan oleh Admin karena dana transfer QRIS
+                            tidak tercatat masuk di BRImerchant. Silakan buat transaksi baru atau
+                            hubungi Admin via WhatsApp.
+                          </p>
+                        </div>
+                      ) : order.status === 'MENUNGGU_AKTIVASI' ||
+                        order.status === 'MENUNGGU_KONFIRMASI' ? (
+                        <div className="w-full rounded-xl border border-emerald-300 bg-emerald-50/90 p-4 space-y-3 text-xs">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0B192C]">
-                              <Loader2
-                                className={`w-3.5 h-3.5 text-[#059669] shrink-0 ${
-                                  pollingActive ? 'animate-spin' : ''
-                                }`}
-                              />
-                              <span>Status: MENUNGGU KONFIRMASI ADMIN</span>
+                            <span className="inline-flex items-center gap-2 font-extrabold text-[#0B192C]">
+                              <Loader2 className="w-4 h-4 text-[#059669] animate-spin shrink-0" />
+                              <span>
+                                Sistem sedang memverifikasi pembayaran QRIS secara otomatis...
+                              </span>
                             </span>
-                            <span className="font-mono text-[11px] font-bold text-[#059669]">
+                            <span className="font-mono text-[11px] font-bold text-[#059669] shrink-0">
                               {formatRupiah(order.amount)}
                             </span>
                           </div>
+
+                          <div className="rounded-lg bg-white border border-emerald-200 px-3 py-2.5 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
+                              <Clock className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                              <span>Status: MENUNGGU AKTIVASI</span>
+                            </span>
+                            <span className="font-mono font-extrabold text-[#0B192C] tabular-nums">
+                              {countdownSeconds > 0
+                                ? `Aktif otomatis dalam ${countdownSeconds} detik`
+                                : 'Mengaktifkan token otomatis...'}
+                            </span>
+                          </div>
+
+                          {order.issuedToken && (
+                            <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-center">
+                              <p className="text-[10px] font-semibold text-slate-500 uppercase">
+                                Kode Token Anda (Segera Aktif Otomatis)
+                              </p>
+                              <p className="font-mono text-sm font-extrabold text-[#0B192C] tracking-wider mt-0.5">
+                                {order.issuedToken}
+                              </p>
+                            </div>
+                          )}
+
                           <p className="text-[11px] text-emerald-950 leading-relaxed">
-                            Klik tombol di bawah untuk mengirim pesan konfirmasi ke WhatsApp Admin.
-                            Admin cukup 1-klik tautan di WhatsApp agar halaman ini otomatis terbuka.
+                            Token aktif otomatis setelah hitung mundur 30 detik selesai dan berlaku
+                            selamanya. Admin juga dapat mengaktifkan seketika melalui 1-klik tautan
+                            di WhatsApp.
                           </p>
                           <a
                             href={buildWaConfirmHref(order)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={() => void syncBuyerContactToServer(order, buyerName, buyerWhatsapp, true)}
+                            onClick={() => void submitConfirmTransfer(order, true)}
                             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors"
                           >
                             <MessageCircle className="w-4 h-4 shrink-0" />
-                            <span>Konfirmasi ke WhatsApp Admin</span>
+                            <span>Kirim Ulang Konfirmasi ke WhatsApp Admin</span>
                           </a>
                           <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-emerald-900">
-                            <span>Memeriksa status LUNAS otomatis setiap 5 detik...</span>
+                            <span>Memeriksa status aktivasi otomatis...</span>
                             <button
                               type="button"
                               disabled={pollingActive}
@@ -1157,7 +1515,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                               className="inline-flex items-center gap-1 font-bold text-[#0B192C] hover:underline shrink-0"
                             >
                               <RefreshCw className={`w-3 h-3 ${pollingActive ? 'animate-spin' : ''}`} />
-                              <span>Cek Status</span>
+                              <span>Cek Status Sekarang</span>
                             </button>
                           </div>
                         </div>
@@ -1201,7 +1559,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                               href={buildWaConfirmHref(order)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={() => void syncBuyerContactToServer(order, buyerName, buyerWhatsapp, true)}
+                              onClick={() => void submitConfirmTransfer(order, true)}
                               className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-extrabold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors"
                             >
                               <MessageCircle className="w-3.5 h-3.5 shrink-0" />
@@ -1232,7 +1590,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                                     pollingActive ? 'animate-spin' : ''
                                   }`}
                                 />
-                                <span>Otomatis cek status LUNAS setiap 5 detik</span>
+                                <span>Klik tombol di atas setelah transfer untuk aktivasi otomatis 30 detik</span>
                               </span>
                               <button
                                 type="button"
@@ -1304,26 +1662,35 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                     Langkah 4: Validasi Token / Konfirmasi Pembayaran Server
                   </p>
                   <p className="text-slate-600">
-                    Jika Anda sudah menyelesaikan pembayaran QRIS atau menerima token sekali pakai
-                    dari Admin (<strong className="font-mono">SIPADU-XXXXXX</strong>), masukkan
-                    di bawah ini untuk mengaktifkan akses dokumen.
+                    Jika Anda sudah menyelesaikan pembayaran QRIS atau menerima Kode Token Aktif dari
+                    Admin (<strong className="font-mono">SIPADU-XXXXXXXX</strong>), masukkan di bawah
+                    ini untuk mengaktifkan akses dokumen (tanpa batas waktu kadaluarsa).
                   </p>
-                  <div className="flex gap-2">
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={manualOrderInput}
+                        onChange={(e) => setManualOrderInput(e.target.value)}
+                        placeholder="Nomor Pesanan atau Token SIPADU-XXXXXXXX"
+                        className="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs bg-white focus:outline-none focus:border-[#0B192C]"
+                      />
+                      <button
+                        type="button"
+                        disabled={validatingToken}
+                        onClick={() => void handleManualTokenCheck()}
+                        className="px-4 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
+                      >
+                        {validatingToken ? 'Memeriksa...' : 'Validasi Token'}
+                      </button>
+                    </div>
                     <input
                       type="text"
-                      value={manualOrderInput}
-                      onChange={(e) => setManualOrderInput(e.target.value)}
-                      placeholder="Nomor Pesanan atau Token SIPADU-XXXXXX"
-                      className="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs bg-white focus:outline-none focus:border-[#0B192C]"
+                      value={manualOrderIdRefInput}
+                      onChange={(e) => setManualOrderIdRefInput(e.target.value)}
+                      placeholder="Order ID BRI-... (opsional, isi jika verifikasi dari perangkat lain)"
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-mono text-[11px] bg-white focus:outline-none focus:border-[#0B192C]"
                     />
-                    <button
-                      type="button"
-                      disabled={validatingToken}
-                      onClick={() => void handleManualTokenCheck()}
-                      className="px-4 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
-                    >
-                      {validatingToken ? 'Memeriksa...' : 'Validasi Token'}
-                    </button>
                   </div>
                   {manualTokenStatus && (
                     <p className="text-[11px] font-medium text-[#0B192C] bg-white border border-slate-200 rounded-lg px-3 py-2">

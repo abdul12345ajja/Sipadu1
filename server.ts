@@ -35,6 +35,7 @@ import {
   createCpnsOrder,
   finishCpnsExamSession,
   getAdminAuthStatus,
+  hydrateOrderStateFromKv,
   loginAdminTokenConsole,
   recordCpnsViolation,
   redeemSipaduAdminToken,
@@ -46,9 +47,9 @@ import {
   validateCpnsTokenForUser,
   verifyAdminBearer,
   verifyCpnsBearerSession,
+  verifyHybridTokenAsync,
 } from './server/cpnsService.ts';
 import {
-  approveQrisBriByApproveToken,
   approveQrisBriTransactionByAdmin,
   checkBriTransactionStatusAsync,
   confirmBuyerTransfer,
@@ -59,8 +60,9 @@ import {
   syncQrisTransactionToKv,
   updateBriTransactionContact,
 } from './server/qrisBriService.ts';
-import { renderApproveErrorHtml, renderApproveSuccessHtml } from './api/approve.js';
-import { kvGetJson, verifyStatelessActiveToken } from './api/_qrisShared.js';
+import approveHandler from './api/approve.js';
+import revokeHandler from './api/revoke.js';
+import { kvDeleteKey, kvSetJson, verifyStatelessOrderLink } from './api/_qrisShared.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -226,26 +228,41 @@ async function startServer() {
 
   const handleCheckPaymentStatus = handleJsonRoute(async (req) => {
     const rawOrderId = String(req.body?.merchantOrderId ?? req.query?.merchantOrderId ?? '');
+    const receiptToken =
+      typeof req.body?.receiptToken === 'string'
+        ? req.body.receiptToken
+        : typeof req.query?.receiptToken === 'string'
+          ? req.query.receiptToken
+          : undefined;
     if (rawOrderId.startsWith('BRI-')) {
-      const bri = await checkBriTransactionStatusAsync(rawOrderId);
-      return {
-        merchantOrderId: bri.id_transaksi,
-        sku: bri.sku,
-        documentId: bri.documentId,
-        unlockedDocumentIds: bri.unlockedDocumentIds,
-        schoolKey: bri.schoolKey,
-        amount: bri.total_bayar,
-        status: bri.status === 'LUNAS' ? 'PAID' : bri.status,
-        statusCode: bri.status === 'LUNAS' ? '00' : bri.status === 'EXPIRED' ? '02' : '01',
-        paidAt: bri.paid_at ?? undefined,
-        subscriptionExpiresAt: bri.subscriptionExpiresAt,
-        reference: bri.id_transaksi,
-        receiptToken: bri.receipt_token ?? undefined,
-        statusMessage:
-          bri.status === 'LUNAS'
-            ? 'Pembayaran QRIS BRImerchant terverifikasi LUNAS.'
-            : 'Menunggu pembayaran QRIS BRImerchant.',
-      };
+      try {
+        const bri = await checkBriTransactionStatusAsync(rawOrderId, defaultCpnsDb, process.env, {
+          p: req.body?.p ?? req.query?.p,
+          s: req.body?.s ?? req.query?.s,
+        });
+        return {
+          merchantOrderId: bri.id_transaksi,
+          sku: bri.sku,
+          documentId: bri.documentId,
+          unlockedDocumentIds: bri.unlockedDocumentIds,
+          schoolKey: bri.schoolKey,
+          amount: bri.total_bayar,
+          status: bri.status === 'LUNAS' ? 'PAID' : bri.status,
+          statusCode: bri.status === 'LUNAS' ? '00' : bri.status === 'EXPIRED' ? '02' : '01',
+          paidAt: bri.paid_at ?? undefined,
+          subscriptionExpiresAt: bri.subscriptionExpiresAt,
+          reference: bri.id_transaksi,
+          receiptToken: bri.receipt_token ?? undefined,
+          statusMessage:
+            bri.status === 'LUNAS'
+              ? 'Pembayaran QRIS BRImerchant terverifikasi LUNAS.'
+              : 'Menunggu pembayaran QRIS BRImerchant.',
+        };
+      } catch (err) {
+        if (!receiptToken) {
+          throw err;
+        }
+      }
     }
 
     const rawSku = req.body?.sku ?? req.query?.sku;
@@ -258,12 +275,7 @@ async function startServer() {
             ? req.query.documentId
             : undefined,
       sku: isValidPaymentSku(rawSku) ? rawSku : undefined,
-      receiptToken:
-        typeof req.body?.receiptToken === 'string'
-          ? req.body.receiptToken
-          : typeof req.query?.receiptToken === 'string'
-            ? req.query.receiptToken
-            : undefined,
+      receiptToken,
     });
   });
 
@@ -326,7 +338,19 @@ async function startServer() {
     '/api/cpns/validate-token',
     handleJsonRoute(async (req) => {
       const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
-      return validateCpnsTokenForUser(user, req.body?.token);
+      const oid = String(req.body?.orderId ?? req.body?.id_transaksi ?? req.body?.merchantOrderId ?? '').trim();
+      if (oid) await hydrateOrderStateFromKv(oid);
+      if (req.body?.p && req.body?.s) {
+        const sc = verifyStatelessOrderLink(req.body.p, req.body.s);
+        if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
+      }
+      return validateCpnsTokenForUser(
+        user,
+        req.body?.token,
+        defaultCpnsDb,
+        process.env,
+        req.body ?? {}
+      );
     })
   );
 
@@ -334,7 +358,14 @@ async function startServer() {
     '/api/cpns/exam/start',
     handleJsonRoute(async (req) => {
       const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      const oid = String(req.body?.orderId ?? req.body?.id_transaksi ?? req.body?.merchantOrderId ?? '').trim();
+      if (oid) await hydrateOrderStateFromKv(oid);
+      if (req.body?.p && req.body?.s) {
+        const sc = verifyStatelessOrderLink(req.body.p, req.body.s);
+        if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
+      }
       return startCpnsExamSession(user, {
+        ...(req.body ?? {}),
         token: req.body?.token,
         paktaAccepted: req.body?.paktaAccepted,
       });
@@ -412,101 +443,56 @@ async function startServer() {
 
   app.post(
     '/api/sipadu/validate-admin-token',
-    handleJsonRoute(async (req) => redeemSipaduAdminToken(req.body?.token))
-  );
-
-  app.get(
-    '/api/token-check',
     handleJsonRoute(async (req) => {
-      const rawToken = String(req.query?.token ?? '').trim().toUpperCase();
-      if (!rawToken) {
-        return { found: false, message: 'Masukkan kode token untuk memeriksa status.' };
+      const oid = String(req.body?.orderId ?? req.body?.id_transaksi ?? req.body?.merchantOrderId ?? '').trim();
+      if (oid) await hydrateOrderStateFromKv(oid);
+      if (req.body?.p && req.body?.s) {
+        const sc = verifyStatelessOrderLink(req.body.p, req.body.s);
+        if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
       }
-      const cpnsTx = defaultCpnsDb.getTransactionByToken(rawToken);
-      if (cpnsTx) {
-        return {
-          found: true,
-          tokenType: 'CPNS2026',
-          token: cpnsTx.token,
-          merchantOrderId: cpnsTx.merchantOrderId,
-          status: cpnsTx.status,
-          packageName: cpnsTx.packageName,
-          amount: cpnsTx.amount,
-          quotaRemaining: cpnsTx.quotaRemaining,
-          quotaTotal: cpnsTx.quotaTotal,
-          paidAt: cpnsTx.paidAt,
-        };
-      }
-      const sipaduTok = defaultCpnsDb.getSipaduAdminToken(rawToken);
-      if (sipaduTok) {
-        return {
-          found: true,
-          tokenType: 'SIPADU',
-          token: sipaduTok.token,
-          merchantOrderId: sipaduTok.merchantOrderId,
-          status: sipaduTok.status,
-          sku: sipaduTok.sku,
-          schoolName: sipaduTok.schoolName,
-          createdAt: sipaduTok.createdAt,
-          usedAt: sipaduTok.usedAt,
-        };
-      }
-      const kvSipadu = (await kvGetJson(`sipadu_tok:${rawToken}`)) as {
-        token: string;
-        sku: string;
-        schoolName: string;
-        merchantOrderId: string;
-        status: string;
-        createdAt: string;
-        usedAt: string | null;
-      } | null;
-      if (kvSipadu) {
-        return {
-          found: true,
-          tokenType: 'SIPADU',
-          token: kvSipadu.token,
-          merchantOrderId: kvSipadu.merchantOrderId,
-          status: kvSipadu.status,
-          sku: kvSipadu.sku,
-          schoolName: kvSipadu.schoolName,
-          createdAt: kvSipadu.createdAt,
-          usedAt: kvSipadu.usedAt,
-        };
-      }
-      const stateless = verifyStatelessActiveToken(rawToken);
-      if (stateless) {
-        if (stateless.tokenType === 'CPNS2026') {
-          return {
-            found: true,
-            tokenType: 'CPNS2026',
-            token: stateless.token,
-            merchantOrderId: stateless.idTransaksi,
-            status: 'PAID',
-            packageName: stateless.packageName,
-            amount: stateless.amount,
-            quotaRemaining: stateless.quotaTotal,
-            quotaTotal: stateless.quotaTotal,
-            paidAt: stateless.paidAt,
-          };
+      if (Array.isArray(req.body?.candidates)) {
+        for (const c of req.body.candidates) {
+          if (c && typeof c === 'object') {
+            const co = c as Record<string, unknown>;
+            const coid = String(co.orderId ?? co.id_transaksi ?? co.merchantOrderId ?? '').trim();
+            if (coid) await hydrateOrderStateFromKv(coid);
+            if (co.p && co.s) {
+              const sc = verifyStatelessOrderLink(co.p, co.s);
+              if (sc?.orderId) await hydrateOrderStateFromKv(sc.orderId);
+            }
+          }
         }
-        return {
-          found: true,
-          tokenType: 'SIPADU',
-          token: stateless.token,
-          merchantOrderId: stateless.idTransaksi,
-          status: 'ACTIVE',
-          sku: stateless.sku,
-          schoolName: stateless.schoolKey || stateless.paketLabel,
-          createdAt: stateless.paidAt,
-          usedAt: null,
-        };
       }
-      return {
-        found: false,
-        message: 'Kode token CPNS2026 / SIPADU tidak ditemukan pada sistem.',
-      };
+      return redeemSipaduAdminToken(req.body?.token, defaultCpnsDb, process.env, req.body ?? {});
     })
   );
+
+  const handleTokenCheck = handleJsonRoute(async (req) =>
+    verifyHybridTokenAsync({
+      token: req.body?.token ?? req.query?.token,
+      p: req.body?.p ?? req.query?.p,
+      s: req.body?.s ?? req.query?.s,
+      createdAt: req.body?.createdAt ?? req.query?.createdAt,
+      orderId: req.body?.orderId ?? req.query?.orderId,
+      id_transaksi: req.body?.id_transaksi ?? req.query?.id_transaksi,
+      merchantOrderId: req.body?.merchantOrderId ?? req.query?.merchantOrderId,
+      pkg: req.body?.pkg ?? req.query?.pkg,
+      paket: req.body?.paket ?? req.query?.paket,
+      paketLabel: req.body?.paketLabel ?? req.query?.paketLabel,
+      sku: req.body?.sku ?? req.query?.sku,
+      packageSku: req.body?.packageSku ?? req.query?.packageSku,
+      documentId: req.body?.documentId ?? req.query?.documentId,
+      unlockedDocumentIds: req.body?.unlockedDocumentIds,
+      schoolKey: req.body?.schoolKey ?? req.query?.schoolKey,
+      amount: req.body?.amount ?? req.query?.amount,
+      candidates: req.body?.candidates,
+    })
+  );
+
+  app.get('/api/token-check', handleTokenCheck);
+  app.post('/api/token-check', handleTokenCheck);
+  app.get('/api/verify-token', handleTokenCheck);
+  app.post('/api/verify-token', handleTokenCheck);
 
   // ======================== PRIVACY-FIRST WHATSAPP ADMIN REDIRECT ========================
   app.get('/api/wa', (req: Request, res: Response) => {
@@ -648,39 +634,18 @@ async function startServer() {
       const { approve_token: _hiddenApproveToken, ...safeTx } = tx;
       return {
         ...safeTx,
-        issued_token: tx.status === 'LUNAS' ? tx.issued_token : null,
+        issued_token:
+          tx.status === 'LUNAS' || tx.status === 'MENUNGGU_AKTIVASI' ? tx.issued_token : null,
       };
     })
   );
 
   app.get('/api/approve', async (req: Request, res: Response) => {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const approved = approveQrisBriByApproveToken(req.query?.id, req.query?.key);
-      await syncQrisTransactionToKv(approved.transaction);
-      res.status(200).send(
-        renderApproveSuccessHtml({
-          token: approved.token,
-          paket: approved.transaction.paket,
-          totalBayar: approved.transaction.total_bayar,
-          idTransaksi: approved.transaction.id_transaksi,
-          buyerName: approved.transaction.buyer_name,
-          buyerWhatsapp: approved.transaction.buyer_whatsapp,
-          buyerContact: approved.transaction.buyer_contact,
-        })
-      );
-    } catch (err) {
-      const friendly = toClientFriendlyError(err);
-      const status = friendly.status >= 400 ? friendly.status : 500;
-      const title =
-        status === 403
-          ? 'Kunci Persetujuan Ditolak'
-          : status === 404
-            ? 'Transaksi Tidak Ditemukan'
-            : 'Tautan Tidak Valid';
-      res.status(status).send(renderApproveErrorHtml(title, friendly.message));
-    }
+    await approveHandler(req, res);
+  });
+
+  app.get('/api/revoke', async (req: Request, res: Response) => {
+    await revokeHandler(req, res);
   });
 
   app.post(
@@ -690,6 +655,12 @@ async function startServer() {
       const approved = approveQrisBriTransactionByAdmin(
         req.body?.id_transaksi ?? req.body?.merchantOrderId
       );
+      await kvDeleteKey(`revoked_tx:${approved.transaction.id_transaksi}`);
+      await kvSetJson(`approved_tx:${approved.transaction.id_transaksi}`, {
+        orderId: approved.transaction.id_transaksi,
+        token: approved.token,
+        approvedAt: approved.transaction.paid_at || new Date().toISOString(),
+      });
       await syncQrisTransactionToKv(approved.transaction);
       return approved;
     })
@@ -698,7 +669,12 @@ async function startServer() {
   app.get(
     '/api/check-status',
     handleJsonRoute(async (req) =>
-      checkBriTransactionStatusAsync(req.query?.id ?? req.query?.merchantOrderId)
+      checkBriTransactionStatusAsync(
+        req.query?.id ?? req.query?.merchantOrderId,
+        defaultCpnsDb,
+        process.env,
+        { p: req.query?.p, s: req.query?.s }
+      )
     )
   );
 

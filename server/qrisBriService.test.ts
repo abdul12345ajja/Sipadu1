@@ -16,7 +16,15 @@ import {
   saveAdminStaticQrisConfig,
   updateBriTransactionContact,
 } from './qrisBriService.ts';
-import { redeemSipaduAdminToken } from './cpnsService.ts';
+import { redeemSipaduAdminToken, verifyHybridTokenAsync } from './cpnsService.ts';
+import {
+  AUTO_APPROVE_WAIT_MS,
+  deriveDeterministicToken,
+  signRevokeLink,
+  signStatelessOrderLink,
+  verifyRevokeLink,
+  verifyStatelessOrderLink,
+} from '../api/_qrisShared.js';
 
 function buildValidStaticQris(): string {
   const payloadNoCrc =
@@ -63,7 +71,7 @@ test('resolveWaRedirectUrl merahasiakan nomor WA di server, menormalisasi 08->62
   );
 });
 
-test('Alur penuh SIPADU QRIS BRImerchant: kode unik, Saya Sudah Transfer (MENUNGGU_KONFIRMASI), dan TERIMA & AKTIFKAN TOKEN -> LUNAS', () => {
+test('Alur penuh SIPADU QRIS BRImerchant: kode unik, Saya Sudah Transfer (MENUNGGU_AKTIVASI 30s), dan TERIMA & AKTIFKAN TOKEN -> LUNAS', () => {
   const db = new CpnsDatabase(null);
 
   const tx = createBriTransaction(
@@ -86,9 +94,10 @@ test('Alur penuh SIPADU QRIS BRImerchant: kode unik, Saya Sudah Transfer (MENUNG
   assert.equal(tx.total_bayar, 4000 + tx.kode_unik);
   assert.equal(verifyQrisCrc16(tx.qris_dinamis), true);
   assert.ok(tx.approve_token && tx.approve_token.length >= 32);
+  assert.ok(tx.revokeSig && verifyRevokeLink(tx.id_transaksi, tx.revokeSig, TEST_ENV));
   assert.ok(tx.issued_token && tx.issued_token.startsWith('SIPADU-'));
 
-  // Sebelum disetujui Admin, token SIPADU belum bisa ditebus dan status check menyembunyikan approve_token + issued_token
+  // Sebelum konfirmasi/disetujui Admin, status check menyembunyikan approve_token + issued_token
   const pendingCheck = checkBriTransactionStatus(tx.id_transaksi, db);
   assert.equal(pendingCheck.status, 'PENDING');
   assert.equal(pendingCheck.issued_token, null);
@@ -99,7 +108,7 @@ test('Alur penuh SIPADU QRIS BRImerchant: kode unik, Saya Sudah Transfer (MENUNG
     (err: { status?: number }) => err.status === 409
   );
 
-  // Pembeli mengisi nama/WA dan menekan "Saya Sudah Transfer" tanpa nama/WA ditolak 400
+  // Pembeli menekan "Saya Sudah Transfer" tanpa nama/WA ditolak 400 (kecuali fromWaConfirm: true)
   assert.throws(
     () =>
       confirmBuyerTransfer(
@@ -111,7 +120,7 @@ test('Alur penuh SIPADU QRIS BRImerchant: kode unik, Saya Sudah Transfer (MENUNG
     (err: { status?: number }) => err.status === 400
   );
 
-  // Konfirmasi sah mencatat MENUNGGU_KONFIRMASI beserta nama, WA, & nominal unik
+  // Konfirmasi sah mencatat MENUNGGU_AKTIVASI dengan timer 30 detik & menampilkan token pratinjau
   const confirmed = confirmBuyerTransfer(
     {
       id_transaksi: tx.id_transaksi,
@@ -122,11 +131,21 @@ test('Alur penuh SIPADU QRIS BRImerchant: kode unik, Saya Sudah Transfer (MENUNG
     db,
     TEST_ENV
   );
-  assert.equal(confirmed.status, 'MENUNGGU_KONFIRMASI');
+  assert.equal(confirmed.status, 'MENUNGGU_AKTIVASI');
   assert.equal(confirmed.buyer_name, 'Rina Marlina');
   assert.equal(confirmed.buyer_whatsapp, '081355556666');
+  assert.ok(typeof confirmed.activation_started_at === 'number' && confirmed.activation_started_at > 0);
+  assert.equal(confirmed.remainingSeconds, Math.ceil(AUTO_APPROVE_WAIT_MS / 1000));
+  assert.equal(confirmed.issued_token, tx.issued_token);
 
-  // Admin klik "TERIMA & AKTIFKAN TOKEN" -> status LUNAS + SIPADU token + receipt_token aktif
+  // Selama < 30 detik dan belum di-approve admin, redeem ditolak 409 dengan pesan hitung mundur
+  assert.throws(
+    () => redeemSipaduAdminToken(tx.issued_token!, db, TEST_ENV),
+    (err: { status?: number; message?: string }) =>
+      err.status === 409 && Boolean(err.message?.includes('aktif dalam'))
+  );
+
+  // Admin klik "TERIMA & AKTIFKAN TOKEN" sebelum 30 detik habis -> langsung LUNAS seketika
   const approved = approveQrisBriTransactionByAdmin(tx.id_transaksi, db, TEST_ENV);
   assert.equal(approved.transaction.status, 'LUNAS');
   assert.equal(approved.tokenType, 'SIPADU');
@@ -229,7 +248,7 @@ test('Alur 1-klik WA Approve: sinkronisasi kontak, validasi approveToken, & akti
   assert.equal(cpnsValid.transaction.quotaRemaining, 2);
 });
 
-test('Alur CPNS QRIS BRImerchant: MENUNGGU_KONFIRMASI, TERIMA & AKTIFKAN TOKEN terikat pada userId, serta penolakan tagihan kedaluwarsa', () => {
+test('Alur CPNS QRIS BRImerchant: MENUNGGU_AKTIVASI, TERIMA & AKTIFKAN TOKEN terikat pada userId, serta penolakan tagihan kedaluwarsa', () => {
   const db = new CpnsDatabase(null);
   saveAdminStaticQrisConfig(
     { rawStaticQris: buildValidStaticQris(), merchantLabel: 'SIPADU BRI TEST' },
@@ -273,8 +292,9 @@ test('Alur CPNS QRIS BRImerchant: MENUNGGU_KONFIRMASI, TERIMA & AKTIFKAN TOKEN t
     db,
     TEST_ENV
   );
-  assert.equal(waiting.status, 'MENUNGGU_KONFIRMASI');
+  assert.equal(waiting.status, 'MENUNGGU_AKTIVASI');
   assert.equal(waiting.buyer_name, 'Siti Rahmawati');
+  assert.ok((waiting.remainingSeconds ?? 0) > 0 && (waiting.remainingSeconds ?? 0) <= 30);
 
   // Admin klik "TERIMA & AKTIFKAN TOKEN" -> status LUNAS & Token CPNS2026 langsung aktif
   const approved = approveQrisBriTransactionByAdmin(cpnsTx.id_transaksi, db, TEST_ENV);
@@ -286,8 +306,10 @@ test('Alur CPNS QRIS BRImerchant: MENUNGGU_KONFIRMASI, TERIMA & AKTIFKAN TOKEN t
   assert.equal(validation.transaction.quotaRemaining, 1);
 });
 
-test('Stateless cold-start HMAC-SHA256: approve dan validasi token tetap sukses lintas instance meski DB awal kosong', () => {
-  const dbCreate = new CpnsDatabase(null);
+test('Sistem Hibrida 30 detik (Otomatis + Manual) Stateless tanpa kadaluarsa & pembatalan Admin via Revoke', async () => {
+  const db = new CpnsDatabase(null);
+
+  // 1. Transaksi SIPADU lalu pembeli tekan "Konfirmasi ke WhatsApp Admin" (fromWaConfirm: true, tanpa isi nama/WA manual)
   const sipaduTx = createBriTransaction(
     {
       moduleType: 'SIPADU',
@@ -295,62 +317,178 @@ test('Stateless cold-start HMAC-SHA256: approve dan validasi token tetap sukses 
       documentId: 'MODUL_AJAR_IPA',
       schoolKey: '20201122',
       paketLabel: 'Modul Ajar IPA Kelas 7',
-      buyerName: 'Ahmad Fauzi',
-      buyerWhatsapp: '081234560000',
     },
     null,
-    dbCreate,
+    db,
     TEST_ENV
   );
 
-  // Simulasi container serverless terpisah (/api/approve) tanpa DB transaksi sebelumnya
-  const dbApproveCold = new CpnsDatabase(null);
-  const sipaduApproved = approveQrisBriByApproveToken(
-    sipaduTx.id_transaksi,
-    sipaduTx.approve_token!,
-    dbApproveCold,
+  assert.ok(sipaduTx.p && sipaduTx.s);
+  const verifiedInit = verifyStatelessOrderLink(sipaduTx.p, sipaduTx.s, TEST_ENV);
+  assert.ok(verifiedInit);
+  assert.equal(verifiedInit.stage, 'init');
+  assert.equal('exp' in JSON.parse(Buffer.from(sipaduTx.p, 'base64url').toString('utf8')), false);
+
+  const waConfirmed = confirmBuyerTransfer(
+    { id_transaksi: sipaduTx.id_transaksi, fromWaConfirm: true },
+    null,
+    db,
     TEST_ENV
   );
-  assert.equal(sipaduApproved.transaction.status, 'LUNAS');
-  assert.equal(sipaduApproved.transaction.buyer_name, 'Ahmad Fauzi');
-  assert.ok(sipaduApproved.token.startsWith('SIPADU-'));
-  assert.ok(sipaduApproved.receiptToken);
+  assert.equal(waConfirmed.status, 'MENUNGGU_AKTIVASI');
+  assert.equal(waConfirmed.remainingSeconds, 30);
+  assert.equal(waConfirmed.issued_token, sipaduTx.issued_token);
+  assert.ok(waConfirmed.p && waConfirmed.s);
+  const verifiedConf = verifyStatelessOrderLink(waConfirmed.p!, waConfirmed.s!, TEST_ENV);
+  assert.equal(verifiedConf?.stage, 'conf');
 
-  // Simulasi container lain menebus token SIPADU tanpa DB sebelumnya
-  const dbRedeemCold = new CpnsDatabase(null);
-  const redeemed = redeemSipaduAdminToken(sipaduApproved.token, dbRedeemCold, TEST_ENV);
-  assert.equal(redeemed.valid, true);
-  assert.equal(redeemed.merchantOrderId, sipaduTx.id_transaksi);
-  assert.equal(redeemed.sku, 'TIER_15K');
+  // Selama < 30 detik: verifyHybridTokenAsync mengembalikan MENUNGGU_AKTIVASI & hitung mundur
+  const earlyVerify = await verifyHybridTokenAsync(
+    { token: sipaduTx.issued_token!, p: waConfirmed.p, s: waConfirmed.s },
+    db,
+    TEST_ENV
+  );
+  assert.equal(earlyVerify.status, 'MENUNGGU_AKTIVASI');
+  assert.equal(earlyVerify.active, false);
+  assert.ok(earlyVerify.remainingSeconds >= 1 && earlyVerify.remainingSeconds <= 30);
+  assert.ok(earlyVerify.message.includes('aktif dalam'));
 
-  // Simulasi alur CPNS cold-start penuh
+  // 2. Simulasi melewati 30 detik: auto-approve aktif otomatis tanpa klik Admin!
+  const storedQris = db.getQrisTransaction(sipaduTx.id_transaksi)!;
+  storedQris.activation_started_at = Date.now() - AUTO_APPROVE_WAIT_MS - 1000;
+  db.saveQrisTransaction(storedQris);
+
+  const autoStatus = checkBriTransactionStatus(sipaduTx.id_transaksi, db, TEST_ENV);
+  assert.equal(autoStatus.status, 'LUNAS');
+  assert.equal(autoStatus.autoApproved, true);
+  assert.equal(autoStatus.issued_token, sipaduTx.issued_token);
+  assert.ok(autoStatus.receipt_token);
+
+  const autoRedeemed = redeemSipaduAdminToken(sipaduTx.issued_token!, db, TEST_ENV);
+  assert.equal(autoRedeemed.valid, true);
+  assert.equal(autoRedeemed.merchantOrderId, sipaduTx.id_transaksi);
+
+  // 3. Simulasi cold-start (container baru tanpa DB) dengan payload konfirmasi berumur > 30 detik & bahkan berhari-hari (no expiration)
+  const daysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  const oldConfirmedPs = signStatelessOrderLink(
+    {
+      pkg: 'Modul Ajar IPA Kelas 7',
+      amount: sipaduTx.total_bayar,
+      buyer: '081234560000',
+      orderId: sipaduTx.id_transaksi,
+      sku: 'TIER_15K',
+      moduleType: 'SIPADU',
+      documentId: 'MODUL_AJAR_IPA',
+      schoolKey: '20201122',
+      createdAt: daysAgo,
+      stage: 'conf',
+    },
+    TEST_ENV
+  );
+
+  const coldAutoVerify = await verifyHybridTokenAsync(
+    { token: sipaduTx.issued_token!, p: oldConfirmedPs.p, s: oldConfirmedPs.s },
+    new CpnsDatabase(null),
+    TEST_ENV
+  );
+  assert.equal(coldAutoVerify.valid, true);
+  assert.equal(coldAutoVerify.active, true);
+  assert.equal(coldAutoVerify.status, 'ACTIVE');
+  assert.equal(coldAutoVerify.autoApproved, true);
+
+  const coldRedeem = redeemSipaduAdminToken(
+    sipaduTx.issued_token!,
+    new CpnsDatabase(null),
+    TEST_ENV,
+    { p: oldConfirmedPs.p, s: oldConfirmedPs.s }
+  );
+  assert.equal(coldRedeem.valid, true);
+  assert.equal(coldRedeem.sku, 'TIER_15K');
+
+  // 4. Simulasi CPNS: early admin approve langsung membuka sebelum 30 detik, sedangkan auto-30s membuka tanpa admin
   const reg = registerOrLoginCpnsUser(
     { namaLengkap: 'Lina Kartika', email: 'lina@example.com', whatsapp: '081344445555' },
-    dbCreate,
+    db,
     TEST_ENV
   );
   const cpnsTx = createBriTransaction(
     { moduleType: 'CPNS', packageSku: 'CPNS_INTENSIF' },
     reg.user,
-    dbCreate,
+    db,
     TEST_ENV
   );
-  const cpnsApproved = approveQrisBriByApproveToken(
-    cpnsTx.id_transaksi,
-    cpnsTx.approve_token!,
-    new CpnsDatabase(null),
-    TEST_ENV
-  );
-  assert.equal(cpnsApproved.transaction.status, 'LUNAS');
-  assert.ok(cpnsApproved.token.startsWith('CPNS2026-'));
-
-  const cpnsCheckCold = validateCpnsTokenForUser(
+  const cpnsConf = confirmBuyerTransfer(
+    { id_transaksi: cpnsTx.id_transaksi, fromWaConfirm: true },
     reg.user,
-    cpnsApproved.token,
-    new CpnsDatabase(null),
+    db,
     TEST_ENV
   );
-  assert.equal(cpnsCheckCold.valid, true);
-  assert.equal(cpnsCheckCold.transaction.quotaRemaining, 3);
+  assert.equal(cpnsConf.status, 'MENUNGGU_AKTIVASI');
+  assert.throws(
+    () => validateCpnsTokenForUser(reg.user, cpnsTx.issued_token!, db, TEST_ENV),
+    (err: { status?: number; message?: string }) =>
+      err.status === 409 && Boolean(err.message?.includes('aktif dalam'))
+  );
+
+  // Admin klik approve sebelum 30 detik
+  const cpnsEarlyApproved = approveQrisBriByApproveToken(
+    undefined,
+    undefined,
+    db,
+    TEST_ENV,
+    { p: cpnsConf.p, s: cpnsConf.s }
+  );
+  assert.equal(cpnsEarlyApproved.transaction.status, 'LUNAS');
+  const cpnsValidNow = validateCpnsTokenForUser(reg.user, cpnsEarlyApproved.token, db, TEST_ENV);
+  assert.equal(cpnsValidNow.valid, true);
+  assert.equal(cpnsValidNow.transaction.quotaRemaining, 3);
+
+  // 5. Jika Admin membatalkan (revoke) pesanan, token DIBLOKIR PERMANEN meski sudah lewat 30 detik
+  const revokeOrderTx = createBriTransaction(
+    {
+      moduleType: 'SIPADU',
+      sku: 'TIER_4K',
+      documentId: 'MODUL_AJAR',
+      paketLabel: 'Modul Ajar Merdeka',
+    },
+    null,
+    db,
+    TEST_ENV
+  );
+  const revConf = confirmBuyerTransfer(
+    { id_transaksi: revokeOrderTx.id_transaksi, fromWaConfirm: true },
+    null,
+    db,
+    TEST_ENV
+  );
+  const revSig = signRevokeLink(revokeOrderTx.id_transaksi, TEST_ENV);
+  assert.equal(verifyRevokeLink(revokeOrderTx.id_transaksi, revSig, TEST_ENV), true);
+
+  // Simulasikan timer sudah lewat 30 detik, namun admin menandai revoke
+  const revRow = db.getQrisTransaction(revokeOrderTx.id_transaksi)!;
+  revRow.activation_started_at = Date.now() - 60_000;
+  revRow.status = 'DIBATALKAN';
+  db.saveQrisTransaction(revRow);
+  db.markOrderRevoked(revokeOrderTx.id_transaksi);
+
+  const revokedStatus = checkBriTransactionStatus(revokeOrderTx.id_transaksi, db, TEST_ENV);
+  assert.equal(revokedStatus.status, 'DIBATALKAN');
+  assert.equal(revokedStatus.revoked, true);
+  assert.equal(revokedStatus.issued_token, null);
+
+  const revokedVerify = await verifyHybridTokenAsync(
+    { token: revokeOrderTx.issued_token!, p: revConf.p, s: revConf.s },
+    db,
+    TEST_ENV
+  );
+  assert.equal(revokedVerify.status, 'REVOKED');
+  assert.equal(revokedVerify.active, false);
+  assert.equal(revokedVerify.revoked, true);
+
+  assert.throws(
+    () => redeemSipaduAdminToken(revokeOrderTx.issued_token!, db, TEST_ENV),
+    (err: { status?: number }) => err.status === 403
+  );
 });
+
 

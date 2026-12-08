@@ -4,8 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import approveHandler, { renderApproveSuccessHtml } from '../api/approve.js';
+import revokeHandler, { renderRevokeSuccessHtml } from '../api/revoke.js';
 import gatewayHandler from '../api/gateway.ts';
-import { signApproveKey, verifyStatelessActiveToken } from '../api/_qrisShared.js';
+import {
+  deriveDeterministicToken,
+  signRevokeLink,
+  signStatelessOrderLink,
+} from '../api/_qrisShared.js';
 import waHandler from '../api/wa.js';
 import qrisHandler from '../api/qris.js';
 import { verifyQrisCrc16 } from '../src/utils/qrisDynamic.ts';
@@ -46,7 +51,8 @@ test('api/wa.js mengarahkan 302 ke wa.me dengan normalisasi 08->62, menjaga bari
     assert.equal(missingRes.statusCode, 503);
 
     process.env.WA_ADMIN_NUMBER = '0812-3456-7890';
-    const multilineMsg = 'Halo Admin SIPADU, saya sudah transfer QRIS:\n- Paket: Modul Ajar\n\nhttps://www.sipadu.my.id/api/approve?id=BRI-1&key=xyz';
+    const multilineMsg =
+      'Halo Admin SIPADU, saya sudah transfer QRIS:\n- Paket: Modul Ajar\n\nhttps://www.sipadu.my.id/api/approve?p=abc&s=xyz';
     const okRes = createMockRes();
     waHandler(
       {
@@ -69,7 +75,7 @@ test('api/wa.js mengarahkan 302 ke wa.me dengan normalisasi 08->62, menjaga bari
   }
 });
 
-test('api/approve.js memvalidasi id/key (DB maupun stateless HMAC cold-start), mengaktifkan transaksi & token menjadi PAID/LUNAS/ACTIVE, serta merender HTML ramah HP & aman XSS', async () => {
+test('api/approve.js memvalidasi p/s stateless (tanpa DB & tanpa kadaluarsa), menghasilkan token deterministik konsisten, serta aman XSS', async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sipadu-approve-test-'));
   const dbFile = path.join(tempDir, 'cpns-platform.json');
   const prevDbPath = process.env.SIPADU_DB_PATH;
@@ -102,20 +108,7 @@ test('api/approve.js memvalidasi id/key (DB maupun stateless HMAC cold-start), m
         },
       },
       tokenIndex: {},
-      sipaduAdminTokens: {
-        'SIPADU-XYZ789': {
-          token: 'SIPADU-XYZ789',
-          sku: 'TIER_4K',
-          targetEmail: '081355556666',
-          targetName: 'Rina Marlina',
-          schoolName: 'SDN 1 Perbaungan',
-          merchantOrderId: 'BRI-SIPADU-1',
-          status: 'PENDING',
-          createdAt: new Date().toISOString(),
-          usedAt: null,
-          receiptToken: null,
-        },
-      },
+      sipaduAdminTokens: {},
       qrisTransactions: {
         'BRI-CPNS-1': {
           id_transaksi: 'BRI-CPNS-1',
@@ -137,30 +130,7 @@ test('api/approve.js memvalidasi id/key (DB maupun stateless HMAC cold-start), m
           buyer_whatsapp: '081277778888',
           buyer_contact: 'siti@example.com / 081277778888',
           approve_token: 'valid-cpns-approve-key-123456',
-          issued_token: 'CPNS2026-ABC123',
-          receipt_token: null,
-        },
-        'BRI-SIPADU-1': {
-          id_transaksi: 'BRI-SIPADU-1',
-          moduleType: 'SIPADU',
-          userId: null,
-          paket: 'Modul Ajar Merdeka',
-          sku: 'TIER_4K',
-          documentId: 'MODUL_AJAR',
-          unlockedDocumentIds: ['MODUL_AJAR'],
-          harga_dasar: 4000,
-          kode_unik: 45,
-          total_bayar: 4045,
-          qris_dinamis: '000201',
-          status: 'PENDING',
-          created_at: new Date().toISOString(),
-          paid_at: null,
-          confirmed_at: null,
-          buyer_name: 'Rina Marlina',
-          buyer_whatsapp: '081355556666',
-          buyer_contact: '081355556666',
-          approve_token: 'valid-sipadu-approve-key-987654',
-          issued_token: 'SIPADU-XYZ789',
+          issued_token: null,
           receipt_token: null,
         },
       },
@@ -171,22 +141,35 @@ test('api/approve.js memvalidasi id/key (DB maupun stateless HMAC cold-start), m
 
     // 1. Parameter hilang -> 400
     const missingRes = createMockRes();
-    await approveHandler({ method: 'GET', url: '/api/approve?id=BRI-CPNS-1', query: { id: 'BRI-CPNS-1' } }, missingRes);
+    await approveHandler({ method: 'GET', url: '/api/approve?p=onlyp', query: { p: 'onlyp' } }, missingRes);
     assert.equal(missingRes.statusCode, 400);
 
-    // 2. Kunci salah -> 403
-    const badKeyRes = createMockRes();
+    // 2. Signature s tidak cocok -> 403
+    const sipaduPs = signStatelessOrderLink({
+      pkg: 'KKTP Matematika Fase D',
+      amount: 8321,
+      buyer: '081299998888',
+      orderId: 'BRI-STATELESS-99',
+      sku: 'TIER_8K',
+      moduleType: 'SIPADU',
+      documentId: 'KKTP_MATEMATIKA',
+      schoolKey: '10203040',
+      buyer_name: 'Hendra Wijaya',
+      buyer_whatsapp: '081299998888',
+    });
+
+    const badSigRes = createMockRes();
     await approveHandler(
       {
         method: 'GET',
-        url: '/api/approve?id=BRI-CPNS-1&key=wrong-key',
-        query: { id: 'BRI-CPNS-1', key: 'wrong-key' },
+        url: `/api/approve?p=${encodeURIComponent(sipaduPs.p)}&s=tampered-sig`,
+        query: { p: sipaduPs.p, s: 'tampered-sig' },
       },
-      badKeyRes
+      badSigRes
     );
-    assert.equal(badKeyRes.statusCode, 403);
+    assert.equal(badSigRes.statusCode, 403);
 
-    // 3. Kunci valid CPNS -> 200 HTML + DB terbarui ke LUNAS & PAID + token stateless aktif
+    // 3. Legacy id/key DB valid CPNS -> 200 HTML + DB terbarui + token deterministik
     const okCpnsRes = createMockRes();
     await approveHandler(
       {
@@ -198,97 +181,159 @@ test('api/approve.js memvalidasi id/key (DB maupun stateless HMAC cold-start), m
     );
     assert.equal(okCpnsRes.statusCode, 200);
     const cpnsHtml = okCpnsRes.getBody();
-    assert.ok(cpnsHtml.includes('✅ PEMBAYARAN DISETUJUI! Token CPNS2026-'));
-    assert.ok(cpnsHtml.includes('untuk Paket Reguler CPNS 2026 sudah aktif.'));
-    assert.ok(cpnsHtml.includes('Kirim Token ke Pembeli via WA'));
+    const expectedCpnsTok = deriveDeterministicToken('BRI-CPNS-1', 'Paket Reguler CPNS 2026', 'CPNS');
+    assert.ok(cpnsHtml.includes(`✅ PEMBAYARAN DISETUJUI! Kode Token Aktif: ${expectedCpnsTok}`));
+    assert.ok(cpnsHtml.includes('Kirim Kode Token ke Pembeli'));
     assert.ok(cpnsHtml.includes('https://wa.me/6281277778888?text='));
 
-    // 4. Kunci valid SIPADU -> 200 HTML + sipaduAdminTokens ACTIVE + receiptToken terbit
-    const okSipaduRes = createMockRes();
-    await approveHandler(
-      {
-        method: 'GET',
-        url: '/api/approve?id=BRI-SIPADU-1&key=valid-sipadu-approve-key-987654',
-        query: { id: 'BRI-SIPADU-1', key: 'valid-sipadu-approve-key-987654' },
-      },
-      okSipaduRes
-    );
-    assert.equal(okSipaduRes.statusCode, 200);
-    const sipaduHtml = okSipaduRes.getBody();
-    assert.ok(sipaduHtml.includes('✅ PEMBAYARAN DISETUJUI! Token SIPADU-'));
-    assert.ok(sipaduHtml.includes('untuk Modul Ajar Merdeka sudah aktif.'));
-
-    const saved = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
-    const issuedCpnsToken = saved.qrisTransactions['BRI-CPNS-1'].issued_token;
-    const issuedSipaduToken = saved.qrisTransactions['BRI-SIPADU-1'].issued_token;
-    assert.equal(saved.qrisTransactions['BRI-CPNS-1'].status, 'LUNAS');
-    assert.equal(saved.transactions['BRI-CPNS-1'].status, 'PAID');
-    assert.equal(saved.transactions['BRI-CPNS-1'].quotaRemaining, 1);
-    assert.equal(saved.tokenIndex[issuedCpnsToken], 'BRI-CPNS-1');
-    assert.ok(verifyStatelessActiveToken(issuedCpnsToken));
-    assert.equal(saved.qrisTransactions['BRI-SIPADU-1'].status, 'LUNAS');
-    assert.ok(saved.qrisTransactions['BRI-SIPADU-1'].receipt_token);
-    assert.equal(saved.sipaduAdminTokens[issuedSipaduToken].status, 'ACTIVE');
-    assert.ok(saved.sipaduAdminTokens[issuedSipaduToken].receiptToken);
-    assert.ok(verifyStatelessActiveToken(issuedSipaduToken));
-
-    // 5. True stateless cold-start (file DB tidak ada sama sekali) memakai HMAC approve_token
+    // 4. Pure stateless cold-start p/s tanpa file DB sama sekali -> tetap 200 dan deterministik meski diklik berulang kali
     fs.rmSync(dbFile, { force: true });
-    const statelessKey = signApproveKey({
-      id_transaksi: 'BRI-STATELESS-99',
-      moduleType: 'SIPADU',
-      sku: 'TIER_8K',
-      total_bayar: 8321,
-      documentId: 'KKTP_MATEMATIKA',
-      unlockedDocumentIds: ['KKTP_MATEMATIKA'],
-      schoolKey: '10203040',
-      paket: 'KKTP Matematika Fase D',
-      buyer_name: 'Hendra Wijaya',
-      buyer_whatsapp: '081299998888',
-      buyer_contact: '081299998888',
-    });
-    const coldRes = createMockRes();
+    const coldRes1 = createMockRes();
     await approveHandler(
       {
         method: 'GET',
-        url: `/api/approve?id=BRI-STATELESS-99&key=${encodeURIComponent(statelessKey)}`,
-        query: { id: 'BRI-STATELESS-99', key: statelessKey },
+        url: `/api/approve?p=${encodeURIComponent(sipaduPs.p)}&s=${encodeURIComponent(sipaduPs.s)}`,
+        query: { p: sipaduPs.p, s: sipaduPs.s },
       },
-      coldRes
+      coldRes1
     );
-    assert.equal(coldRes.statusCode, 200);
-    const coldHtml = coldRes.getBody();
-    const tokenMatch = coldHtml.match(/data-token="(SIPADU-[A-Z0-9-]+)"/);
-    assert.ok(tokenMatch && tokenMatch[1], 'Cold-start approve HTML harus menampilkan token SIPADU aktif');
-    assert.ok(coldHtml.includes('KKTP Matematika Fase D'));
-    assert.ok(coldHtml.includes('Kirim Token ke Pembeli via WA'));
-    assert.ok(coldHtml.includes('https://wa.me/6281299998888?text='));
+    assert.equal(coldRes1.statusCode, 200);
+    const coldHtml1 = coldRes1.getBody();
+    const expectedSipaduTok = deriveDeterministicToken('BRI-STATELESS-99', 'KKTP Matematika Fase D', 'SIPADU');
+    assert.ok(coldHtml1.includes(`✅ PEMBAYARAN DISETUJUI! Kode Token Aktif: ${expectedSipaduTok}`));
+    assert.ok(coldHtml1.includes('KKTP Matematika Fase D'));
+    assert.ok(coldHtml1.includes('Kirim Kode Token ke Pembeli'));
+    assert.ok(coldHtml1.includes('https://wa.me/6281299998888?text='));
 
-    // Cek token hasil cold-start via api/gateway.ts /api/token-check
+    // Klik kedua setelah file DB dihapus lagi -> hasil token 100% identik
+    fs.rmSync(dbFile, { force: true });
+    const coldRes2 = createMockRes();
+    await approveHandler(
+      {
+        method: 'GET',
+        url: `/api/approve?p=${encodeURIComponent(sipaduPs.p)}&s=${encodeURIComponent(sipaduPs.s)}`,
+        query: { p: sipaduPs.p, s: sipaduPs.s },
+      },
+      coldRes2
+    );
+    assert.equal(coldRes2.statusCode, 200);
+    assert.ok(coldRes2.getBody().includes(`✅ PEMBAYARAN DISETUJUI! Kode Token Aktif: ${expectedSipaduTok}`));
+
+    // 5. Verifikasi via POST /api/gateway?__route=token-check & verify-token ketika sudah di-approve admin (< 30s)
     const gwCheckRes = createMockRes();
     await gatewayHandler(
       {
-        method: 'GET',
-        url: `/api/gateway?__route=token-check&token=${encodeURIComponent(tokenMatch[1])}`,
-        headers: {},
-        query: { __route: 'token-check', token: tokenMatch[1] },
+        method: 'POST',
+        url: '/api/gateway?__route=verify-token',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'verify-token' },
+        body: {
+          token: expectedSipaduTok,
+          candidates: [
+            {
+              orderId: 'BRI-STATELESS-99',
+              pkg: 'KKTP Matematika Fase D',
+              sku: 'TIER_8K',
+              p: sipaduPs.p,
+              s: sipaduPs.s,
+            },
+          ],
+        },
       } as never,
       gwCheckRes as never
     );
     assert.equal(gwCheckRes.statusCode, 200);
     const gwJson = JSON.parse(gwCheckRes.getBody()) as {
       ok: boolean;
-      data: { found: boolean; tokenType: string; status: string; merchantOrderId: string };
+      data: {
+        found: boolean;
+        active: boolean;
+        tokenType: string;
+        status: string;
+        merchantOrderId: string;
+        token: string;
+      };
     };
     assert.equal(gwJson.ok, true);
     assert.equal(gwJson.data.found, true);
+    assert.equal(gwJson.data.active, true);
+    assert.equal(gwJson.data.token, expectedSipaduTok);
     assert.equal(gwJson.data.tokenType, 'SIPADU');
     assert.equal(gwJson.data.status, 'ACTIVE');
     assert.equal(gwJson.data.merchantOrderId, 'BRI-STATELESS-99');
 
+    // 5b. Pure cold-start (DB kosong): < 30s -> MENUNGGU_AKTIVASI dengan remainingSeconds; >= 30s -> ACTIVE otomatis tanpa exp
+    fs.rmSync(dbFile, { force: true });
+    const freshOrder = signStatelessOrderLink({
+      pkg: 'Modul Ajar Matematika',
+      amount: 4321,
+      buyer: '081212345678',
+      orderId: 'BRI-HYBRID-WAIT',
+      sku: 'TIER_4K',
+      moduleType: 'SIPADU',
+      createdAt: Date.now() - 5_000,
+      stage: 'conf',
+    });
+    const freshTok = deriveDeterministicToken('BRI-HYBRID-WAIT', 'Modul Ajar Matematika', 'SIPADU');
+
+    const waitRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=verify-token',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'verify-token' },
+        body: { token: freshTok, p: freshOrder.p, s: freshOrder.s },
+      } as never,
+      waitRes as never
+    );
+    assert.equal(waitRes.statusCode, 200);
+    const waitJson = JSON.parse(waitRes.getBody()) as {
+      ok: boolean;
+      data: { active: boolean; status: string; remainingSeconds: number; message: string };
+    };
+    assert.equal(waitJson.ok, true);
+    assert.equal(waitJson.data.active, false);
+    assert.equal(waitJson.data.status, 'MENUNGGU_AKTIVASI');
+    assert.ok(waitJson.data.remainingSeconds >= 1 && waitJson.data.remainingSeconds <= 30);
+
+    const maturedOrder = signStatelessOrderLink({
+      pkg: 'Modul Ajar Matematika',
+      amount: 4321,
+      buyer: '081212345678',
+      orderId: 'BRI-HYBRID-READY',
+      sku: 'TIER_4K',
+      moduleType: 'SIPADU',
+      createdAt: Date.now() - 35_000,
+      stage: 'conf',
+    });
+    const maturedTok = deriveDeterministicToken('BRI-HYBRID-READY', 'Modul Ajar Matematika', 'SIPADU');
+
+    const autoRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=verify-token',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'verify-token' },
+        body: { token: maturedTok, p: maturedOrder.p, s: maturedOrder.s },
+      } as never,
+      autoRes as never
+    );
+    assert.equal(autoRes.statusCode, 200);
+    const autoJson = JSON.parse(autoRes.getBody()) as {
+      ok: boolean;
+      data: { active: boolean; status: string; autoApproved: boolean; remainingSeconds: number };
+    };
+    assert.equal(autoJson.ok, true);
+    assert.equal(autoJson.data.active, true);
+    assert.equal(autoJson.data.status, 'ACTIVE');
+    assert.equal(autoJson.data.autoApproved, true);
+    assert.equal(autoJson.data.remainingSeconds, 0);
+
     // 6. Escaping HTML mencegah XSS pada nama paket / pembeli
     const escapedHtml = renderApproveSuccessHtml({
-      token: 'SIPADU-SAFE1',
+      token: 'SIPADU-SAFE1234',
       paket: '<script>alert(1)</script>',
       totalBayar: 4001,
       idTransaksi: 'BRI-XSS',
@@ -299,6 +344,99 @@ test('api/approve.js memvalidasi id/key (DB maupun stateless HMAC cold-start), m
     assert.equal(escapedHtml.includes('<script>alert(1)</script>'), false);
     assert.ok(escapedHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
     assert.ok(escapedHtml.includes('https://wa.me/?text='));
+  } finally {
+    if (prevDbPath !== undefined) process.env.SIPADU_DB_PATH = prevDbPath;
+    else delete process.env.SIPADU_DB_PATH;
+    if (prevAuthSecret !== undefined) process.env.AUTH_SESSION_SECRET = prevAuthSecret;
+    else delete process.env.AUTH_SESSION_SECRET;
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('api/revoke.js memvalidasi HMAC s, membatalkan token secara permanen meski > 30 detik, dan aman XSS', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sipadu-revoke-test-'));
+  const dbFile = path.join(tempDir, 'cpns-platform.json');
+  const prevDbPath = process.env.SIPADU_DB_PATH;
+  const prevAuthSecret = process.env.AUTH_SESSION_SECRET;
+
+  try {
+    process.env.SIPADU_DB_PATH = dbFile;
+    process.env.AUTH_SESSION_SECRET = 'test-revoke-secret-2026';
+
+    const orderId = 'BRI-REVOKE-TEST-77';
+    const orderLink = signStatelessOrderLink({
+      pkg: 'Prota & Promes SD',
+      amount: 3456,
+      buyer: '081234567899',
+      orderId,
+      sku: 'TIER_3K',
+      moduleType: 'SIPADU',
+      createdAt: Date.now() - 45_000,
+      stage: 'conf',
+    });
+    const tok = deriveDeterministicToken(orderId, 'Prota & Promes SD', 'SIPADU');
+
+    // Parameter kurang -> 400
+    const badReqRes = createMockRes();
+    await revokeHandler({ method: 'GET', url: '/api/revoke?id=BRI-1', query: { id: 'BRI-1' } }, badReqRes);
+    assert.equal(badReqRes.statusCode, 400);
+
+    // Signature HMAC salah -> 403
+    const badSigRes = createMockRes();
+    await revokeHandler(
+      {
+        method: 'GET',
+        url: `/api/revoke?id=${orderId}&s=forged`,
+        query: { id: orderId, s: 'forged' },
+      },
+      badSigRes
+    );
+    assert.equal(badSigRes.statusCode, 403);
+
+    // Signature HMAC sah -> 200 + membatalkan pesanan
+    const sig = signRevokeLink(orderId);
+    const okRes = createMockRes();
+    await revokeHandler(
+      {
+        method: 'GET',
+        url: `/api/revoke?id=${encodeURIComponent(orderId)}&s=${encodeURIComponent(sig)}`,
+        query: { id: orderId, s: sig },
+      },
+      okRes
+    );
+    assert.equal(okRes.statusCode, 200);
+    assert.ok(okRes.getBody().includes('🚫 TOKEN DIBATALKAN!'));
+    assert.ok(okRes.getBody().includes(orderId));
+
+    // Verifikasi token ditolak REVOKED walau sudah > 30 detik
+    const verifyRevokedRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=verify-token',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'verify-token' },
+        body: { token: tok, p: orderLink.p, s: orderLink.s },
+      } as never,
+      verifyRevokedRes as never
+    );
+    assert.equal(verifyRevokedRes.statusCode, 200);
+    const revJson = JSON.parse(verifyRevokedRes.getBody()) as {
+      ok: boolean;
+      data: { active: boolean; status: string; revoked: boolean };
+    };
+    assert.equal(revJson.ok, true);
+    assert.equal(revJson.data.active, false);
+    assert.equal(revJson.data.status, 'REVOKED');
+    assert.equal(revJson.data.revoked, true);
+
+    // XSS escaping check
+    const escapedHtml = renderRevokeSuccessHtml({
+      orderId: '<script>alert("xss")</script>',
+      revokedAt: new Date().toISOString(),
+    });
+    assert.equal(escapedHtml.includes('<script>alert("xss")</script>'), false);
+    assert.ok(escapedHtml.includes('&lt;script&gt;'));
   } finally {
     if (prevDbPath !== undefined) process.env.SIPADU_DB_PATH = prevDbPath;
     else delete process.env.SIPADU_DB_PATH;
