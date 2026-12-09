@@ -44,7 +44,9 @@ import {
   selectManualCpnsPayment,
   setupInitialAdminPassword,
   startCpnsExamSession,
+  startCpnsExamSessionVip,
   validateCpnsTokenForUser,
+  validateCpnsVipBypass,
   verifyAdminBearer,
   verifyCpnsBearerSession,
   verifyHybridTokenAsync,
@@ -60,9 +62,15 @@ import {
   syncQrisTransactionToKv,
   updateBriTransactionContact,
 } from './server/qrisBriService.ts';
+import adminBypassHandler from './api/admin-bypass.js';
 import approveHandler from './api/approve.js';
 import revokeHandler from './api/revoke.js';
-import { kvDeleteKey, kvSetJson, verifyStatelessOrderLink } from './api/_qrisShared.js';
+import {
+  kvDeleteKey,
+  kvSetJson,
+  verifyAdminMasterBypassToken,
+  verifyStatelessOrderLink,
+} from './api/_qrisShared.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -234,6 +242,31 @@ async function startServer() {
         : typeof req.query?.receiptToken === 'string'
           ? req.query.receiptToken
           : undefined;
+    const rawDocId =
+      typeof req.body?.documentId === 'string'
+        ? req.body.documentId
+        : typeof req.query?.documentId === 'string'
+          ? req.query.documentId
+          : undefined;
+    const rawSku = req.body?.sku ?? req.query?.sku;
+    const bypassHeader = String(req.headers['x-admin-bypass'] ?? '').trim();
+
+    if (bypassHeader && verifyAdminMasterBypassToken(bypassHeader)) {
+      return {
+        merchantOrderId: rawOrderId || `VIP-${Date.now()}`,
+        sku: isValidPaymentSku(rawSku) ? rawSku : 'SCHOOL_ALL_IN_ONE',
+        documentId: rawDocId || 'VIP_ALL_DOCS',
+        unlockedDocumentIds: rawDocId ? [rawDocId] : ['VIP_ALL_DOCS'],
+        amount: 0,
+        status: 'PAID',
+        statusCode: '00',
+        paidAt: new Date().toISOString(),
+        reference: 'ADMIN-MASTER-BYPASS',
+        receiptToken,
+        statusMessage: 'Mode VIP Ruang Admin aktif.',
+      };
+    }
+
     if (rawOrderId.startsWith('BRI-')) {
       try {
         const bri = await checkBriTransactionStatusAsync(rawOrderId, defaultCpnsDb, process.env, {
@@ -265,15 +298,9 @@ async function startServer() {
       }
     }
 
-    const rawSku = req.body?.sku ?? req.query?.sku;
     return checkReceiptPaymentStatus({
       merchantOrderId: rawOrderId,
-      documentId:
-        typeof req.body?.documentId === 'string'
-          ? req.body.documentId
-          : typeof req.query?.documentId === 'string'
-            ? req.query.documentId
-            : undefined,
+      documentId: rawDocId,
       sku: isValidPaymentSku(rawSku) ? rawSku : undefined,
       receiptToken,
     });
@@ -338,6 +365,19 @@ async function startServer() {
     '/api/cpns/validate-token',
     handleJsonRoute(async (req) => {
       const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      const bypassHeader = String(req.headers['x-admin-bypass'] ?? '').trim();
+      if (
+        bypassHeader &&
+        verifyAdminMasterBypassToken(bypassHeader) &&
+        (req.body?.vipBypass === true || !String(req.body?.token ?? '').trim())
+      ) {
+        return validateCpnsVipBypass(
+          user,
+          req.body?.packageSku ?? req.body?.sku,
+          defaultCpnsDb,
+          process.env
+        );
+      }
       const oid = String(req.body?.orderId ?? req.body?.id_transaksi ?? req.body?.merchantOrderId ?? '').trim();
       if (oid) await hydrateOrderStateFromKv(oid);
       if (req.body?.p && req.body?.s) {
@@ -358,6 +398,22 @@ async function startServer() {
     '/api/cpns/exam/start',
     handleJsonRoute(async (req) => {
       const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      const bypassHeader = String(req.headers['x-admin-bypass'] ?? '').trim();
+      if (
+        bypassHeader &&
+        verifyAdminMasterBypassToken(bypassHeader) &&
+        (req.body?.vipBypass === true || !String(req.body?.token ?? '').trim())
+      ) {
+        return startCpnsExamSessionVip(
+          user,
+          {
+            packageSku: req.body?.packageSku ?? req.body?.sku,
+            paktaAccepted: req.body?.paktaAccepted,
+          },
+          defaultCpnsDb,
+          process.env
+        );
+      }
       const oid = String(req.body?.orderId ?? req.body?.id_transaksi ?? req.body?.merchantOrderId ?? '').trim();
       if (oid) await hydrateOrderStateFromKv(oid);
       if (req.body?.p && req.body?.s) {
@@ -646,6 +702,14 @@ async function startServer() {
 
   app.get('/api/revoke', async (req: Request, res: Response) => {
     await revokeHandler(req, res);
+  });
+
+  app.get('/api/admin-bypass', async (req: Request, res: Response) => {
+    await adminBypassHandler(req, res);
+  });
+
+  app.post('/api/admin-bypass', async (req: Request, res: Response) => {
+    await adminBypassHandler(req, res);
   });
 
   app.post(

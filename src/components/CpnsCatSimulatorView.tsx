@@ -44,6 +44,8 @@ import { FiguralSvgDiagram } from './FiguralSvgDiagram.tsx';
 interface CpnsCatSimulatorViewProps {
   onBackToPortal: () => void;
   onOpenTokenValidation: () => void;
+  adminBypassToken?: string | null;
+  onBackToRuangAdmin?: () => void;
 }
 
 type CpnsPackageSku = 'CPNS_REGULER' | 'CPNS_HEMAT' | 'CPNS_INTENSIF';
@@ -198,7 +200,12 @@ function savePendingCpnsOrder(entry: StoredPendingCpnsOrder): void {
 export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   onBackToPortal,
   onOpenTokenValidation,
+  adminBypassToken = null,
+  onBackToRuangAdmin,
 }) => {
+  const isVipAdminBypass = Boolean(adminBypassToken);
+  const [vipQuickLoading, setVipQuickLoading] = useState<CpnsPackageSku | null>(null);
+
   // Phase & Strict Sequential Wizard State
   const [phase, setPhase] = useState<'wizard' | 'exam' | 'results'>('wizard');
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
@@ -1011,8 +1018,84 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     }
   };
 
-  // Step 2 Handler: Select Package -> Create Pending Order -> Directly generate Dynamic BRImerchant QRIS on Step 3
+  // VIP Admin Bypass Helper: Ensure CPNS session + validate VIP package without QRIS payment
+  const handleVipSelectPackage = useCallback(
+    async (sku: CpnsPackageSku) => {
+      if (!adminBypassToken) return;
+      setWizardError(null);
+      setVipQuickLoading(sku);
+      try {
+        let tok = sessionToken;
+        let currentUser = user;
+        if (!tok) {
+          const authRes = await fetch('/api/cpns/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              namaLengkap: authNama.trim() || 'Master Admin SIPADU',
+              email: authEmail.trim() || 'admin-vip@sipadu.my.id',
+              whatsapp: authWhatsapp.trim() || '081200000000',
+            }),
+          });
+          const authJson = (await authRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            data?: { user: CpnsUserProfile; sessionToken: string };
+          };
+          if (!authRes.ok || !authJson.ok || !authJson.data) {
+            setWizardError(authJson.error || 'Gagal menyiapkan sesi peserta VIP.');
+            return;
+          }
+          tok = authJson.data.sessionToken;
+          currentUser = authJson.data.user;
+          setSessionToken(tok);
+          setUser(currentUser);
+        }
+
+        const valRes = await fetch('/api/cpns/validate-token', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${tok}`,
+            'X-Admin-Bypass': `Bearer ${adminBypassToken}`,
+          },
+          body: JSON.stringify({
+            vipBypass: true,
+            packageSku: sku,
+          }),
+        });
+        const valJson = (await valRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          data?: { valid: true; vipBypass?: boolean; transaction: CpnsTransaction };
+        };
+        if (!valRes.ok || !valJson.ok || !valJson.data) {
+          setWizardError(valJson.error || 'Gagal mengaktifkan Mode VIP pada server.');
+          return;
+        }
+
+        const vipTx = valJson.data.transaction;
+        setActiveOrder(vipTx);
+        setTokenInput(vipTx.token || '');
+        setValidatedTokenTx(vipTx);
+        setPaktaAccepted(true);
+        setWizardStep(4);
+        void refreshProfile(tok);
+      } catch (err) {
+        setWizardError(err instanceof Error ? err.message : 'Gagal mengakses Mode VIP.');
+      } finally {
+        setVipQuickLoading(null);
+      }
+    },
+    [adminBypassToken, sessionToken, user, authNama, authEmail, authWhatsapp, refreshProfile]
+  );
+
+  // Step 2 Handler: Select Package -> Create Pending Order -> Directly generate Dynamic BRImerchant QRIS on Step 3 (or skip Step 3 if VIP Bypass active)
   const handleSelectPackage = async (sku: CpnsPackageSku) => {
+    if (adminBypassToken) {
+      await handleVipSelectPackage(sku);
+      return;
+    }
     if (!sessionToken) {
       setWizardStep(1);
       return;
@@ -1238,15 +1321,26 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
 
     try {
       const candidates = loadPendingCpnsOrders();
+      const useVipBypass = Boolean(
+        adminBypassToken &&
+          (validatedTokenTx.paymentMethod === 'ADMIN' ||
+            validatedTokenTx.token.startsWith('CPNS2026-VIP-'))
+      );
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sessionToken}`,
+      };
+      if (adminBypassToken) {
+        headers['X-Admin-Bypass'] = `Bearer ${adminBypassToken}`;
+      }
       const res = await fetch('/api/cpns/exam/start', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        headers,
         body: JSON.stringify({
           token: validatedTokenTx.token,
           paktaAccepted: true,
+          vipBypass: useVipBypass || undefined,
+          packageSku: validatedTokenTx.packageSku,
           orderId:
             validatedTokenTx.merchantOrderId ||
             manualCpnsOrderId.trim() ||
@@ -1615,6 +1709,55 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
               })}
             </nav>
 
+            {isVipAdminBypass && (
+              <section
+                aria-label="Kontrol VIP Ruang Admin"
+                className="rounded-2xl border border-[#D4AF37] bg-amber-50/70 p-5 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-extrabold text-[#0B192C]">
+                      Mode VIP Ruang Admin Aktif · Semua Paket Try Out CPNS Terbuka Tanpa Bayar
+                    </p>
+                    <p className="text-xs text-slate-700">
+                      Pilih paket di bawah ini untuk langsung melompati pembayaran QRIS dan membuka
+                      110 soal CAT.
+                    </p>
+                  </div>
+                  {onBackToRuangAdmin && (
+                    <button
+                      type="button"
+                      onClick={onBackToRuangAdmin}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#0B192C] bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Kembali ke Ruang Admin</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  {packages.map((pkg) => (
+                    <button
+                      key={pkg.sku}
+                      type="button"
+                      disabled={vipQuickLoading !== null}
+                      onClick={() => void handleVipSelectPackage(pkg.sku)}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {vipQuickLoading === pkg.sku ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 text-[#D4AF37]" />
+                      )}
+                      <span>
+                        Buka {pkg.name} ({pkg.quota}x) · Gratis VIP
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {wizardError && (
               <div
                 role="alert"
@@ -1832,7 +1975,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
 
                           <button
                             type="button"
-                            disabled={orderLoading}
+                            disabled={orderLoading || vipQuickLoading !== null}
                             onClick={() => void handleSelectPackage(pkg.sku)}
                             className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl transition-colors disabled:opacity-60 ${
                               highlighted
@@ -1841,7 +1984,15 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                             }`}
                           >
                             <ShoppingBag className="w-4 h-4 shrink-0" />
-                            <span>{orderLoading ? 'Membuat Order...' : 'Pilih Paket & Bayar →'}</span>
+                            <span>
+                              {isVipAdminBypass
+                                ? vipQuickLoading === pkg.sku
+                                  ? 'Membuka Mode VIP...'
+                                  : 'Buka Paket Ini (Mode VIP Gratis) →'
+                                : orderLoading
+                                  ? 'Membuat Order...'
+                                  : 'Pilih Paket & Bayar →'}
+                            </span>
                           </button>
                         </article>
                       );

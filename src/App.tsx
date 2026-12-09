@@ -32,6 +32,10 @@ import { PublicLandingPage } from './components/PublicLandingPage.tsx';
 import { QrisPaymentModal } from './components/QrisPaymentModal.tsx';
 import { RoleSelectionPage } from './components/RoleSelectionPage.tsx';
 import {
+  RuangAdminPage,
+  type AdminBypassSessionState,
+} from './components/RuangAdminPage.tsx';
+import {
   SampleDocumentPreviewModal,
   type SampleDocKind,
 } from './components/SampleDocumentPreviewModal.tsx';
@@ -119,9 +123,18 @@ export default function App() {
     action: 'print' | 'pdf' | 'docx';
   } | null>(null);
 
-  const [portalRoute, setPortalRoute] = useState<'portal' | 'sipadu' | 'cpns' | 'admin-token'>(() => {
+  // Master Admin Bypass session held strictly in React memory (never persisted to browser storage)
+  const [adminBypassSession, setAdminBypassSession] = useState<AdminBypassSessionState | null>(
+    null
+  );
+  const isAdminVipActive = Boolean(adminBypassSession?.bypassToken);
+
+  const [portalRoute, setPortalRoute] = useState<
+    'portal' | 'sipadu' | 'cpns' | 'admin-token' | 'ruang-admin'
+  >(() => {
     if (typeof window === 'undefined') return 'portal';
     const path = `${window.location.pathname} ${window.location.hash}`.toLowerCase();
+    if (path.includes('/ruang-admin')) return 'ruang-admin';
     if (path.includes('/admin-token')) return 'admin-token';
     if (path.includes('/cpns')) return 'cpns';
     if (
@@ -167,29 +180,35 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [printNotice, setPrintNotice] = useState<string | null>(null);
 
-  const navigatePortal = useCallback((nextRoute: 'portal' | 'sipadu' | 'cpns' | 'admin-token') => {
-    setPortalRoute(nextRoute);
-    if (typeof window !== 'undefined') {
-      const targetPath =
-        nextRoute === 'admin-token'
-          ? '/admin-token'
-          : nextRoute === 'cpns'
-            ? '/cpns'
-            : nextRoute === 'sipadu'
-              ? '/workspace'
-              : '/';
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({ portalRoute: nextRoute }, '', targetPath);
+  const navigatePortal = useCallback(
+    (nextRoute: 'portal' | 'sipadu' | 'cpns' | 'admin-token' | 'ruang-admin') => {
+      setPortalRoute(nextRoute);
+      if (typeof window !== 'undefined') {
+        const targetPath =
+          nextRoute === 'ruang-admin'
+            ? '/ruang-admin'
+            : nextRoute === 'admin-token'
+              ? '/admin-token'
+              : nextRoute === 'cpns'
+                ? '/cpns'
+                : nextRoute === 'sipadu'
+                  ? '/workspace'
+                  : '/';
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState({ portalRoute: nextRoute }, '', targetPath);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPopState = () => {
       const path = window.location.pathname.toLowerCase();
-      if (path.includes('/admin-token')) setPortalRoute('admin-token');
+      if (path.includes('/ruang-admin')) setPortalRoute('ruang-admin');
+      else if (path.includes('/admin-token')) setPortalRoute('admin-token');
       else if (path.includes('/cpns')) setPortalRoute('cpns');
       else if (path.includes('/workspace')) setPortalRoute('sipadu');
       else setPortalRoute('portal');
@@ -209,6 +228,7 @@ export default function App() {
 
   // Re-verify stored subscriptions against QRIS server on mount
   useEffect(() => {
+    if (isAdminVipActive) return;
     const currentSubs = loadSchoolSubscriptions();
     if (currentSubs.length === 0) return;
     let cancelled = false;
@@ -283,10 +303,11 @@ export default function App() {
 
   const hasActiveSubscriptionForRole = useMemo(
     () =>
+      isAdminVipActive ||
       subscriptions.some((sub) =>
         doesSubscriptionCoverScope(sub, effectiveRole, Date.now(), activeContext)
       ),
-    [effectiveRole, subscriptions, activeContext]
+    [isAdminVipActive, effectiveRole, subscriptions, activeContext]
   );
 
   const activeScopedSub = useMemo(
@@ -310,12 +331,13 @@ export default function App() {
 
   const hasDocxAccess = useMemo(
     () =>
+      isAdminVipActive ||
       subscriptions.some(
         (sub) =>
           sub.sku === 'SCHOOL_ALL_IN_ONE' &&
           doesSubscriptionCoverScope(sub, effectiveRole, Date.now(), activeContext)
       ),
-    [subscriptions, effectiveRole, activeContext]
+    [isAdminVipActive, subscriptions, effectiveRole, activeContext]
   );
 
   const isDocUnlocked = useCallback(
@@ -324,6 +346,9 @@ export default function App() {
       docOwnerScope?: 'principal' | 'teacher',
       docTier?: DocumentTier
     ): boolean => {
+      if (isAdminVipActive) {
+        return true;
+      }
       const targetScope =
         docOwnerScope ?? (effectiveRole === 'teacher' ? 'teacher' : 'principal');
       if (targetScope === 'teacher' && subjectRestriction.restricted) {
@@ -347,12 +372,20 @@ export default function App() {
           receipt.unlockedDocumentIds.includes(scopedDocumentId))
       );
     },
-    [docReceipts, effectiveRole, subscriptions, activeContext, subjectRestriction.restricted]
+    [
+      isAdminVipActive,
+      docReceipts,
+      effectiveRole,
+      subscriptions,
+      activeContext,
+      subjectRestriction.restricted,
+    ]
   );
 
   // Re-verify single-document receipt when viewing a locked/unlocked document
   useEffect(() => {
     if (
+      isAdminVipActive ||
       !selectedDocument ||
       selectedDocument.tier === 'FREE' ||
       isDocUnlocked(selectedDocument.scopedDocumentId, selectedDocument.ownerScope, selectedDocument.tier) ===
@@ -445,7 +478,37 @@ export default function App() {
     navigatePortal('portal');
   };
 
+  const handleEnterAllDocsVip = () => {
+    if (!authSession) {
+      setAuthSession({
+        user: {
+          userId: 'MASTER-ADMIN-VIP',
+          namaLengkap: 'Master Admin SIPADU',
+          kontak: 'admin@sipadu.my.id',
+          primaryRole: 'principal',
+          npsn: activeContext.npsn || '00000000',
+          createdAt: new Date().toISOString(),
+        },
+        sessionToken: adminBypassSession?.bypassToken || '',
+      });
+    }
+    setShowAuthPortal(null);
+    setSelectedTemplateId(null);
+    setWorkspaceSection('docs');
+    setActiveRole((prev) => prev ?? 'principal');
+    setPrintNotice(
+      'Mode VIP Ruang Admin Aktif: Seluruh dokumen cetak, PDF, Word (.docx), dan modul sekolah terbuka bebas bayar.'
+    );
+    navigatePortal('sipadu');
+  };
+
   const handleOpenSubscriptionModal = () => {
+    if (isAdminVipActive) {
+      setPrintNotice(
+        'Mode VIP Ruang Admin sedang AKTIF: seluruh dokumen, ekspor Word (.docx), PDF, PPDB, Kokurikuler, dan Ekstrakurikuler terbuka tanpa pembayaran QRIS.'
+      );
+      return;
+    }
     if (activeScopedSub) {
       const activeDetail =
         activeScopedSub.sku === 'BUNDLE_MAPEL_TEACHER'
@@ -584,12 +647,25 @@ export default function App() {
 
   return (
     <>
-      {portalRoute === 'admin-token' ? (
+      {portalRoute === 'ruang-admin' ? (
+        <RuangAdminPage
+          session={adminBypassSession}
+          onAuthenticated={(nextSession) => setAdminBypassSession(nextSession)}
+          onLockSession={() => setAdminBypassSession(null)}
+          onEnterCpnsVip={() => navigatePortal('cpns')}
+          onEnterAllDocsVip={handleEnterAllDocsVip}
+          onBackToPortal={() => navigatePortal('portal')}
+        />
+      ) : portalRoute === 'admin-token' ? (
         <AdminTokenPage onBackToPortal={() => navigatePortal('portal')} />
       ) : portalRoute === 'cpns' ? (
         <CpnsCatSimulatorView
           onBackToPortal={() => navigatePortal('portal')}
           onOpenTokenValidation={() => setTokenValidationOpen(true)}
+          adminBypassToken={adminBypassSession?.bypassToken ?? null}
+          onBackToRuangAdmin={
+            adminBypassSession ? () => navigatePortal('ruang-admin') : undefined
+          }
         />
       ) : portalRoute === 'portal' ? (
         <PublicLandingPage
@@ -969,22 +1045,34 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {isAdminVipActive && (
+                  <button
+                    type="button"
+                    onClick={() => navigatePortal('ruang-admin')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-[#0B192C] bg-[#D4AF37]/20 border border-[#D4AF37] hover:bg-[#D4AF37]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Crown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    <span className="hidden sm:inline">Ruang Admin VIP</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleOpenSubscriptionModal}
                   className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                    activeScopedSub
+                    isAdminVipActive || activeScopedSub
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                       : 'bg-amber-50 text-[#0F294A] border-amber-300 hover:bg-amber-100'
                   }`}
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <span className="hidden sm:inline">
-                    {activeScopedSub
-                      ? `Paket Aktif (${subscriptionDaysLeft}h)`
-                      : 'Paket Langganan'}
+                    {isAdminVipActive
+                      ? 'Akses VIP Bebas Bayar'
+                      : activeScopedSub
+                        ? `Paket Aktif (${subscriptionDaysLeft}h)`
+                        : 'Paket Langganan'}
                   </span>
-                  <span className="sm:hidden">Paket</span>
+                  <span className="sm:hidden">{isAdminVipActive ? 'VIP' : 'Paket'}</span>
                 </button>
 
                 <button

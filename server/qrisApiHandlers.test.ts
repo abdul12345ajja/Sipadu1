@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import approveHandler, { renderApproveSuccessHtml } from '../api/approve.js';
+import adminBypassHandler, { clearAdminBypassRateLimitForTests } from '../api/admin-bypass.js';
 import revokeHandler, { renderRevokeSuccessHtml } from '../api/revoke.js';
 import gatewayHandler from '../api/gateway.ts';
 import {
@@ -492,3 +493,275 @@ test('api/qris.js menghasilkan QRIS dinamis + qrImageUrl data URL PNG & membersi
     else delete process.env.QRIS_STATIS_BRI;
   }
 });
+
+test('api/admin-bypass.js memvalidasi ADMIN_MASTER_PIN, menerbitkan sesi VIP HMAC, generator token instan aktif, & VIP bypass gateway', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sipadu-admin-bypass-test-'));
+  const dbFile = path.join(tempDir, 'cpns-platform.json');
+  const prevDbPath = process.env.SIPADU_DB_PATH;
+  const prevAuthSecret = process.env.AUTH_SESSION_SECRET;
+  const prevMasterPin = process.env.ADMIN_MASTER_PIN;
+
+  try {
+    process.env.SIPADU_DB_PATH = dbFile;
+    process.env.AUTH_SESSION_SECRET = 'test-master-bypass-secret-2026';
+    clearAdminBypassRateLimitForTests();
+
+    // 1. Jika ADMIN_MASTER_PIN belum diatur -> 503
+    delete process.env.ADMIN_MASTER_PIN;
+    const unconfiguredRes = createMockRes();
+    await adminBypassHandler(
+      {
+        method: 'POST',
+        url: '/api/admin-bypass',
+        headers: { 'content-type': 'application/json' },
+        body: { action: 'login', pin: '123456' },
+      },
+      unconfiguredRes
+    );
+    assert.equal(unconfiguredRes.statusCode, 503);
+
+    // 2. PIN salah -> 401 "PIN Rahasia Salah"
+    process.env.ADMIN_MASTER_PIN = 'PIN-SUPER-RAHASIA-2026';
+    const wrongPinRes = createMockRes();
+    await adminBypassHandler(
+      {
+        method: 'POST',
+        url: '/api/admin-bypass',
+        headers: { 'content-type': 'application/json' },
+        body: { action: 'login', pin: 'salah-banget' },
+      },
+      wrongPinRes
+    );
+    assert.equal(wrongPinRes.statusCode, 401);
+    const wrongJson = JSON.parse(wrongPinRes.getBody()) as { ok: boolean; error: string };
+    assert.equal(wrongJson.ok, false);
+    assert.equal(wrongJson.error, 'PIN Rahasia Salah');
+
+    // 3. Generator token tanpa otorisasi VIP -> 401
+    const unauthGenRes = createMockRes();
+    await adminBypassHandler(
+      {
+        method: 'POST',
+        url: '/api/admin-bypass',
+        headers: { 'content-type': 'application/json' },
+        body: { action: 'generate-token', sku: 'CPNS_INTENSIF' },
+      },
+      unauthGenRes
+    );
+    assert.equal(unauthGenRes.statusCode, 401);
+
+    // 4. PIN benar -> 200 dengan HMAC bypassToken
+    const okLoginRes = createMockRes();
+    await adminBypassHandler(
+      {
+        method: 'POST',
+        url: '/api/admin-bypass',
+        headers: { 'content-type': 'application/json' },
+        body: { action: 'login', pin: 'PIN-SUPER-RAHASIA-2026' },
+      },
+      okLoginRes
+    );
+    assert.equal(okLoginRes.statusCode, 200);
+    const loginJson = JSON.parse(okLoginRes.getBody()) as {
+      ok: boolean;
+      data: { authenticated: boolean; bypassPayment: boolean; bypassToken: string };
+    };
+    assert.equal(loginJson.ok, true);
+    assert.equal(loginJson.data.authenticated, true);
+    assert.equal(loginJson.data.bypassPayment, true);
+    assert.ok(loginJson.data.bypassToken.includes('.'));
+
+    const vipBearer = `Bearer ${loginJson.data.bypassToken}`;
+
+    // 5. Generate Token Gratis Instan CPNS -> langsung ACTIVE (tanpa tunggu 30 detik) & bisa dipakai peserta mana pun
+    const genCpnsRes = createMockRes();
+    await adminBypassHandler(
+      {
+        method: 'POST',
+        url: '/api/admin-bypass',
+        headers: { 'content-type': 'application/json', 'x-admin-bypass': vipBearer },
+        body: { action: 'generate-token', sku: 'CPNS_INTENSIF' },
+      },
+      genCpnsRes
+    );
+    assert.equal(genCpnsRes.statusCode, 200);
+    const genCpnsJson = JSON.parse(genCpnsRes.getBody()) as {
+      ok: boolean;
+      data: { token: string; tokenType: string; quotaTotal: number };
+    };
+    assert.equal(genCpnsJson.ok, true);
+    assert.ok(genCpnsJson.data.token.startsWith('CPNS2026-'));
+    assert.equal(genCpnsJson.data.quotaTotal, 3);
+
+    const verifyInstantCpnsRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=verify-token',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'verify-token' },
+        body: { token: genCpnsJson.data.token },
+      } as never,
+      verifyInstantCpnsRes as never
+    );
+    assert.equal(verifyInstantCpnsRes.statusCode, 200);
+    const verCpns = JSON.parse(verifyInstantCpnsRes.getBody()) as {
+      ok: boolean;
+      data: { active: boolean; status: string; remainingSeconds: number };
+    };
+    assert.equal(verCpns.ok, true);
+    assert.equal(verCpns.data.active, true);
+    assert.equal(verCpns.data.remainingSeconds, 0);
+
+    // Daftar akun peserta CPNS & validasi token hadiah wildcard + start ujian via VIP bypass
+    const authUserRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=cpns/auth',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'cpns/auth' },
+        body: {
+          namaLengkap: 'Kerabat VIP Admin',
+          email: 'kerabat@sipadu.my.id',
+          whatsapp: '081288887777',
+        },
+      } as never,
+      authUserRes as never
+    );
+    assert.equal(authUserRes.statusCode, 200);
+    const cpnsAuthJson = JSON.parse(authUserRes.getBody()) as {
+      ok: boolean;
+      data: { sessionToken: string };
+    };
+    const cpnsBearer = `Bearer ${cpnsAuthJson.data.sessionToken}`;
+
+    const claimGiftRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=cpns/validate-token',
+        headers: { 'content-type': 'application/json', authorization: cpnsBearer },
+        query: { __route: 'cpns/validate-token' },
+        body: { token: genCpnsJson.data.token },
+      } as never,
+      claimGiftRes as never
+    );
+    assert.equal(claimGiftRes.statusCode, 200);
+    const claimGiftJson = JSON.parse(claimGiftRes.getBody()) as {
+      ok: boolean;
+      data: { valid: boolean; transaction: { status: string; quotaRemaining: number } };
+    };
+    assert.equal(claimGiftJson.data.valid, true);
+    assert.equal(claimGiftJson.data.transaction.status, 'PAID');
+    assert.equal(claimGiftJson.data.transaction.quotaRemaining, 3);
+
+    // 6. Generate Token Gratis Instan SIPADU & redeem untuk dokumen manapun
+    const genSipaduRes = createMockRes();
+    await adminBypassHandler(
+      {
+        method: 'POST',
+        url: '/api/admin-bypass',
+        headers: { 'content-type': 'application/json', 'x-admin-bypass': vipBearer },
+        body: { action: 'generate-token', sku: 'TIER_4K' },
+      },
+      genSipaduRes
+    );
+    assert.equal(genSipaduRes.statusCode, 200);
+    const genSipaduJson = JSON.parse(genSipaduRes.getBody()) as {
+      ok: boolean;
+      data: { token: string; tokenType: string };
+    };
+    assert.ok(genSipaduJson.data.token.startsWith('SIPADU-'));
+
+    const redeemGiftRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=sipadu/validate-admin-token',
+        headers: { 'content-type': 'application/json' },
+        query: { __route: 'sipadu/validate-admin-token' },
+        body: { token: genSipaduJson.data.token, documentId: 'MODUL_AJAR_IPA_7' },
+      } as never,
+      redeemGiftRes as never
+    );
+    assert.equal(redeemGiftRes.statusCode, 200);
+    const redeemJson = JSON.parse(redeemGiftRes.getBody()) as {
+      ok: boolean;
+      data: { valid: boolean; receiptToken: string };
+    };
+    assert.equal(redeemJson.data.valid, true);
+    assert.ok(redeemJson.data.receiptToken.includes('.'));
+
+    // 7. Gateway check-payment-status & VIP cpns/exam/start dengan header X-Admin-Bypass sah
+    const vipCheckRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'GET',
+        url: '/api/gateway?__route=check-payment-status&merchantOrderId=SIPADU-DOC-99',
+        headers: { 'x-admin-bypass': vipBearer },
+        query: { __route: 'check-payment-status', merchantOrderId: 'SIPADU-DOC-99' },
+      } as never,
+      vipCheckRes as never
+    );
+    assert.equal(vipCheckRes.statusCode, 200);
+    const vipCheckJson = JSON.parse(vipCheckRes.getBody()) as {
+      ok: boolean;
+      data: { status: string; statusCode: string };
+    };
+    assert.equal(vipCheckJson.data.status, 'PAID');
+    assert.equal(vipCheckJson.data.statusCode, '00');
+
+    const vipExamRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=cpns/exam/start',
+        headers: {
+          'content-type': 'application/json',
+          authorization: cpnsBearer,
+          'x-admin-bypass': vipBearer,
+        },
+        query: { __route: 'cpns/exam/start' },
+        body: { vipBypass: true, packageSku: 'CPNS_HEMAT', paktaAccepted: true },
+      } as never,
+      vipExamRes as never
+    );
+    assert.equal(vipExamRes.statusCode, 200);
+    const vipExamJson = JSON.parse(vipExamRes.getBody()) as {
+      ok: boolean;
+      data: { sessionId: string; questions: Array<unknown> };
+    };
+    assert.equal(vipExamJson.ok, true);
+    assert.ok(vipExamJson.data.sessionId.startsWith('EXM-'));
+    assert.equal(vipExamJson.data.questions.length, 110);
+
+    // 8. Token VIP palsu pada gateway cpns/validate-token harus tetap DITOLAK (tidak bisa bypass)
+    const forgedBypassRes = createMockRes();
+    await gatewayHandler(
+      {
+        method: 'POST',
+        url: '/api/gateway?__route=cpns/validate-token',
+        headers: {
+          'content-type': 'application/json',
+          authorization: cpnsBearer,
+          'x-admin-bypass': 'Bearer forged.token',
+        },
+        query: { __route: 'cpns/validate-token' },
+        body: { vipBypass: true, packageSku: 'CPNS_INTENSIF' },
+      } as never,
+      forgedBypassRes as never
+    );
+    assert.notEqual(forgedBypassRes.statusCode, 200);
+  } finally {
+    clearAdminBypassRateLimitForTests();
+    if (prevDbPath !== undefined) process.env.SIPADU_DB_PATH = prevDbPath;
+    else delete process.env.SIPADU_DB_PATH;
+    if (prevAuthSecret !== undefined) process.env.AUTH_SESSION_SECRET = prevAuthSecret;
+    else delete process.env.AUTH_SESSION_SECRET;
+    if (prevMasterPin !== undefined) process.env.ADMIN_MASTER_PIN = prevMasterPin;
+    else delete process.env.ADMIN_MASTER_PIN;
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+

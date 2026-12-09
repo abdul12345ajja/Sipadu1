@@ -668,3 +668,183 @@ export function deriveDeterministicCpnsUserId(emailNorm) {
   const hash = crypto.createHash('sha256').update(clean).digest('hex').slice(0, 8).toUpperCase();
   return `CPNSU-${hash}`;
 }
+
+// ==================== MASTER ADMIN BYPASS (/ruang-admin & /api/admin-bypass) ====================
+
+const ADMIN_BYPASS_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function verifyAdminMasterPin(submittedPin, env = process.env) {
+  const expected = String(env.ADMIN_MASTER_PIN ?? '').trim();
+  if (!expected) {
+    return { ok: false, configured: false };
+  }
+  const candidate = String(submittedPin ?? '').trim();
+  if (!candidate) {
+    return { ok: false, configured: true };
+  }
+  const digestA = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  const digestB = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  return {
+    ok: crypto.timingSafeEqual(digestA, digestB),
+    configured: true,
+  };
+}
+
+export function signAdminMasterBypassToken(env = process.env, ttlMs = ADMIN_BYPASS_SESSION_TTL_MS) {
+  const secret = getAuthSessionSecret(env);
+  const nowMs = Date.now();
+  const payload = {
+    role: 'master_admin_bypass',
+    bypassPayment: true,
+    iat: nowMs,
+    exp: nowMs + ttlMs,
+    jti: crypto.randomBytes(8).toString('hex'),
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', `${secret}:admin_master_bypass_v1`)
+    .update(encoded)
+    .digest('base64url');
+  return {
+    token: `${encoded}.${sig}`,
+    expiresAt: new Date(payload.exp).toISOString(),
+  };
+}
+
+export function verifyAdminMasterBypassToken(rawTokenOrHeader, env = process.env) {
+  const raw = String(rawTokenOrHeader ?? '').trim();
+  if (!raw) return null;
+  const token = raw.toLowerCase().startsWith('bearer ') ? raw.slice(7).trim() : raw;
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return null;
+
+  const encoded = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  if (!encoded || !sig) return null;
+
+  const secret = getAuthSessionSecret(env);
+  const expectedSig = crypto
+    .createHmac('sha256', `${secret}:admin_master_bypass_v1`)
+    .update(encoded)
+    .digest('base64url');
+
+  if (!safeEqualStrings(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (
+      !parsed ||
+      parsed.role !== 'master_admin_bypass' ||
+      parsed.bypassPayment !== true ||
+      !Number.isFinite(Number(parsed.exp)) ||
+      Date.now() > Number(parsed.exp)
+    ) {
+      return null;
+    }
+    return {
+      role: 'master_admin_bypass',
+      bypassPayment: true,
+      iat: Number(parsed.iat || 0),
+      exp: Number(parsed.exp),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function mintInstantGiftToken(
+  params,
+  env = process.env
+) {
+  const rawSku = String(params?.sku ?? '').trim().toUpperCase();
+  const targetEmail = String(params?.targetEmail ?? '').trim().toLowerCase();
+  const schoolKey = String(params?.schoolKey ?? '').trim().slice(0, 80);
+  const nowMs = Date.now();
+  const randHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+
+  if (rawSku in CPNS_PACKAGES_META) {
+    const pkg = CPNS_PACKAGES_META[rawSku];
+    const orderId = `GIFT-CPNS-${nowMs}-${randHex}`;
+    const userId = targetEmail ? deriveDeterministicCpnsUserId(targetEmail) : '*';
+    const token = issueStatelessActiveToken(
+      {
+        moduleType: 'CPNS',
+        idTransaksi: orderId,
+        sku: pkg.sku,
+        userId,
+        quotaTotal: pkg.quota,
+        amount: pkg.amount,
+        paidAtMs: nowMs,
+      },
+      env
+    );
+    return {
+      token,
+      tokenType: 'CPNS2026',
+      sku: pkg.sku,
+      packageName: pkg.name,
+      merchantOrderId: orderId,
+      amount: pkg.amount,
+      quotaTotal: pkg.quota,
+      userId,
+      receiptToken: null,
+      createdAt: new Date(nowMs).toISOString(),
+    };
+  }
+
+  const sipaduSku = rawSku in SIPADU_SKU_META ? rawSku : 'SCHOOL_ALL_IN_ONE';
+  const meta = SIPADU_SKU_META[sipaduSku];
+  const orderId = `GIFT-SIPADU-${nowMs}-${randHex}`;
+  const isLicenseSub =
+    sipaduSku === 'BUNDLE_MAPEL_TEACHER' ||
+    sipaduSku === 'TEACHER_YEARLY' ||
+    sipaduSku === 'BUNDLE_KEPSEK' ||
+    sipaduSku === 'SCHOOL_ALL_IN_ONE';
+  const docId = isLicenseSub ? `SUB-${sipaduSku}-${schoolKey || 'GIFT'}` : 'GIFT_ANY';
+  const paidAtIso = new Date(nowMs).toISOString();
+  const subscriptionExpiresAt =
+    meta.durationMs > 0 ? new Date(nowMs + meta.durationMs).toISOString() : undefined;
+
+  const token = issueStatelessActiveToken(
+    {
+      moduleType: 'SIPADU',
+      idTransaksi: orderId,
+      sku: sipaduSku,
+      amount: meta.amount,
+      paidAtMs: nowMs,
+      documentId: docId,
+      schoolKey,
+    },
+    env
+  );
+
+  const receiptToken = issueReceiptTokenStandalone(
+    {
+      merchantOrderId: orderId,
+      sku: sipaduSku,
+      documentId: docId,
+      unlockedDocumentIds: [docId],
+      schoolKey,
+      amount: meta.amount,
+      reference: token,
+      paidAt: paidAtIso,
+      subscriptionExpiresAt,
+    },
+    env
+  );
+
+  return {
+    token,
+    tokenType: 'SIPADU',
+    sku: sipaduSku,
+    packageName: meta.label,
+    merchantOrderId: orderId,
+    amount: meta.amount,
+    documentId: docId,
+    schoolKey: schoolKey || undefined,
+    receiptToken,
+    subscriptionExpiresAt,
+    createdAt: paidAtIso,
+  };
+}
+

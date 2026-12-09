@@ -18,11 +18,14 @@ import {
   selectManualCpnsPayment,
   setupInitialAdminPassword,
   startCpnsExamSession,
+  startCpnsExamSessionVip,
   validateCpnsTokenForUser,
+  validateCpnsVipBypass,
   verifyAdminBearer,
   verifyCpnsBearerSession,
   verifyHybridTokenAsync,
 } from '../server/cpnsService.ts';
+import { checkReceiptPaymentStatus, isValidPaymentSku } from '../server/paymentPricing.ts';
 import {
   approveQrisBriTransactionByAdmin,
   checkBriTransactionStatusAsync,
@@ -35,7 +38,12 @@ import {
 } from '../server/qrisBriService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
-import { kvDeleteKey, kvSetJson, verifyStatelessOrderLink } from './_qrisShared.js';
+import {
+  kvDeleteKey,
+  kvSetJson,
+  verifyAdminMasterBypassToken,
+  verifyStatelessOrderLink,
+} from './_qrisShared.js';
 
 type VercelRequest = IncomingMessage & {
   body?: unknown;
@@ -159,6 +167,87 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       return;
     }
 
+    if (route === 'check-payment-status' && (method === 'GET' || method === 'POST')) {
+      const rawOrderId = String(
+        body.merchantOrderId ?? getQueryParam(req, 'merchantOrderId') ?? getQueryParam(req, 'id') ?? ''
+      ).trim();
+      const rawReceiptToken =
+        typeof body.receiptToken === 'string'
+          ? body.receiptToken
+          : getQueryParam(req, 'receiptToken') || undefined;
+      const rawDocId =
+        typeof body.documentId === 'string'
+          ? body.documentId
+          : getQueryParam(req, 'documentId') || undefined;
+      const rawSku = body.sku ?? getQueryParam(req, 'sku');
+      const bypassHeader = String(req.headers['x-admin-bypass'] ?? '').trim();
+
+      if (bypassHeader && verifyAdminMasterBypassToken(bypassHeader)) {
+        const resolvedSku = isValidPaymentSku(rawSku) ? rawSku : 'SCHOOL_ALL_IN_ONE';
+        sendJson(res, 200, {
+          ok: true,
+          data: {
+            merchantOrderId: rawOrderId || `VIP-${Date.now()}`,
+            sku: resolvedSku,
+            documentId: rawDocId || 'VIP_ALL_DOCS',
+            unlockedDocumentIds: rawDocId ? [rawDocId] : ['VIP_ALL_DOCS'],
+            amount: 0,
+            status: 'PAID',
+            statusCode: '00',
+            paidAt: new Date().toISOString(),
+            reference: 'ADMIN-MASTER-BYPASS',
+            receiptToken: rawReceiptToken,
+            statusMessage: 'Mode VIP Ruang Admin aktif.',
+          },
+        });
+        return;
+      }
+
+      if (rawOrderId.startsWith('BRI-')) {
+        try {
+          const bri = await checkBriTransactionStatusAsync(rawOrderId, defaultCpnsDb, process.env, {
+            p: body.p ?? getQueryParam(req, 'p'),
+            s: body.s ?? getQueryParam(req, 's'),
+          });
+          sendJson(res, 200, {
+            ok: true,
+            data: {
+              merchantOrderId: bri.id_transaksi,
+              sku: bri.sku,
+              documentId: bri.documentId,
+              unlockedDocumentIds: bri.unlockedDocumentIds,
+              schoolKey: bri.schoolKey,
+              amount: bri.total_bayar,
+              status: bri.status === 'LUNAS' ? 'PAID' : bri.status,
+              statusCode: bri.status === 'LUNAS' ? '00' : bri.status === 'EXPIRED' ? '02' : '01',
+              paidAt: bri.paid_at ?? undefined,
+              subscriptionExpiresAt: bri.subscriptionExpiresAt,
+              reference: bri.id_transaksi,
+              receiptToken: bri.receipt_token ?? undefined,
+              statusMessage:
+                bri.status === 'LUNAS'
+                  ? 'Pembayaran QRIS BRImerchant terverifikasi LUNAS.'
+                  : 'Menunggu pembayaran QRIS BRImerchant.',
+            },
+          });
+          return;
+        } catch (err) {
+          if (!rawReceiptToken) {
+            throw err;
+          }
+        }
+      }
+
+      const data = checkReceiptPaymentStatus({
+        merchantOrderId: rawOrderId,
+        documentId: rawDocId,
+        sku: isValidPaymentSku(rawSku) ? rawSku : undefined,
+        receiptToken: rawReceiptToken,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
     if ((route === 'verify-token' || route === 'token-check') && (method === 'GET' || method === 'POST')) {
       const data = await verifyHybridTokenAsync({
         token: body.token ?? getQueryParam(req, 'token'),
@@ -270,6 +359,18 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
     if (route === 'cpns/validate-token' && method === 'POST') {
       const user = verifyCpnsBearerSession(authHeader);
+      const bypassHeader = String(req.headers['x-admin-bypass'] ?? '').trim();
+      if (
+        bypassHeader &&
+        verifyAdminMasterBypassToken(bypassHeader) &&
+        (body.vipBypass === true || !String(body.token ?? '').trim())
+      ) {
+        sendJson(res, 200, {
+          ok: true,
+          data: validateCpnsVipBypass(user, body.packageSku ?? body.sku, defaultCpnsDb, process.env),
+        });
+        return;
+      }
       const oid = String(body.orderId ?? body.id_transaksi ?? body.merchantOrderId ?? '').trim();
       if (oid) await hydrateOrderStateFromKv(oid);
       if (body.p && body.s) {
@@ -285,6 +386,23 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
     if (route === 'cpns/exam/start' && method === 'POST') {
       const user = verifyCpnsBearerSession(authHeader);
+      const bypassHeader = String(req.headers['x-admin-bypass'] ?? '').trim();
+      if (
+        bypassHeader &&
+        verifyAdminMasterBypassToken(bypassHeader) &&
+        (body.vipBypass === true || !String(body.token ?? '').trim())
+      ) {
+        sendJson(res, 200, {
+          ok: true,
+          data: startCpnsExamSessionVip(
+            user,
+            { packageSku: body.packageSku ?? body.sku, paktaAccepted: body.paktaAccepted },
+            defaultCpnsDb,
+            process.env
+          ),
+        });
+        return;
+      }
       const oid = String(body.orderId ?? body.id_transaksi ?? body.merchantOrderId ?? '').trim();
       if (oid) await hydrateOrderStateFromKv(oid);
       if (body.p && body.s) {

@@ -26,6 +26,10 @@
       "destination": "/api/gateway?__route=verify-token"
     },
     {
+      "source": "/api/check-payment-status",
+      "destination": "/api/gateway?__route=check-payment-status"
+    },
+    {
       "source": "/api/sipadu/validate-admin-token",
       "destination": "/api/gateway?__route=sipadu/validate-admin-token"
     },

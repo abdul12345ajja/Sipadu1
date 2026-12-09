@@ -881,7 +881,7 @@ export function validateCpnsTokenForUser(
           'FORBIDDEN_403'
         );
       }
-      if (stateless.userId !== user.userId) {
+      if (stateless.userId !== '*' && stateless.userId !== user.userId) {
         throw new FriendlyApiError(
           'Akses Ditolak: Token ini terikat eksklusif pada akun peserta lain dan tidak dapat dipindahtangankan.',
           403,
@@ -890,12 +890,28 @@ export function validateCpnsTokenForUser(
         );
       }
       const existingOrder = db.getTransaction(stateless.idTransaksi);
+      if (
+        existingOrder &&
+        existingOrder.userId !== '*' &&
+        existingOrder.userId !== user.userId
+      ) {
+        throw new FriendlyApiError(
+          'Akses Ditolak: Token hadiah ini sudah diklaim pada akun peserta lain.',
+          403,
+          false,
+          'FORBIDDEN_403'
+        );
+      }
       if (existingOrder && existingOrder.status === 'PAID') {
+        if (existingOrder.userId === '*') {
+          existingOrder.userId = user.userId;
+          db.saveTransaction(existingOrder);
+        }
         tx = existingOrder;
       } else {
         tx = db.saveTransaction({
           merchantOrderId: stateless.idTransaksi,
-          userId: stateless.userId,
+          userId: user.userId,
           packageSku: stateless.sku as CpnsPackageSku,
           packageName: stateless.packageName || 'Paket Try Out CPNS 2026',
           amount: stateless.amount,
@@ -932,7 +948,12 @@ export function validateCpnsTokenForUser(
     );
   }
 
-  if (tx.userId !== user.userId) {
+  if (tx.userId === '*') {
+    tx = db.saveTransaction({
+      ...tx,
+      userId: user.userId,
+    });
+  } else if (tx.userId !== user.userId) {
     throw new FriendlyApiError(
       'Akses Ditolak: Token ini terikat eksklusif pada akun peserta lain dan tidak dapat dipindahtangankan.',
       403,
@@ -1113,6 +1134,106 @@ export function startCpnsExamSession(
   const { transaction } = validateCpnsTokenForUser(user, input.token, db, env, input);
 
   // Atomic server-side quota deduction BEFORE returning questions
+  transaction.quotaRemaining = Math.max(0, transaction.quotaRemaining - 1);
+  db.saveTransaction(transaction);
+
+  const plan = buildShuffledExamPlan(CPNS_QUESTIONS);
+  const nowMs = Date.now();
+  const startedAt = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + CPNS_EXAM_DURATION_SECONDS * 1000).toISOString();
+
+  const session: CpnsExamSessionRecord = {
+    sessionId: `EXM-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    userId: user.userId,
+    merchantOrderId: transaction.merchantOrderId,
+    token: transaction.token!,
+    paktaAcceptedAt: startedAt,
+    startedAt,
+    expiresAt,
+    finishedAt: null,
+    status: 'ACTIVE',
+    tabViolations: 0,
+    orderedQuestionIds: plan.orderedQuestionIds,
+    optionOrders: plan.optionOrders,
+    answers: {},
+    resultSummary: null,
+  };
+  db.saveExamSession(session);
+
+  return {
+    sessionId: session.sessionId,
+    startedAt,
+    expiresAt,
+    durationSeconds: CPNS_EXAM_DURATION_SECONDS,
+    quotaRemaining: transaction.quotaRemaining,
+    quotaTotal: transaction.quotaTotal,
+    questions: buildClientQuestionsForSession(session),
+  };
+}
+
+export function validateCpnsVipBypass(
+  user: CpnsUserRecord,
+  packageSkuInput: unknown,
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
+): {
+  valid: true;
+  vipBypass: true;
+  transaction: CpnsTransactionRecord;
+} {
+  const pkgSku: CpnsPackageSku = isValidCpnsPackageSku(packageSkuInput)
+    ? packageSkuInput
+    : 'CPNS_INTENSIF';
+  const pkg = CPNS_PACKAGES[pkgSku];
+  const nowMs = Date.now();
+  const orderId = `CPNS-VIP-${nowMs}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const vipToken = `CPNS2026-VIP-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  const tx = db.saveTransaction({
+    merchantOrderId: orderId,
+    userId: user.userId,
+    packageSku: pkg.sku,
+    packageName: `${pkg.name} (Mode VIP Admin)`,
+    amount: 0,
+    quotaTotal: pkg.quota,
+    quotaRemaining: pkg.quota,
+    status: 'PAID',
+    token: vipToken,
+    paymentMethod: 'ADMIN',
+    paymentUrl: null,
+    qrString: null,
+    reference: `VIP-BYPASS-${nowMs}`,
+    createdAt: new Date(nowMs).toISOString(),
+    paidAt: new Date(nowMs).toISOString(),
+  });
+  void env;
+  return { valid: true, vipBypass: true, transaction: tx };
+}
+
+export function startCpnsExamSessionVip(
+  user: CpnsUserRecord,
+  input: { packageSku?: unknown; paktaAccepted?: unknown },
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
+): {
+  sessionId: string;
+  startedAt: string;
+  expiresAt: string;
+  durationSeconds: number;
+  quotaRemaining: number;
+  quotaTotal: number;
+  questions: ClientExamQuestion[];
+} {
+  if (input.paktaAccepted !== true) {
+    throw new FriendlyApiError(
+      'Anda wajib menyetujui Pakta Integritas & Tata Tertib Ujian terlebih dahulu sebelum memulai ujian.',
+      400,
+      false,
+      'PAKTA_REQUIRED'
+    );
+  }
+
+  const { transaction } = validateCpnsVipBypass(user, input.packageSku, db, env);
   transaction.quotaRemaining = Math.max(0, transaction.quotaRemaining - 1);
   db.saveTransaction(transaction);
 
@@ -1692,14 +1813,24 @@ export function redeemSipaduAdminToken(
         );
       }
       const signingSecret = getPaymentTokenSecret(env) || getSigningSecret(env);
-      const docId = stateless.documentId || `DOC-${stateless.sku}`;
+      const requestedDoc =
+        typeof extraContext?.documentId === 'string' && extraContext.documentId.trim()
+          ? extraContext.documentId.trim()
+          : '';
+      const docId =
+        stateless.documentId === 'GIFT_ANY' && requestedDoc
+          ? requestedDoc
+          : stateless.documentId || `DOC-${stateless.sku}`;
       const receiptToken = issueReceiptToken(
         {
           merchantOrderId: stateless.idTransaksi,
           sku: stateless.sku,
           documentId: docId,
-          unlockedDocumentIds: stateless.unlockedDocumentIds || [docId],
-          schoolKey: stateless.schoolKey,
+          unlockedDocumentIds:
+            stateless.documentId === 'GIFT_ANY' && requestedDoc
+              ? [requestedDoc]
+              : stateless.unlockedDocumentIds || [docId],
+          schoolKey: String(extraContext?.schoolKey || stateless.schoolKey || '').trim() || undefined,
           amount: stateless.amount,
           reference: token,
           paidAt: stateless.paidAt,
@@ -1798,7 +1929,35 @@ export function redeemSipaduAdminToken(
       'TOKEN_EXHAUSTED'
     );
   }
-  rec.status = detOrder ? 'ACTIVE' : 'USED';
+  const isGiftToken = rec.merchantOrderId.startsWith('GIFT-SIPADU-');
+  const resolvedDocId =
+    isGiftToken && typeof extraContext?.documentId === 'string' && extraContext.documentId.trim()
+      ? extraContext.documentId.trim()
+      : undefined;
+  const resolvedReceiptToken =
+    resolvedDocId
+      ? issueReceiptToken(
+          {
+            merchantOrderId: rec.merchantOrderId,
+            sku: rec.sku,
+            documentId: resolvedDocId,
+            unlockedDocumentIds: [resolvedDocId],
+            schoolKey:
+              typeof extraContext?.schoolKey === 'string'
+                ? extraContext.schoolKey.trim() || undefined
+                : undefined,
+            amount: SKU_PRICING[rec.sku].amount,
+            reference: rec.token,
+            paidAt: rec.createdAt || new Date().toISOString(),
+            subscriptionExpiresAt: SKU_PRICING[rec.sku].durationMs
+              ? new Date(Date.now() + SKU_PRICING[rec.sku].durationMs!).toISOString()
+              : undefined,
+          },
+          getPaymentTokenSecret(env) || getSigningSecret(env)
+        )
+      : rec.receiptToken || rec.token;
+
+  rec.status = detOrder || isGiftToken ? 'ACTIVE' : 'USED';
   rec.usedAt = new Date().toISOString();
   db.saveSipaduAdminToken(rec);
 
@@ -1811,7 +1970,7 @@ export function redeemSipaduAdminToken(
     targetEmail: rec.targetEmail,
     targetName: rec.targetName,
     schoolName: rec.schoolName,
-    receiptToken: rec.receiptToken || rec.token,
+    receiptToken: resolvedReceiptToken,
   };
 }
 
