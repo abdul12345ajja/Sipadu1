@@ -46,6 +46,10 @@
       "destination": "/api/gateway?__route=admin-token/:path*"
     },
     {
+      "source": "/api/skb/:path*",
+      "destination": "/api/gateway?__route=skb/:path*"
+    },
+    {
       "source": "/((?!api/|assets/|favicon\\.ico|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }

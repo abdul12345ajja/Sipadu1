@@ -36,6 +36,14 @@ import {
   syncQrisTransactionToKv,
   updateBriTransactionContact,
 } from '../server/qrisBriService.ts';
+import {
+  finishSkbExamSession,
+  issueSkdGraduationTokenForUser,
+  listSkbKisiKisiCatalog,
+  saveAndAdvanceSkbQuestion,
+  startSkbExamSession,
+  verifySkbEntryTokenAsync,
+} from '../server/skbService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
 import {
@@ -436,27 +444,35 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
     if (route === 'cpns/exam/violation' && method === 'POST') {
       const user = verifyCpnsBearerSession(authHeader);
-      sendJson(res, 200, {
-        ok: true,
-        data: recordCpnsViolation(
-          user,
-          String(body.sessionId ?? ''),
-          body.answers as Record<string, unknown> | undefined
-        ),
-      });
+      const data = recordCpnsViolation(
+        user,
+        String(body.sessionId ?? ''),
+        body.answers as Record<string, unknown> | undefined
+      );
+      if (data.skbToken) {
+        const rec = defaultCpnsDb.getSkbAccessToken(data.skbToken);
+        if (rec) {
+          await kvSetJson(`skb_tok:${rec.skbToken}`, rec);
+        }
+      }
+      sendJson(res, 200, { ok: true, data });
       return;
     }
 
     if (route === 'cpns/exam/finish' && method === 'POST') {
       const user = verifyCpnsBearerSession(authHeader);
-      sendJson(res, 200, {
-        ok: true,
-        data: finishCpnsExamSession(
-          user,
-          String(body.sessionId ?? ''),
-          body.answers as Record<string, unknown> | undefined
-        ),
-      });
+      const data = finishCpnsExamSession(
+        user,
+        String(body.sessionId ?? ''),
+        body.answers as Record<string, unknown> | undefined
+      );
+      if (data.skbToken) {
+        const rec = defaultCpnsDb.getSkbAccessToken(data.skbToken);
+        if (rec) {
+          await kvSetJson(`skb_tok:${rec.skbToken}`, rec);
+        }
+      }
+      sendJson(res, 200, { ok: true, data });
       return;
     }
 
@@ -524,6 +540,77 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       });
       await syncQrisTransactionToKv(approved.transaction);
       sendJson(res, 200, { ok: true, data: approved });
+      return;
+    }
+
+    // ==================== SKB ADAPTIVE CAT ROUTES ====================
+    if (route === 'skb/kisi-kisi' && method === 'GET') {
+      sendJson(res, 200, { ok: true, data: listSkbKisiKisiCatalog() });
+      return;
+    }
+
+    if (route === 'skb/issue-skd-token' && method === 'POST') {
+      const user = verifyCpnsBearerSession(authHeader);
+      const issued = await issueSkdGraduationTokenForUser(user, body, defaultCpnsDb, process.env);
+      sendJson(res, 200, { ok: true, data: issued });
+      return;
+    }
+
+    if (route === 'skb/verify-token' && method === 'POST') {
+      const verified = await verifySkbEntryTokenAsync(body.token, process.env, {
+        db: defaultCpnsDb,
+        skbTokenProof: body.skbTokenProof,
+        jabatan: body.jabatan,
+        jenjang: body.jenjang,
+        namaPeserta: body.namaPeserta,
+        targetSoal: body.targetSoal,
+      });
+      sendJson(res, 200, { ok: true, data: verified });
+      return;
+    }
+
+    if (route === 'skb/exam/start' && method === 'POST') {
+      const started = await startSkbExamSession(body, {
+        db: defaultCpnsDb,
+        env: process.env,
+        adminBypassHeader: req.headers['x-admin-bypass'],
+      });
+      sendJson(res, 200, { ok: true, data: started });
+      return;
+    }
+
+    if (route === 'skb/exam/next' && method === 'POST') {
+      const next = await saveAndAdvanceSkbQuestion(
+        {
+          sessionId: body.sessionId,
+          snapshotToken: body.snapshotToken,
+          currentNomorSoal: body.currentNomorSoal,
+          selectedOption: body.selectedOption,
+          editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+        },
+        { db: defaultCpnsDb, env: process.env }
+      );
+      sendJson(res, 200, { ok: true, data: next });
+      return;
+    }
+
+    if (route === 'skb/exam/finish' && method === 'POST') {
+      const finished = finishSkbExamSession(
+        {
+          sessionId: body.sessionId,
+          snapshotToken: body.snapshotToken,
+          currentNomorSoal: body.currentNomorSoal,
+          selectedOption: body.selectedOption,
+          editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+          saveAdminPreview: body.saveAdminPreview,
+        },
+        {
+          db: defaultCpnsDb,
+          env: process.env,
+          adminBypassHeader: req.headers['x-admin-bypass'],
+        }
+      );
+      sendJson(res, 200, { ok: true, data: finished });
       return;
     }
 

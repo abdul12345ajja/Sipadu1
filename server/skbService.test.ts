@@ -1,0 +1,537 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { signAdminMasterBypassToken } from '../api/_qrisShared.js';
+import { inferCustomJabatanKisiKisi } from '../shared/skbKisiKisi.ts';
+import { CpnsDatabase } from './cpnsDatabase.ts';
+import {
+  finishCpnsExamSession,
+  registerOrLoginCpnsUser,
+  startCpnsExamSessionVip,
+} from './cpnsService.ts';
+import {
+  determineNextTipeHots,
+  determineSkbSegmen,
+  finishSkbExamSession,
+  issueSkdGraduationTokenForUser,
+  saveAndAdvanceSkbQuestion,
+  startSkbExamSession,
+  verifySkbEntryToken,
+  verifySkbEntryTokenAsync,
+  type SkbQuestionGeneratorContext,
+  type SkbQuestionGeneratorFn,
+} from './skbService.ts';
+import {
+  issueSkdGraduationJwtToken,
+  sealSkbSessionSnapshot,
+  unsealSkbSessionSnapshot,
+  verifySkdGraduationJwtToken,
+} from './skbToken.ts';
+
+const TEST_ENV: NodeJS.ProcessEnv = {
+  ...process.env,
+  TOKEN_SECRET_KEY: 'super-secret-skb-jwt-signing-key-for-tests-2026',
+  AUTH_SESSION_SECRET: 'fallback-auth-secret-2026',
+};
+
+function createStubGenerator(capturedContexts: SkbQuestionGeneratorContext[]): SkbQuestionGeneratorFn {
+  return async (ctx) => {
+    capturedContexts.push(ctx);
+    return {
+      nomor_soal: ctx.nomorSoal,
+      tipe_hots: ctx.targetTipeHots,
+      pertanyaan: `[Soal #${ctx.nomorSoal} · ${ctx.segmen} · L${ctx.adaptiveLevel}] Analisis skenario ${ctx.jabatan} topik unik ke-${ctx.nomorSoal}.`,
+      opsi: {
+        A: `Tindakan sesuai regulasi aktif #${ctx.nomorSoal}`,
+        B: 'Alternatif kurang tepat B',
+        C: 'Alternatif kurang tepat C',
+        D: 'Alternatif kurang tepat D',
+        E: 'Alternatif kurang tepat E',
+      },
+      kunci_jawaban: 'A',
+      pembahasan: `Berdasarkan regulasi terbaru (${ctx.kisiKisi.regulasiTerbaruOverride[0]}), opsi A adalah langkah paling tepat.`,
+      ringkasan_topik: `Topik-${ctx.nomorSoal}-${ctx.targetTipeHots}-L${ctx.adaptiveLevel}`,
+    };
+  };
+}
+
+test('JWT HS256 SKD Graduation Token signs, verifies, rejects tampering and expiration', () => {
+  const token = issueSkdGraduationJwtToken(
+    {
+      namaPeserta: 'Budi Santoso',
+      jabatan: 'Pranata Komputer Ahli Pertama',
+      targetSoal: 80,
+      scores: { twk: 100, tiu: 120, tkp: 195, total: 415 },
+    },
+    TEST_ENV
+  );
+
+  const verified = verifySkbEntryToken(token, TEST_ENV);
+  assert.equal(verified.valid, true);
+  assert.equal(verified.payload.nama_peserta, 'Budi Santoso');
+  assert.equal(verified.payload.jabatan, 'Pranata Komputer Ahli Pertama');
+  assert.equal(verified.payload.target_soal, 80);
+  assert.equal(verified.kisiKisi.jenjang, 'Ahli Pertama');
+
+  // Tamper signature
+  const parts = token.split('.');
+  const tampered = `${parts[0]}.${parts[1]}.tamperedSignatureXYZ`;
+  assert.throws(() => verifySkdGraduationJwtToken(tampered, TEST_ENV), /Tanda tangan/);
+
+  // Wrong secret rejected
+  assert.throws(
+    () =>
+      verifySkdGraduationJwtToken(token, {
+        ...TEST_ENV,
+        TOKEN_SECRET_KEY: 'completely-different-secret-key-999999',
+      }),
+    /Tanda tangan/
+  );
+
+  // Expired token rejected
+  const expiredToken = issueSkdGraduationJwtToken(
+    {
+      namaPeserta: 'Expired User',
+      jabatan: 'Analis Kebijakan Ahli Pertama',
+      targetSoal: 100,
+      ttlMs: -5000,
+    },
+    TEST_ENV
+  );
+  assert.throws(() => verifySkdGraduationJwtToken(expiredToken, TEST_ENV), /masa berlaku/);
+});
+
+test('inferCustomJabatanKisiKisi calibrates Jenjang Terampil vs Ahli Pertama and custom jabatan', () => {
+  const prakomTerampil = inferCustomJabatanKisiKisi('Pranata Komputer Terampil');
+  assert.equal(prakomTerampil.jenjang, 'Terampil');
+
+  const customApoteker = inferCustomJabatanKisiKisi('Apoteker Ahli Muda');
+  assert.equal(customApoteker.jenjang, 'Ahli Muda');
+  assert.match(customApoteker.referensiMenpan, /B\/5457\/M\.SM\.01\.00\/2024/);
+});
+
+test('issueSkdGraduationTokenForUser allows both non-passing and passing SKD sessions with locked jabatan & jenjang', async () => {
+  const db = new CpnsDatabase(null);
+  const { user } = registerOrLoginCpnsUser(
+    {
+      namaLengkap: 'Siti Aminah',
+      email: 'siti@example.com',
+      whatsapp: '081234567890',
+      jabatan: 'Auditor Ahli Pertama',
+      jenjang: 'Ahli Pertama',
+    },
+    db,
+    TEST_ENV
+  );
+  assert.equal(user.jabatan, 'Auditor Ahli Pertama');
+  assert.equal(user.jenjang, 'Ahli Pertama');
+
+  db.saveExamSession({
+    sessionId: 'EXM-FAIL',
+    userId: user.userId,
+    merchantOrderId: 'ORD-1',
+    token: 'TOK-1',
+    paktaAcceptedAt: new Date().toISOString(),
+    startedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 60000).toISOString(),
+    finishedAt: new Date().toISOString(),
+    status: 'COMPLETED',
+    tabViolations: 0,
+    orderedQuestionIds: [],
+    optionOrders: {},
+    answers: {},
+    resultSummary: {
+      totalScore: 280,
+      maxTotalScore: 550,
+      passedAll: false,
+      categories: [
+        { category: 'TWK', label: 'Tes Wawasan Kebangsaan (TWK)', rawScore: 55, maxPossible: 150, passingGrade: 65, passed: false, answeredCount: 20, questionCount: 30 },
+        { category: 'TIU', label: 'Tes Intelegensia Umum (TIU)', rawScore: 95, maxPossible: 175, passingGrade: 80, passed: true, answeredCount: 25, questionCount: 35 },
+        { category: 'TKP', label: 'Tes Karakteristik Pribadi (TKP)', rawScore: 130, maxPossible: 225, passingGrade: 166, passed: false, answeredCount: 40, questionCount: 45 },
+      ],
+    },
+  });
+
+  // Non-passing SKD MUST still receive valid SKB access token
+  const failIssued = await issueSkdGraduationTokenForUser(
+    user,
+    { sessionId: 'EXM-FAIL', targetSoal: 80 },
+    db,
+    TEST_ENV
+  );
+  assert.match(failIssued.skbToken, /^SKB-[A-F0-9]{8}-[A-F0-9]{4}$/);
+  assert.equal(failIssued.payload.nama_peserta, 'Siti Aminah');
+  assert.equal(failIssued.payload.jabatan, 'Auditor Ahli Pertama');
+  assert.equal(failIssued.kisiKisi.jenjang, 'Ahli Pertama');
+  assert.equal(failIssued.payload.target_soal, 80);
+
+  // Verify token entry automatically trims spaces and converts lowercase -> uppercase
+  const verifiedTrimmed = await verifySkbEntryTokenAsync(
+    `  ${failIssued.skbToken.toLowerCase()}   `,
+    TEST_ENV,
+    { db, skbTokenProof: failIssued.skbTokenProof }
+  );
+  assert.equal(verifiedTrimmed.valid, true);
+  assert.equal(verifiedTrimmed.normalizedToken, failIssued.skbToken);
+  assert.equal(verifiedTrimmed.jabatan, 'Auditor Ahli Pertama');
+  assert.equal(verifiedTrimmed.jenjang, 'Ahli Pertama');
+
+  db.saveExamSession({
+    sessionId: 'EXM-PASS',
+    userId: user.userId,
+    merchantOrderId: 'ORD-1',
+    token: 'TOK-1',
+    paktaAcceptedAt: new Date().toISOString(),
+    startedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 60000).toISOString(),
+    finishedAt: new Date().toISOString(),
+    status: 'COMPLETED',
+    tabViolations: 0,
+    orderedQuestionIds: [],
+    optionOrders: {},
+    answers: {},
+    resultSummary: {
+      totalScore: 410,
+      maxTotalScore: 550,
+      passedAll: true,
+      categories: [
+        { category: 'TWK', label: 'Tes Wawasan Kebangsaan (TWK)', rawScore: 100, maxPossible: 150, passingGrade: 65, passed: true, answeredCount: 30, questionCount: 30 },
+        { category: 'TIU', label: 'Tes Intelegensia Umum (TIU)', rawScore: 120, maxPossible: 175, passingGrade: 80, passed: true, answeredCount: 35, questionCount: 35 },
+        { category: 'TKP', label: 'Tes Karakteristik Pribadi (TKP)', rawScore: 190, maxPossible: 225, passingGrade: 166, passed: true, answeredCount: 45, questionCount: 45 },
+      ],
+    },
+  });
+
+  const issued = await issueSkdGraduationTokenForUser(
+    user,
+    { sessionId: 'EXM-PASS', jabatan: 'Auditor Ahli Pertama', targetSoal: 80 },
+    db,
+    TEST_ENV
+  );
+  assert.equal(issued.payload.nama_peserta, 'Siti Aminah');
+  assert.equal(issued.payload.jabatan, 'Auditor Ahli Pertama');
+  assert.equal(issued.payload.target_soal, 80);
+});
+
+test('finishCpnsExamSession mints SKB token even when failing SKD, and startSkbExamSession locks jabatan with trim+uppercase token', async () => {
+  const db = new CpnsDatabase(null);
+  const { user } = registerOrLoginCpnsUser(
+    {
+      namaLengkap: 'Bagus Pratama',
+      email: 'bagus@example.com',
+      whatsapp: '081345678901',
+      jabatan: 'Pranata Komputer Terampil',
+      jenjang: 'Terampil',
+    },
+    db,
+    TEST_ENV
+  );
+
+  const startedSkd = startCpnsExamSessionVip(
+    user,
+    { packageSku: 'CPNS_REGULER', paktaAccepted: true },
+    db,
+    TEST_ENV
+  );
+  // Finish immediately with 0 answers (fails SKD passing grade)
+  const finishedSkd = finishCpnsExamSession(user, startedSkd.sessionId, {}, db, TEST_ENV);
+  assert.equal(finishedSkd.resultSummary.passedAll, false);
+  assert.match(finishedSkd.skbToken || '', /^SKB-[A-F0-9]{8}-[A-F0-9]{4}$/);
+  assert.ok(finishedSkd.skbTokenProof);
+
+  // Use clean fresh DB instance to simulate stateless serverless cold start using skbTokenProof
+  const freshDb = new CpnsDatabase(null);
+  const captured: SkbQuestionGeneratorContext[] = [];
+  const generatorFn = createStubGenerator(captured);
+
+  const skbSession = await startSkbExamSession(
+    {
+      mode: 'TOKEN_SKD',
+      token: `  ${finishedSkd.skbToken!.toLowerCase()}  `,
+      skbTokenProof: finishedSkd.skbTokenProof,
+      jabatan: user.jabatan,
+      jenjang: user.jenjang,
+    },
+    { db: freshDb, env: TEST_ENV, generatorFn }
+  );
+
+  assert.equal(skbSession.namaPeserta, 'Bagus Pratama');
+  assert.equal(skbSession.jabatan, 'Pranata Komputer Terampil');
+  assert.equal(skbSession.jenjang, 'Terampil');
+  assert.equal(captured[0].jabatan, 'Pranata Komputer Terampil');
+  assert.equal(captured[0].kisiKisi.jenjang, 'Terampil');
+
+  // Invalid token must fail
+  await assert.rejects(
+    () =>
+      startSkbExamSession(
+        {
+          mode: 'TOKEN_SKD',
+          token: '  skb-invalid-9999 ',
+          skbTokenProof: finishedSkd.skbTokenProof,
+        },
+        { db: freshDb, env: TEST_ENV, generatorFn }
+      ),
+    /Token SKB tidak valid/
+  );
+});
+
+test('SKB Adaptive Flow: 1 question per click, Literasi/Numerasi alternation, +1/-1 leveling, topic history, hidden kunci_jawaban, and final grading', async () => {
+  const db = new CpnsDatabase(null);
+  const captured: SkbQuestionGeneratorContext[] = [];
+  const generatorFn = createStubGenerator(captured);
+
+  const started = await startSkbExamSession(
+    {
+      mode: 'DEMO',
+      namaPeserta: 'Rahmat Hidayat',
+      jabatan: 'Analis Kebijakan Ahli Pertama',
+      targetSoal: 80,
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+
+  // Confirm only 1 question generated initially & kunci_jawaban/pembahasan are omitted
+  assert.equal(captured.length, 1);
+  assert.equal(started.targetSoal, 80);
+  assert.equal(started.adaptiveLevel, 2);
+  assert.equal(started.currentQuestion.nomor_soal, 1);
+  assert.equal(started.currentQuestion.tipe_hots, 'LITERASI');
+  assert.equal(started.currentQuestion.segmen, 'KEMAMPUAN_UMUM');
+  assert.equal('kunci_jawaban' in started.currentQuestion, false);
+  assert.equal('pembahasan' in started.currentQuestion, false);
+  assert.equal(started.snapshotToken.includes('kunci_jawaban'), false);
+
+  // Step 1 -> Answer Q1 CORRECT ('A'): Level should increase 2 -> 3 and switch to NUMERASI
+  const step2 = await saveAndAdvanceSkbQuestion(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: started.snapshotToken,
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+
+  assert.equal(step2.completed, false);
+  if (step2.completed) throw new Error('Expected step2 not completed');
+  assert.equal(step2.adaptiveLevel, 3);
+  assert.equal(step2.nextQuestion.nomor_soal, 2);
+  assert.equal(step2.nextQuestion.tipe_hots, 'NUMERASI');
+  assert.equal(captured[1].lastResult, 'BENAR');
+  assert.deepEqual(captured[1].riwayatTopik, ['Topik-1-LITERASI-L2']);
+
+  // Step 2 -> Answer Q2 CORRECT ('A'): Level should increase 3 -> 4 and switch back to LITERASI
+  const step3 = await saveAndAdvanceSkbQuestion(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: step2.snapshotToken,
+      currentNomorSoal: 2,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+
+  assert.equal(step3.completed, false);
+  if (step3.completed) throw new Error('Expected step3 not completed');
+  assert.equal(step3.adaptiveLevel, 4);
+  assert.equal(step3.nextQuestion.nomor_soal, 3);
+  assert.equal(step3.nextQuestion.tipe_hots, 'LITERASI');
+
+  // Step 3 -> Answer Q3 WRONG ('C'): Level should decrease 4 -> 3 and pass lastResult='SALAH' + lastTopik
+  const step4 = await saveAndAdvanceSkbQuestion(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: step3.snapshotToken,
+      currentNomorSoal: 3,
+      selectedOption: 'C',
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+
+  assert.equal(step4.completed, false);
+  if (step4.completed) throw new Error('Expected step4 not completed');
+  assert.equal(step4.adaptiveLevel, 3);
+  assert.equal(step4.nextQuestion.nomor_soal, 4);
+  assert.equal(step4.nextQuestion.tipe_hots, 'NUMERASI');
+  assert.equal(captured[3].lastResult, 'SALAH');
+  assert.equal(captured[3].lastTopik, 'Topik-3-LITERASI-L4');
+  assert.equal(captured[3].riwayatTopik.length, 3);
+
+  // Navigate back to Q1 (already generated) -> must NOT invoke Gemini again
+  const backAdvance = await saveAndAdvanceSkbQuestion(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: step4.snapshotToken,
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+  assert.equal(captured.length, 4);
+  assert.equal(backAdvance.completed, false);
+  if (!backAdvance.completed) {
+    assert.equal(backAdvance.nextQuestion.nomor_soal, 2);
+  }
+
+  // Finish exam after Q4 answered 'B' (wrong): total 2 right (Q1, Q2) & 2 wrong (Q3, Q4)
+  const finished = finishSkbExamSession(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: step4.snapshotToken,
+      currentNomorSoal: 4,
+      selectedOption: 'B',
+    },
+    { db, env: TEST_ENV }
+  );
+
+  assert.equal(finished.results.generatedCount, 4);
+  assert.equal(finished.results.correctCount, 2);
+  assert.equal(finished.results.wrongCount, 2);
+  assert.equal(finished.results.unansweredCount, 0);
+  assert.equal(finished.results.literasiTotal, 2);
+  assert.equal(finished.results.literasiCorrect, 1);
+  assert.equal(finished.results.numerasiTotal, 2);
+  assert.equal(finished.results.numerasiCorrect, 1);
+  assert.equal(finished.results.skorSkala500, Math.round((2 / 80) * 500));
+  assert.equal(finished.results.reviewItems.length, 4);
+  assert.match(finished.results.reviewItems[0].pembahasan, /UU No\. 20 Tahun 2023/);
+});
+
+test('Segmen & Alternation rules map 80 vs 100 question cutoffs cleanly', () => {
+  assert.equal(determineSkbSegmen(24, 80), 'KEMAMPUAN_UMUM');
+  assert.equal(determineSkbSegmen(25, 80), 'KEMAMPUAN_KHUSUS');
+  assert.equal(determineSkbSegmen(30, 100), 'KEMAMPUAN_UMUM');
+  assert.equal(determineSkbSegmen(31, 100), 'KEMAMPUAN_KHUSUS');
+
+  assert.equal(determineNextTipeHots([]), 'LITERASI');
+  assert.equal(determineNextTipeHots([{ tipe_hots: 'LITERASI' }]), 'NUMERASI');
+  assert.equal(
+    determineNextTipeHots([{ tipe_hots: 'LITERASI' }, { tipe_hots: 'NUMERASI' }]),
+    'LITERASI'
+  );
+
+  // AES-256-GCM snapshot seal/unseal roundtrip
+  const sealed = sealSkbSessionSnapshot({ hello: 'skb-secret-state', n: 42 }, TEST_ENV);
+  const unsealed = unsealSkbSessionSnapshot<{ hello: string; n: number }>(sealed, TEST_ENV);
+  assert.deepEqual(unsealed, { hello: 'skb-secret-state', n: 42 });
+  assert.equal(unsealSkbSessionSnapshot(`${sealed}x`, TEST_ENV), null);
+});
+
+test('SKB Admin Bypass verifies HMAC bypass token, skips SKD/SKB token guard, and isolates results from regular DB', async () => {
+  const db = new CpnsDatabase(null);
+  const captured: SkbQuestionGeneratorContext[] = [];
+  const generatorFn = createStubGenerator(captured);
+
+  // 1. Missing or forged admin bypass token must be rejected
+  await assert.rejects(
+    () =>
+      startSkbExamSession(
+        {
+          mode: 'ADMIN_BYPASS',
+          namaPeserta: 'Attacker',
+          jabatan: 'Analis Kebijakan Ahli Pertama',
+          targetSoal: 80,
+        },
+        { db, env: TEST_ENV, generatorFn }
+      ),
+    /Mode Rahasia Admin ditolak/
+  );
+
+  await assert.rejects(
+    () =>
+      startSkbExamSession(
+        {
+          mode: 'ADMIN_BYPASS',
+          namaPeserta: 'Attacker',
+          jabatan: 'Analis Kebijakan Ahli Pertama',
+        },
+        { db, env: TEST_ENV, generatorFn, adminBypassHeader: 'Bearer forged.token' }
+      ),
+    /Mode Rahasia Admin ditolak/
+  );
+
+  // 2. Valid HMAC-signed admin bypass token starts SKB without SKD or SKB token
+  const adminIssued = signAdminMasterBypassToken(TEST_ENV);
+  const started = await startSkbExamSession(
+    {
+      mode: 'ADMIN_BYPASS',
+      namaPeserta: 'Admin Pratinjau SIPADU',
+      jabatan: 'Guru Ahli Pertama',
+      jenjang: 'Ahli Pertama',
+      targetSoal: 80,
+    },
+    {
+      db,
+      env: TEST_ENV,
+      generatorFn,
+      adminBypassHeader: `Bearer ${adminIssued.token}`,
+    }
+  );
+
+  assert.equal(started.mode, 'ADMIN_BYPASS');
+  assert.equal(started.isAdminBypass, true);
+  assert.equal(started.jabatan, 'Guru Ahli Pertama');
+  assert.equal(started.targetSoal, 80);
+  assert.equal(db.getSkbSession(started.sessionId), null);
+  assert.equal(db.listRegularSkbSessions().length, 0);
+
+  // 3. Advance & finish without persisting to regular participant DB
+  const step2 = await saveAndAdvanceSkbQuestion(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: started.snapshotToken,
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+  assert.equal(step2.completed, false);
+  assert.equal(db.listRegularSkbSessions().length, 0);
+
+  const finished = finishSkbExamSession(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: step2.snapshotToken,
+      currentNomorSoal: 2,
+      selectedOption: 'B',
+    },
+    { db, env: TEST_ENV }
+  );
+  assert.equal(finished.results.mode, 'ADMIN_BYPASS');
+  assert.equal(finished.results.isAdminBypass, true);
+  assert.equal(finished.results.persistedToDatabase, false);
+  assert.equal(finished.results.correctCount, 1);
+  assert.equal(db.getSkbSession(started.sessionId), null);
+  assert.equal(db.listRegularSkbSessions().length, 0);
+  assert.equal(db.getSkbAdminPreviewSession(started.sessionId), null);
+
+  // 4. Optional saveAdminPreview requires valid adminBypassHeader and writes only to isolated archive
+  assert.throws(
+    () =>
+      finishSkbExamSession(
+        {
+          sessionId: started.sessionId,
+          snapshotToken: finished.snapshotToken,
+          saveAdminPreview: true,
+        },
+        { db, env: TEST_ENV }
+      ),
+    /Sesi Ruang Admin tidak valid/
+  );
+
+  const savedPreview = finishSkbExamSession(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: finished.snapshotToken,
+      saveAdminPreview: true,
+    },
+    {
+      db,
+      env: TEST_ENV,
+      adminBypassHeader: `Bearer ${adminIssued.token}`,
+    }
+  );
+  assert.equal(savedPreview.results.persistedToDatabase, true);
+  assert.ok(db.getSkbAdminPreviewSession(started.sessionId));
+  assert.equal(db.listRegularSkbSessions().length, 0);
+});

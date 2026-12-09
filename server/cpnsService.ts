@@ -31,6 +31,7 @@ import {
   defaultCpnsDb,
   type SipaduAdminTokenRecord,
 } from './cpnsDatabase.ts';
+import { inferCustomJabatanKisiKisi } from '../shared/skbKisiKisi.ts';
 import {
   getPaymentTokenSecret,
   issueReceiptToken,
@@ -39,6 +40,11 @@ import {
   safeEqualStrings,
   SKU_PRICING,
 } from './paymentPricing.ts';
+import {
+  deriveDeterministicSkbAccessToken,
+  issueSkbTokenProof,
+  issueSkdGraduationJwtToken,
+} from './skbToken.ts';
 
 export interface CpnsPackageInfo {
   sku: CpnsPackageSku;
@@ -167,7 +173,13 @@ export function generateUniqueAccessToken(
 // ======================= STEP 1: REGISTER / LOGIN USER =======================
 
 export function registerOrLoginCpnsUser(
-  input: { namaLengkap?: unknown; email?: unknown; whatsapp?: unknown },
+  input: {
+    namaLengkap?: unknown;
+    email?: unknown;
+    whatsapp?: unknown;
+    jabatan?: unknown;
+    jenjang?: unknown;
+  },
   db: CpnsDatabase = defaultCpnsDb,
   env: NodeJS.ProcessEnv = process.env
 ): {
@@ -183,6 +195,8 @@ export function registerOrLoginCpnsUser(
   const emailNorm = normalizeEmail(emailRaw);
   const whatsappRaw = String(input.whatsapp ?? '').trim().slice(0, 30);
   const whatsappNorm = normalizeWhatsapp(whatsappRaw);
+  const rawJabatan = String(input.jabatan ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
+  const rawJenjang = String(input.jenjang ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 40);
 
   if (namaLengkap.length < 3) {
     throw new FriendlyApiError(
@@ -219,22 +233,39 @@ export function registerOrLoginCpnsUser(
         'AUTH_401'
       );
     }
+    const resolvedJabatan =
+      rawJabatan || existing.jabatan || 'Analis Kebijakan Ahli Pertama';
+    const resolvedJenjang =
+      rawJenjang ||
+      existing.jenjang ||
+      inferCustomJabatanKisiKisi(resolvedJabatan).jenjang;
+    const updatedUser: CpnsUserRecord = db.saveUser({
+      ...existing,
+      namaLengkap: namaLengkap || existing.namaLengkap,
+      jabatan: resolvedJabatan,
+      jenjang: resolvedJenjang,
+    });
     const sessionToken = signToken(
       {
-        userId: existing.userId,
-        namaLengkap: existing.namaLengkap,
-        email: existing.email,
-        emailNorm: existing.emailNorm,
-        whatsapp: existing.whatsapp,
-        whatsappNorm: existing.whatsappNorm,
-        createdAt: existing.createdAt,
+        userId: updatedUser.userId,
+        namaLengkap: updatedUser.namaLengkap,
+        email: updatedUser.email,
+        emailNorm: updatedUser.emailNorm,
+        whatsapp: updatedUser.whatsapp,
+        whatsappNorm: updatedUser.whatsappNorm,
+        jabatan: updatedUser.jabatan,
+        jenjang: updatedUser.jenjang,
+        createdAt: updatedUser.createdAt,
         exp: Date.now() + 24 * 3600 * 1000,
       },
       'cpns_user',
       env
     );
-    return { user: existing, sessionToken, isReturning: true };
+    return { user: updatedUser, sessionToken, isReturning: true };
   }
+
+  const resolvedJabatan = rawJabatan || 'Analis Kebijakan Ahli Pertama';
+  const resolvedJenjang = rawJenjang || inferCustomJabatanKisiKisi(resolvedJabatan).jenjang;
 
   const user: CpnsUserRecord = {
     userId: deriveDeterministicCpnsUserId(emailNorm),
@@ -243,6 +274,8 @@ export function registerOrLoginCpnsUser(
     emailNorm,
     whatsapp: whatsappRaw,
     whatsappNorm,
+    jabatan: resolvedJabatan,
+    jenjang: resolvedJenjang,
     createdAt: new Date().toISOString(),
   };
   db.saveUser(user);
@@ -255,6 +288,8 @@ export function registerOrLoginCpnsUser(
       emailNorm: user.emailNorm,
       whatsapp: user.whatsapp,
       whatsappNorm: user.whatsappNorm,
+      jabatan: user.jabatan,
+      jenjang: user.jenjang,
       createdAt: user.createdAt,
       exp: Date.now() + 24 * 3600 * 1000,
     },
@@ -287,6 +322,8 @@ export function verifyCpnsBearerSession(
     emailNorm?: string;
     whatsapp?: string;
     whatsappNorm?: string;
+    jabatan?: string;
+    jenjang?: string;
     createdAt?: string;
     exp: number;
   }>(token, 'cpns_user', env);
@@ -307,6 +344,8 @@ export function verifyCpnsBearerSession(
       emailNorm: decoded.emailNorm,
       whatsapp: decoded.whatsapp || decoded.whatsappNorm,
       whatsappNorm: decoded.whatsappNorm,
+      jabatan: decoded.jabatan || 'Analis Kebijakan Ahli Pertama',
+      jenjang: decoded.jenjang || 'Ahli Pertama',
       createdAt: decoded.createdAt || new Date().toISOString(),
     });
   }
@@ -1305,17 +1344,88 @@ export function saveCpnsExamAnswer(
   return { saved: true };
 }
 
+function mintSkbAccessForFinishedSkd(
+  user: CpnsUserRecord,
+  session: CpnsExamSessionRecord,
+  summary: SkdExamScoreSummary,
+  db: CpnsDatabase,
+  env: NodeJS.ProcessEnv = process.env
+): {
+  skbToken: string;
+  skbTokenProof: string;
+  skbGraduationToken: string;
+} {
+  const jabatan = user.jabatan?.trim() || 'Analis Kebijakan Ahli Pertama';
+  const jenjang = user.jenjang?.trim() || inferCustomJabatanKisiKisi(jabatan).jenjang;
+  const skbToken = deriveDeterministicSkbAccessToken(
+    {
+      userId: user.userId,
+      skdSessionId: session.sessionId,
+      jabatan,
+      jenjang,
+    },
+    env
+  );
+  const issuedAt = new Date().toISOString();
+  db.saveSkbAccessToken({
+    skbToken,
+    userId: user.userId,
+    namaPeserta: user.namaLengkap,
+    jabatan,
+    jenjang,
+    targetSoal: 100,
+    skdSessionId: session.sessionId,
+    passedAll: summary.passedAll,
+    issuedAt,
+  });
+  const skbTokenProof = issueSkbTokenProof(
+    {
+      skbToken,
+      userId: user.userId,
+      skdSessionId: session.sessionId,
+      namaPeserta: user.namaLengkap,
+      jabatan,
+      jenjang,
+      targetSoal: 100,
+      passedAll: summary.passedAll,
+      issuedAt,
+    },
+    env
+  );
+  const twk = summary.categories.find((c) => c.category === 'TWK')?.rawScore ?? 0;
+  const tiu = summary.categories.find((c) => c.category === 'TIU')?.rawScore ?? 0;
+  const tkp = summary.categories.find((c) => c.category === 'TKP')?.rawScore ?? 0;
+  const skbGraduationToken = issueSkdGraduationJwtToken(
+    {
+      namaPeserta: user.namaLengkap,
+      jabatan,
+      targetSoal: 100,
+      userId: user.userId,
+      skdSessionId: session.sessionId,
+      scores: { twk, tiu, tkp, total: summary.totalScore },
+    },
+    env
+  );
+
+  return { skbToken, skbTokenProof, skbGraduationToken };
+}
+
 export function recordCpnsViolation(
   user: CpnsUserRecord,
   sessionId: string,
   displayAnswers: Record<string, unknown> | undefined,
-  db: CpnsDatabase = defaultCpnsDb
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
 ): {
   tabViolations: number;
   terminated: boolean;
+  sessionId?: string;
   resultSummary?: SkdExamScoreSummary;
   reviewItems?: ClientExamReviewItem[];
   quotaRemaining?: number;
+  skbToken?: string;
+  skbTokenProof?: string;
+  skbGraduationToken?: string;
 } {
   const session = db.getExamSession(sessionId);
   if (!session || session.userId !== user.userId) {
@@ -1328,12 +1438,16 @@ export function recordCpnsViolation(
 
   if (session.status !== 'ACTIVE') {
     const tx = db.getTransaction(session.merchantOrderId);
+    const summary = session.resultSummary ?? evaluateSkdAnswers(CPNS_QUESTIONS, session.answers);
+    const skbAccess = mintSkbAccessForFinishedSkd(user, session, summary, db, env);
     return {
       tabViolations: session.tabViolations,
       terminated: true,
-      resultSummary: session.resultSummary ?? evaluateSkdAnswers(CPNS_QUESTIONS, session.answers),
+      sessionId: session.sessionId,
+      resultSummary: summary,
       reviewItems: buildReviewItemsForSession(session),
       quotaRemaining: tx?.quotaRemaining ?? 0,
+      ...skbAccess,
     };
   }
 
@@ -1346,12 +1460,15 @@ export function recordCpnsViolation(
     session.resultSummary = summary;
     db.saveExamSession(session);
     const tx = db.getTransaction(session.merchantOrderId);
+    const skbAccess = mintSkbAccessForFinishedSkd(user, session, summary, db, env);
     return {
       tabViolations: session.tabViolations,
       terminated: true,
+      sessionId: session.sessionId,
       resultSummary: summary,
       reviewItems: buildReviewItemsForSession(session),
       quotaRemaining: tx?.quotaRemaining ?? 0,
+      ...skbAccess,
     };
   }
 
@@ -1366,14 +1483,19 @@ export function finishCpnsExamSession(
   user: CpnsUserRecord,
   sessionId: string,
   displayAnswers: Record<string, unknown> | undefined,
-  db: CpnsDatabase = defaultCpnsDb
+  db: CpnsDatabase = defaultCpnsDb,
+  env: NodeJS.ProcessEnv = process.env
 ): {
+  sessionId: string;
   status: CpnsExamSessionRecord['status'];
   finishedAt: string;
   tabViolations: number;
   resultSummary: SkdExamScoreSummary;
   reviewItems: ClientExamReviewItem[];
   quotaRemaining: number;
+  skbToken: string;
+  skbTokenProof: string;
+  skbGraduationToken: string;
 } {
   const session = db.getExamSession(sessionId);
   if (!session || session.userId !== user.userId) {
@@ -1391,13 +1513,17 @@ export function finishCpnsExamSession(
   }
 
   const tx = db.getTransaction(session.merchantOrderId);
+  const summary = session.resultSummary ?? evaluateSkdAnswers(CPNS_QUESTIONS, session.answers);
+  const skbAccess = mintSkbAccessForFinishedSkd(user, session, summary, db, env);
   return {
+    sessionId: session.sessionId,
     status: session.status,
     finishedAt: session.finishedAt || new Date().toISOString(),
     tabViolations: session.tabViolations,
-    resultSummary: session.resultSummary ?? evaluateSkdAnswers(CPNS_QUESTIONS, session.answers),
+    resultSummary: summary,
     reviewItems: buildReviewItemsForSession(session),
     quotaRemaining: tx?.quotaRemaining ?? 0,
+    ...skbAccess,
   };
 }
 

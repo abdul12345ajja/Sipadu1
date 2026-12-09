@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
   Clock,
+  Copy,
   FileCheck2,
   KeyRound,
   Loader2,
@@ -24,6 +26,11 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import {
+  inferCustomJabatanKisiKisi,
+  SKB_KISI_KISI_CATALOG,
+  type SkbJenjang,
+} from '../../shared/skbKisiKisi.ts';
+import {
   CPNS_EXAM_DURATION_SECONDS,
   CPNS_TOTAL_MAX_SCORE,
   type FiguralSpec,
@@ -33,6 +40,10 @@ import {
 } from '../data/cpns/types.ts';
 import type { SkdExamScoreSummary } from '../utils/cpnsShuffle.ts';
 import {
+  loadCpnsParticipantSession,
+  saveCpnsParticipantSession,
+} from '../utils/cpnsSessionStorage.ts';
+import {
   APP_COPYRIGHT_FULL,
   APP_DOMAIN_URL,
   CPNS_OFFICIAL_DISCLAIMER,
@@ -41,9 +52,19 @@ import {
 } from '../utils/schoolGovernance.ts';
 import { FiguralSvgDiagram } from './FiguralSvgDiagram.tsx';
 
+const SKB_JENJANG_OPTIONS: readonly SkbJenjang[] = [
+  'Pemula',
+  'Terampil',
+  'Mahir',
+  'Penyelia',
+  'Ahli Pertama',
+  'Ahli Muda',
+];
+
 interface CpnsCatSimulatorViewProps {
   onBackToPortal: () => void;
   onOpenTokenValidation: () => void;
+  onProceedToSkb?: (skbToken?: string) => void;
   adminBypassToken?: string | null;
   onBackToRuangAdmin?: () => void;
 }
@@ -63,6 +84,8 @@ interface CpnsUserProfile {
   namaLengkap: string;
   email: string;
   whatsapp: string;
+  jabatan?: string;
+  jenjang?: string;
   createdAt: string;
 }
 
@@ -119,6 +142,7 @@ interface ClientExamReviewItem {
 }
 
 interface ExamResultsState {
+  sessionId?: string;
   status: string;
   finishedAt: string;
   tabViolations: number;
@@ -126,6 +150,9 @@ interface ExamResultsState {
   resultSummary: SkdExamScoreSummary;
   reviewItems: ClientExamReviewItem[];
   quotaRemaining: number;
+  skbToken?: string;
+  skbTokenProof?: string;
+  skbGraduationToken?: string;
 }
 
 const DEFAULT_CPNS_PACKAGES: CpnsPackageInfo[] = [
@@ -200,6 +227,7 @@ function savePendingCpnsOrder(entry: StoredPendingCpnsOrder): void {
 export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   onBackToPortal,
   onOpenTokenValidation,
+  onProceedToSkb,
   adminBypassToken = null,
   onBackToRuangAdmin,
 }) => {
@@ -210,14 +238,47 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   const [phase, setPhase] = useState<'wizard' | 'exam' | 'results'>('wizard');
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
 
-  // Auth & Account State (Bearer token held strictly in React memory)
+  // Auth & Account State (Bearer token held strictly in React memory; Jabatan/Jenjang synced to localStorage)
+  const storedSessionInit = useMemo(() => loadCpnsParticipantSession(), []);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [user, setUser] = useState<CpnsUserProfile | null>(null);
   const [userTransactions, setUserTransactions] = useState<CpnsTransaction[]>([]);
-  const [authNama, setAuthNama] = useState('');
-  const [authEmail, setAuthEmail] = useState('');
-  const [authWhatsapp, setAuthWhatsapp] = useState('');
+  const [authNama, setAuthNama] = useState(storedSessionInit?.namaPeserta || '');
+  const [authEmail, setAuthEmail] = useState(storedSessionInit?.email || '');
+  const [authWhatsapp, setAuthWhatsapp] = useState(storedSessionInit?.whatsapp || '');
+  const [authJabatanPreset, setAuthJabatanPreset] = useState<string>(() => {
+    const savedJab = storedSessionInit?.jabatan;
+    if (savedJab) {
+      const matched = SKB_KISI_KISI_CATALOG.find(
+        (item) => item.namaJabatan.toLowerCase() === savedJab.toLowerCase()
+      );
+      return matched ? matched.namaJabatan : '__CUSTOM__';
+    }
+    return SKB_KISI_KISI_CATALOG[0]?.namaJabatan || 'Analis Kebijakan Ahli Pertama';
+  });
+  const [authCustomJabatan, setAuthCustomJabatan] = useState<string>(() => {
+    const savedJab = storedSessionInit?.jabatan;
+    if (!savedJab) return '';
+    const matched = SKB_KISI_KISI_CATALOG.some(
+      (item) => item.namaJabatan.toLowerCase() === savedJab.toLowerCase()
+    );
+    return matched ? '' : savedJab;
+  });
+  const [authJenjang, setAuthJenjang] = useState<SkbJenjang>(() => {
+    const savedJenjang = storedSessionInit?.jenjang as SkbJenjang | undefined;
+    if (savedJenjang && SKB_JENJANG_OPTIONS.includes(savedJenjang)) {
+      return savedJenjang;
+    }
+    return SKB_KISI_KISI_CATALOG[0]?.jenjang || 'Ahli Pertama';
+  });
   const [authLoading, setAuthLoading] = useState(false);
+
+  const resolvedSelectedJabatan = useMemo(() => {
+    if (authJabatanPreset === '__CUSTOM__') {
+      return authCustomJabatan.trim() || 'Analis Kebijakan Ahli Pertama';
+    }
+    return authJabatanPreset;
+  }, [authJabatanPreset, authCustomJabatan]);
 
   // Packages & Orders
   const [packages, setPackages] = useState<CpnsPackageInfo[]>(DEFAULT_CPNS_PACKAGES);
@@ -292,6 +353,11 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   // Results & Review State
   const [examResults, setExamResults] = useState<ExamResultsState | null>(null);
   const [reviewFilter, setReviewFilter] = useState<'ALL' | SkdCategory | 'INCORRECT'>('ALL');
+  const [skbTargetSoal, setSkbTargetSoal] = useState<80 | 100>(
+    storedSessionInit?.targetSoal === 80 ? 80 : 100
+  );
+  const [skbTokenUpdating, setSkbTokenUpdating] = useState(false);
+  const [skbTokenCopied, setSkbTokenCopied] = useState(false);
 
   const answersRef = useRef<Record<string, OptionLetter>>({});
   answersRef.current = examAnswers;
@@ -536,12 +602,16 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         ok?: boolean;
         error?: string;
         data?: {
+          sessionId?: string;
           status: string;
           finishedAt: string;
           tabViolations: number;
           resultSummary: SkdExamScoreSummary;
           reviewItems: ClientExamReviewItem[];
           quotaRemaining: number;
+          skbToken?: string;
+          skbTokenProof?: string;
+          skbGraduationToken?: string;
         };
       };
       if (!res.ok || !json.ok || !json.data) {
@@ -555,7 +625,28 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         document.exitFullscreen?.().catch(() => {});
       }
 
+      const activeJabatan = user?.jabatan || resolvedSelectedJabatan;
+      const activeJenjang =
+        user?.jenjang || authJenjang || inferCustomJabatanKisiKisi(activeJabatan).jenjang;
+      const activeToken = json.data.skbToken || json.data.skbGraduationToken || '';
+
+      saveCpnsParticipantSession({
+        namaPeserta: user?.namaLengkap || authNama || 'Peserta CPNS',
+        email: user?.email || authEmail || undefined,
+        whatsapp: user?.whatsapp || authWhatsapp || undefined,
+        jabatan: activeJabatan,
+        jenjang: activeJenjang,
+        targetSoal: skbTargetSoal,
+        skdCompleted: true,
+        skdPassed: json.data.resultSummary.passedAll,
+        skdSessionId: json.data.sessionId ?? examSessionId,
+        skbToken: activeToken || undefined,
+        skbTokenProof: json.data.skbTokenProof,
+        skbGraduationToken: json.data.skbGraduationToken,
+      });
+
       setExamResults({
+        sessionId: json.data.sessionId ?? examSessionId,
         status: json.data.status,
         finishedAt: json.data.finishedAt,
         tabViolations: json.data.tabViolations,
@@ -563,17 +654,107 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         resultSummary: json.data.resultSummary,
         reviewItems: json.data.reviewItems,
         quotaRemaining: json.data.quotaRemaining,
+        skbToken: activeToken || undefined,
+        skbTokenProof: json.data.skbTokenProof,
+        skbGraduationToken: json.data.skbGraduationToken,
       });
       setReviewFilter('ALL');
       setPhase('results');
       void refreshProfile(sessionToken);
     } catch {
-      setWizardError('Koneksi terputus saat mengakhiri ujian. Coba tekan Selesai Ujian lagi.');
+      setWizardError('Koneksi terputus saat mengakhiri ujian. Coba tekan Selesai SKD lagi.');
     } finally {
       finishingRef.current = false;
       setFinishingExam(false);
     }
-  }, [examSessionId, sessionToken, refreshProfile]);
+  }, [
+    examSessionId,
+    sessionToken,
+    refreshProfile,
+    user,
+    resolvedSelectedJabatan,
+    authJenjang,
+    authNama,
+    authEmail,
+    authWhatsapp,
+    skbTargetSoal,
+  ]);
+
+  const handleRefreshSkbToken = useCallback(
+    async (nextTargetSoal: 80 | 100) => {
+      if (!sessionToken || !examResults?.sessionId) return;
+      const lockedJabatan = user?.jabatan || resolvedSelectedJabatan;
+      const lockedJenjang =
+        user?.jenjang || authJenjang || inferCustomJabatanKisiKisi(lockedJabatan).jenjang;
+      setSkbTokenUpdating(true);
+      try {
+        const res = await fetch('/api/skb/issue-skd-token', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionToken}`,
+          },
+          body: JSON.stringify({
+            sessionId: examResults.sessionId,
+            jabatan: lockedJabatan,
+            jenjang: lockedJenjang,
+            targetSoal: nextTargetSoal,
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          data?: {
+            token?: string;
+            skbToken?: string;
+            skbTokenProof?: string;
+            jwtToken?: string;
+          };
+        };
+        if (res.ok && json.ok && json.data) {
+          const updatedToken = json.data.skbToken || json.data.token;
+          saveCpnsParticipantSession({
+            namaPeserta: user?.namaLengkap || authNama || 'Peserta CPNS',
+            email: user?.email || authEmail || undefined,
+            whatsapp: user?.whatsapp || authWhatsapp || undefined,
+            jabatan: lockedJabatan,
+            jenjang: lockedJenjang,
+            targetSoal: nextTargetSoal,
+            skdCompleted: true,
+            skdPassed: examResults.resultSummary.passedAll,
+            skdSessionId: examResults.sessionId,
+            skbToken: updatedToken,
+            skbTokenProof: json.data.skbTokenProof,
+            skbGraduationToken: json.data.jwtToken,
+          });
+          setExamResults((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  skbToken: updatedToken ?? prev.skbToken,
+                  skbTokenProof: json.data?.skbTokenProof ?? prev.skbTokenProof,
+                  skbGraduationToken: json.data?.jwtToken ?? prev.skbGraduationToken,
+                }
+              : prev
+          );
+        }
+      } catch {
+        // Keep current issued token if network fails briefly
+      } finally {
+        setSkbTokenUpdating(false);
+      }
+    },
+    [
+      sessionToken,
+      examResults?.sessionId,
+      examResults?.resultSummary.passedAll,
+      user,
+      resolvedSelectedJabatan,
+      authJenjang,
+      authNama,
+      authEmail,
+      authWhatsapp,
+    ]
+  );
 
   // Countdown timer during active exam
   useEffect(() => {
@@ -613,11 +794,15 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         data?: {
+          sessionId?: string;
           tabViolations: number;
           terminated: boolean;
           resultSummary?: SkdExamScoreSummary;
           reviewItems?: ClientExamReviewItem[];
           quotaRemaining?: number;
+          skbToken?: string;
+          skbTokenProof?: string;
+          skbGraduationToken?: string;
         };
       };
       if (res.ok && json.ok && json.data) {
@@ -628,7 +813,28 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           }
           setPrivacyShield(false);
           setViolationModalCount(null);
+          const activeJabatan = user?.jabatan || resolvedSelectedJabatan;
+          const activeJenjang =
+            user?.jenjang || authJenjang || inferCustomJabatanKisiKisi(activeJabatan).jenjang;
+          const activeToken = json.data.skbToken || json.data.skbGraduationToken || '';
+
+          saveCpnsParticipantSession({
+            namaPeserta: user?.namaLengkap || authNama || 'Peserta CPNS',
+            email: user?.email || authEmail || undefined,
+            whatsapp: user?.whatsapp || authWhatsapp || undefined,
+            jabatan: activeJabatan,
+            jenjang: activeJenjang,
+            targetSoal: skbTargetSoal,
+            skdCompleted: true,
+            skdPassed: json.data.resultSummary.passedAll,
+            skdSessionId: json.data.sessionId ?? examSessionId,
+            skbToken: activeToken || undefined,
+            skbTokenProof: json.data.skbTokenProof,
+            skbGraduationToken: json.data.skbGraduationToken,
+          });
+
           setExamResults({
+            sessionId: json.data.sessionId ?? examSessionId,
             status: 'TERMINATED_VIOLATION',
             finishedAt: new Date().toISOString(),
             tabViolations: json.data.tabViolations,
@@ -636,6 +842,9 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
             resultSummary: json.data.resultSummary,
             reviewItems: json.data.reviewItems,
             quotaRemaining: json.data.quotaRemaining ?? 0,
+            skbToken: activeToken || undefined,
+            skbTokenProof: json.data.skbTokenProof,
+            skbGraduationToken: json.data.skbGraduationToken,
           });
           setReviewFilter('ALL');
           setPhase('results');
@@ -647,7 +856,19 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     } catch {
       // Keep local shield if temporarily offline
     }
-  }, [phase, examSessionId, sessionToken, refreshProfile]);
+  }, [
+    phase,
+    examSessionId,
+    sessionToken,
+    refreshProfile,
+    user,
+    resolvedSelectedJabatan,
+    authJenjang,
+    authNama,
+    authEmail,
+    authWhatsapp,
+    skbTargetSoal,
+  ]);
 
   // Anti-cheat event listeners during exam phase
   useEffect(() => {
@@ -716,8 +937,14 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setWizardError(null);
+    if (authJabatanPreset === '__CUSTOM__' && !authCustomJabatan.trim()) {
+      setWizardError('Tuliskan Nama Jabatan Formasi yang dilamar terlebih dahulu.');
+      return;
+    }
     setAuthLoading(true);
     try {
+      const chosenJabatan = resolvedSelectedJabatan;
+      const chosenJenjang = authJenjang;
       const res = await fetch('/api/cpns/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -725,6 +952,8 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           namaLengkap: authNama,
           email: authEmail,
           whatsapp: authWhatsapp,
+          jabatan: chosenJabatan,
+          jenjang: chosenJenjang,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -740,6 +969,14 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         setWizardError(json.error || 'Gagal mendaftarkan/masuk akun peserta.');
         return;
       }
+      saveCpnsParticipantSession({
+        namaPeserta: json.data.user.namaLengkap,
+        email: json.data.user.email,
+        whatsapp: json.data.user.whatsapp,
+        jabatan: json.data.user.jabatan || chosenJabatan,
+        jenjang: json.data.user.jenjang || chosenJenjang,
+        targetSoal: skbTargetSoal,
+      });
       setSessionToken(json.data.sessionToken);
       setUser(json.data.user);
       await refreshProfile(json.data.sessionToken);
@@ -1028,6 +1265,8 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         let tok = sessionToken;
         let currentUser = user;
         if (!tok) {
+          const chosenJabatan = resolvedSelectedJabatan;
+          const chosenJenjang = authJenjang;
           const authRes = await fetch('/api/cpns/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1035,6 +1274,8 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
               namaLengkap: authNama.trim() || 'Master Admin SIPADU',
               email: authEmail.trim() || 'admin-vip@sipadu.my.id',
               whatsapp: authWhatsapp.trim() || '081200000000',
+              jabatan: chosenJabatan,
+              jenjang: chosenJenjang,
             }),
           });
           const authJson = (await authRes.json().catch(() => ({}))) as {
@@ -1048,6 +1289,14 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
           }
           tok = authJson.data.sessionToken;
           currentUser = authJson.data.user;
+          saveCpnsParticipantSession({
+            namaPeserta: currentUser.namaLengkap,
+            email: currentUser.email,
+            whatsapp: currentUser.whatsapp,
+            jabatan: currentUser.jabatan || chosenJabatan,
+            jenjang: currentUser.jenjang || chosenJenjang,
+            targetSoal: skbTargetSoal,
+          });
           setSessionToken(tok);
           setUser(currentUser);
         }
@@ -1087,7 +1336,18 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         setVipQuickLoading(null);
       }
     },
-    [adminBypassToken, sessionToken, user, authNama, authEmail, authWhatsapp, refreshProfile]
+    [
+      adminBypassToken,
+      sessionToken,
+      user,
+      authNama,
+      authEmail,
+      authWhatsapp,
+      resolvedSelectedJabatan,
+      authJenjang,
+      skbTargetSoal,
+      refreshProfile,
+    ]
   );
 
   // Step 2 Handler: Select Package -> Create Pending Order -> Directly generate Dynamic BRImerchant QRIS on Step 3 (or skip Step 3 if VIP Bypass active)
@@ -1574,7 +1834,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                   }}
                   className="px-3 py-1.5 text-xs font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-400 rounded-lg transition-colors whitespace-nowrap"
                 >
-                  Selesai Ujian
+                  Selesai SKD
                 </button>
               </>
             ) : (
@@ -1621,9 +1881,9 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                 </div>
 
                 {user && (
-                  <div className="shrink-0 bg-[#F8FAFC] border border-slate-200 rounded-xl px-4 py-3 text-xs space-y-1 min-w-[230px]">
+                  <div className="shrink-0 bg-[#F8FAFC] border border-slate-200 rounded-xl px-4 py-3 text-xs space-y-1 min-w-[240px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#0B192C]">Akun Terkunci</span>
+                      <span className="font-bold text-[#0B192C]">Akun &amp; Formasi Terkunci</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -1642,7 +1902,9 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                       </button>
                     </div>
                     <p className="font-semibold text-slate-900 truncate">{user.namaLengkap}</p>
-                    <p className="text-slate-600 truncate">{user.email}</p>
+                    <p className="text-slate-600 truncate">
+                      {user.jabatan || resolvedSelectedJabatan} · {user.jenjang || authJenjang}
+                    </p>
                     <p className="font-mono text-slate-600">{user.whatsapp}</p>
                   </div>
                 )}
@@ -1825,6 +2087,64 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                           placeholder="08xxxxxxxxxx"
                           className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:border-[#0B192C]"
                         />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
+                      <div className="sm:col-span-8">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Nama Jabatan Formasi Dilamar (Otomatis Terkunci untuk SKB)
+                        </label>
+                        <select
+                          value={authJabatanPreset}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setAuthJabatanPreset(val);
+                            if (val !== '__CUSTOM__') {
+                              const found = SKB_KISI_KISI_CATALOG.find(
+                                (item) => item.namaJabatan === val
+                              );
+                              if (found) {
+                                setAuthJenjang(found.jenjang);
+                              }
+                            }
+                          }}
+                          className="w-full px-3.5 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-[#0B192C]"
+                        >
+                          {SKB_KISI_KISI_CATALOG.map((item) => (
+                            <option key={item.id} value={item.namaJabatan}>
+                              {item.namaJabatan} ({item.rumpun})
+                            </option>
+                          ))}
+                          <option value="__CUSTOM__">Jabatan Lainnya (Tulis Manual...)</option>
+                        </select>
+                        {authJabatanPreset === '__CUSTOM__' && (
+                          <input
+                            type="text"
+                            required
+                            value={authCustomJabatan}
+                            onChange={(e) => setAuthCustomJabatan(e.target.value)}
+                            placeholder="Contoh: Apoteker Ahli Pertama / Penyuluh Pertanian"
+                            className="mt-2 w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                          />
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Jenjang Jabatan
+                        </label>
+                        <select
+                          value={authJenjang}
+                          onChange={(e) => setAuthJenjang(e.target.value as SkbJenjang)}
+                          className="w-full px-3.5 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-[#0B192C]"
+                        >
+                          {SKB_JENJANG_OPTIONS.map((j) => (
+                            <option key={j} value={j}>
+                              {j}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   </div>
@@ -2606,7 +2926,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                     >
                       {currentIndex < examQuestions.length - 1
                         ? 'Simpan & Lanjutkan →'
-                        : 'Selesaikan Ujian →'}
+                        : 'Selesai SKD →'}
                     </button>
                   </div>
                 </div>
@@ -2687,7 +3007,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                   }}
                   className="w-full py-2.5 text-xs font-extrabold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors"
                 >
-                  Selesai Ujian &amp; Hitung Nilai
+                  Selesai SKD &amp; Hitung Nilai
                 </button>
               </aside>
             </div>
@@ -2807,6 +3127,142 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                 </div>
               ))}
             </section>
+
+            {/* Ruang SKB Access Card — Always visible after Selesai SKD regardless of Passing Grade */}
+            {(() => {
+              const displaySkbToken =
+                examResults.skbToken || examResults.skbGraduationToken || '';
+              const lockedJabatan = user?.jabatan || resolvedSelectedJabatan;
+              const lockedJenjang =
+                user?.jenjang ||
+                authJenjang ||
+                inferCustomJabatanKisiKisi(lockedJabatan).jenjang;
+              return (
+                <section className="rounded-2xl bg-white border-2 border-[#059669]/45 p-6 space-y-5 shadow-[0_14px_32px_-16px_rgba(5,150,105,0.22)]">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#059669] uppercase tracking-wide">
+                        Tahap Lanjutan · Simulasi CAT SKB CPNS (AI Adaptif)
+                      </p>
+                      <h3 className="text-lg sm:text-xl font-extrabold text-[#0B192C]">
+                        {examResults.resultSummary.passedAll
+                          ? 'Lulus Passing Grade SKD · Lanjutkan ke Ruang SKB'
+                          : 'Simulasi SKD Selesai · Tetap Dapat Masuk ke Ruang SKB'}
+                      </h3>
+                      <p className="text-xs text-slate-600">
+                        {examResults.resultSummary.passedAll
+                          ? 'Skor SKD Anda memenuhi Passing Grade (TWK ≥ 65, TIU ≥ 80, TKP ≥ 166). Jabatan dan jenjang dari pendaftaran awal sudah terkunci otomatis untuk ruang ujian SKB.'
+                          : 'Skor SKD belum mencapai Passing Grade BKN, namun ruang latihan Simulasi CAT SKB tetap terbuka agar Anda bisa berlatih sesuai jabatan dan jenjang yang sudah terkunci.'}
+                      </p>
+                    </div>
+
+                    {onProceedToSkb && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          saveCpnsParticipantSession({
+                            namaPeserta: user?.namaLengkap || authNama || 'Peserta CPNS',
+                            email: user?.email || authEmail || undefined,
+                            whatsapp: user?.whatsapp || authWhatsapp || undefined,
+                            jabatan: lockedJabatan,
+                            jenjang: lockedJenjang,
+                            targetSoal: skbTargetSoal,
+                            skdCompleted: true,
+                            skdPassed: examResults.resultSummary.passedAll,
+                            skdSessionId: examResults.sessionId,
+                            skbToken: displaySkbToken || undefined,
+                            skbTokenProof: examResults.skbTokenProof,
+                            skbGraduationToken: examResults.skbGraduationToken,
+                          });
+                          onProceedToSkb(displaySkbToken);
+                        }}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-extrabold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <span>Masuk ke Ruang SKB</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Locked Biodata & Jabatan Display (Read-Only, no re-entry) */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                    <div className="md:col-span-4 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3 space-y-0.5">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase">Peserta</p>
+                      <p className="text-xs font-extrabold text-[#0B192C] truncate">
+                        {user?.namaLengkap || authNama || 'Peserta CPNS'}
+                      </p>
+                    </div>
+
+                    <div className="md:col-span-5 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3 space-y-0.5">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase inline-flex items-center gap-1">
+                        <Lock className="w-3 h-3 text-[#059669]" />
+                        <span>Jabatan &amp; Jenjang (Terkunci)</span>
+                      </p>
+                      <p className="text-xs font-extrabold text-[#0B192C] truncate">
+                        {lockedJabatan} · Jenjang {lockedJenjang}
+                      </p>
+                    </div>
+
+                    <div className="md:col-span-3 space-y-1.5">
+                      <label className="block text-[11px] font-bold text-[#0B192C] uppercase">
+                        Target Soal SKB
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {([100, 80] as const).map((count) => {
+                          const active = skbTargetSoal === count;
+                          return (
+                            <button
+                              key={count}
+                              type="button"
+                              onClick={() => {
+                                setSkbTargetSoal(count);
+                                void handleRefreshSkbToken(count);
+                              }}
+                              className={`px-2.5 py-2 rounded-lg border text-xs font-bold transition-colors ${
+                                active
+                                  ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                                  : 'bg-[#F8FAFC] text-slate-700 border-slate-300 hover:bg-slate-100'
+                              }`}
+                            >
+                              {count} Soal
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {displaySkbToken && (
+                    <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0B192C] inline-flex items-center gap-1.5">
+                          <KeyRound className="w-3.5 h-3.5 text-[#059669]" />
+                          <span>Token Akses Ruang SKB (Salin untuk Masuk Ruang SKB)</span>
+                          {skbTokenUpdating && (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#059669]" />
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(displaySkbToken);
+                            setSkbTokenCopied(true);
+                            window.setTimeout(() => setSkbTokenCopied(false), 2500);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-[#0B192C]"
+                        >
+                          <Copy className="w-3.5 h-3.5 text-[#059669]" />
+                          <span>{skbTokenCopied ? 'Tersalin!' : 'Salin Token SKB'}</span>
+                        </button>
+                      </div>
+                      <p className="font-mono text-sm sm:text-base font-extrabold tracking-wide text-[#0B192C] break-all select-all bg-white border border-slate-200 rounded-lg px-3.5 py-2.5">
+                        {displaySkbToken}
+                      </p>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
               <strong>Disclaimer Resmi:</strong> {CPNS_OFFICIAL_DISCLAIMER}

@@ -18,7 +18,21 @@ export interface CpnsUserRecord {
   emailNorm: string;
   whatsapp: string;
   whatsappNorm: string;
+  jabatan?: string;
+  jenjang?: string;
   createdAt: string;
+}
+
+export interface SkbAccessTokenRecord {
+  skbToken: string;
+  userId: string;
+  namaPeserta: string;
+  jabatan: string;
+  jenjang: string;
+  targetSoal: 80 | 100;
+  skdSessionId: string;
+  passedAll: boolean;
+  issuedAt: string;
 }
 
 export interface CpnsTransactionRecord {
@@ -109,12 +123,53 @@ export interface QrisBriTransactionRecord {
   webhook_message?: string | null;
 }
 
+export interface SkbStoredQuestion {
+  nomor_soal: number;
+  segmen: 'KEMAMPUAN_UMUM' | 'KEMAMPUAN_KHUSUS';
+  tipe_hots: 'LITERASI' | 'NUMERASI';
+  adaptive_level: number;
+  pertanyaan: string;
+  opsi: {
+    A: string;
+    B: string;
+    C: string;
+    D: string;
+    E: string;
+  };
+  kunci_jawaban: OptionLetter;
+  pembahasan: string;
+  ringkasan_topik: string;
+}
+
+export interface SkbExamSessionRecord {
+  sessionId: string;
+  mode: 'TOKEN_SKD' | 'DEMO' | 'ADMIN_BYPASS';
+  isAdminBypass?: boolean;
+  persistedToDatabase?: boolean;
+  namaPeserta: string;
+  jabatan: string;
+  targetSoal: 80 | 100;
+  startedAt: string;
+  expiresAt: string;
+  finishedAt: string | null;
+  status: 'ACTIVE' | 'COMPLETED';
+  adaptiveLevel: number;
+  lastResult: 'BENAR' | 'SALAH' | null;
+  lastTopik: string | null;
+  riwayatTopik: string[];
+  questions: SkbStoredQuestion[];
+  answers: Record<number, OptionLetter>;
+}
+
 export interface CpnsPlatformDbState {
   users: Record<string, CpnsUserRecord>;
   usersByEmail: Record<string, string>;
   transactions: Record<string, CpnsTransactionRecord>;
   tokenIndex: Record<string, string>;
   examSessions: Record<string, CpnsExamSessionRecord>;
+  skbSessions: Record<string, SkbExamSessionRecord>;
+  skbAdminPreviewSessions?: Record<string, SkbExamSessionRecord>;
+  skbAccessTokens: Record<string, SkbAccessTokenRecord>;
   sipaduAdminTokens: Record<string, SipaduAdminTokenRecord>;
   adminCredential: AdminCredentialRecord | null;
   qrisConfig: QrisStaticConfigRecord | null;
@@ -130,6 +185,9 @@ function createEmptyState(): CpnsPlatformDbState {
     transactions: {},
     tokenIndex: {},
     examSessions: {},
+    skbSessions: {},
+    skbAdminPreviewSessions: {},
+    skbAccessTokens: {},
     sipaduAdminTokens: {},
     adminCredential: null,
     qrisConfig: null,
@@ -177,6 +235,9 @@ export class CpnsDatabase {
         transactions: parsed.transactions ?? {},
         tokenIndex: parsed.tokenIndex ?? {},
         examSessions: parsed.examSessions ?? {},
+        skbSessions: parsed.skbSessions ?? {},
+        skbAdminPreviewSessions: parsed.skbAdminPreviewSessions ?? {},
+        skbAccessTokens: parsed.skbAccessTokens ?? {},
         sipaduAdminTokens: parsed.sipaduAdminTokens ?? {},
         adminCredential: parsed.adminCredential ?? null,
         qrisConfig: parsed.qrisConfig ?? null,
@@ -332,6 +393,57 @@ export class CpnsDatabase {
     this.state.examSessions[session.sessionId] = session;
     this.flush();
     return session;
+  }
+
+  getSkbSession(sessionId: string): SkbExamSessionRecord | null {
+    this.reloadIfChanged();
+    return this.state.skbSessions[sessionId] ?? null;
+  }
+
+  saveSkbSession(session: SkbExamSessionRecord): SkbExamSessionRecord {
+    this.reloadIfChanged();
+    if (session.isAdminBypass || session.mode === 'ADMIN_BYPASS') {
+      return session;
+    }
+    this.state.skbSessions[session.sessionId] = session;
+    this.flush();
+    return session;
+  }
+
+  listRegularSkbSessions(): SkbExamSessionRecord[] {
+    this.reloadIfChanged();
+    return Object.values(this.state.skbSessions).filter(
+      (s) => !s.isAdminBypass && s.mode !== 'ADMIN_BYPASS'
+    );
+  }
+
+  getSkbAdminPreviewSession(sessionId: string): SkbExamSessionRecord | null {
+    this.reloadIfChanged();
+    return this.state.skbAdminPreviewSessions?.[sessionId] ?? null;
+  }
+
+  saveSkbAdminPreviewSession(session: SkbExamSessionRecord): SkbExamSessionRecord {
+    this.reloadIfChanged();
+    if (!this.state.skbAdminPreviewSessions) {
+      this.state.skbAdminPreviewSessions = {};
+    }
+    this.state.skbAdminPreviewSessions[session.sessionId] = session;
+    this.flush();
+    return session;
+  }
+
+  getSkbAccessToken(token: string): SkbAccessTokenRecord | null {
+    this.reloadIfChanged();
+    const key = token.trim().toUpperCase();
+    return this.state.skbAccessTokens[key] ?? null;
+  }
+
+  saveSkbAccessToken(record: SkbAccessTokenRecord): SkbAccessTokenRecord {
+    this.reloadIfChanged();
+    const key = record.skbToken.trim().toUpperCase();
+    this.state.skbAccessTokens[key] = { ...record, skbToken: key };
+    this.flush();
+    return this.state.skbAccessTokens[key];
   }
 
   getSipaduAdminToken(token: string): SipaduAdminTokenRecord | null {

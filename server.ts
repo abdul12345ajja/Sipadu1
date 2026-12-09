@@ -71,6 +71,14 @@ import {
   verifyAdminMasterBypassToken,
   verifyStatelessOrderLink,
 } from './api/_qrisShared.js';
+import {
+  finishSkbExamSession,
+  issueSkdGraduationTokenForUser,
+  listSkbKisiKisiCatalog,
+  saveAndAdvanceSkbQuestion,
+  startSkbExamSession,
+  verifySkbEntryTokenAsync,
+} from './server/skbService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -738,6 +746,81 @@ async function startServer() {
         defaultCpnsDb,
         process.env,
         { p: req.query?.p, s: req.query?.s }
+      )
+    )
+  );
+
+  // ======================== SKB ADAPTIVE CAT ROUTES ========================
+  app.get('/api/skb/kisi-kisi', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, data: listSkbKisiKisiCatalog() });
+  });
+
+  app.post(
+    '/api/skb/issue-skd-token',
+    handleJsonRoute(async (req) => {
+      const user = verifyCpnsBearerSession(String(req.headers.authorization ?? ''));
+      return issueSkdGraduationTokenForUser(user, req.body ?? {}, defaultCpnsDb, process.env);
+    })
+  );
+
+  app.post(
+    '/api/skb/verify-token',
+    handleJsonRoute(async (req) =>
+      verifySkbEntryTokenAsync(req.body?.token, process.env, {
+        db: defaultCpnsDb,
+        skbTokenProof: req.body?.skbTokenProof,
+        jabatan: req.body?.jabatan,
+        jenjang: req.body?.jenjang,
+        namaPeserta: req.body?.namaPeserta,
+        targetSoal: req.body?.targetSoal,
+      })
+    )
+  );
+
+  app.post(
+    '/api/skb/exam/start',
+    handleJsonRoute(async (req) =>
+      startSkbExamSession(req.body ?? {}, {
+        db: defaultCpnsDb,
+        env: process.env,
+        adminBypassHeader: req.headers['x-admin-bypass'],
+      })
+    )
+  );
+
+  app.post(
+    '/api/skb/exam/next',
+    handleJsonRoute(async (req) =>
+      saveAndAdvanceSkbQuestion(
+        {
+          sessionId: req.body?.sessionId,
+          snapshotToken: req.body?.snapshotToken,
+          currentNomorSoal: req.body?.currentNomorSoal,
+          selectedOption: req.body?.selectedOption,
+          editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+        },
+        { db: defaultCpnsDb, env: process.env }
+      )
+    )
+  );
+
+  app.post(
+    '/api/skb/exam/finish',
+    handleJsonRoute(async (req) =>
+      finishSkbExamSession(
+        {
+          sessionId: req.body?.sessionId,
+          snapshotToken: req.body?.snapshotToken,
+          currentNomorSoal: req.body?.currentNomorSoal,
+          selectedOption: req.body?.selectedOption,
+          editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+          saveAdminPreview: req.body?.saveAdminPreview,
+        },
+        {
+          db: defaultCpnsDb,
+          env: process.env,
+          adminBypassHeader: req.headers['x-admin-bypass'],
+        }
       )
     )
   );

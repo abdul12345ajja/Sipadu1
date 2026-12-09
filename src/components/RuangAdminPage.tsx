@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Award,
   Check,
   CheckCircle2,
   Copy,
@@ -15,6 +16,8 @@ import {
   Sparkles,
   Unlock,
 } from 'lucide-react';
+import { SKB_KISI_KISI_CATALOG } from '../../shared/skbKisiKisi.ts';
+import { loadCpnsParticipantSession } from '../utils/cpnsSessionStorage.ts';
 import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
 
 export interface AdminBypassSessionState {
@@ -49,6 +52,11 @@ interface RuangAdminPageProps {
   onAuthenticated: (nextSession: AdminBypassSessionState) => void;
   onLockSession: () => void;
   onEnterCpnsVip: () => void;
+  onEnterSkbVip: (preset: {
+    jabatan: string;
+    jenjang: string;
+    targetSoal: 80 | 100;
+  }) => void;
   onEnterAllDocsVip: () => void;
   onBackToPortal: () => void;
 }
@@ -90,12 +98,26 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
   onAuthenticated,
   onLockSession,
   onEnterCpnsVip,
+  onEnterSkbVip,
   onEnterAllDocsVip,
   onBackToPortal,
 }) => {
   const [pinInput, setPinInput] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [skbPresetJabatan, setSkbPresetJabatan] = useState<string>(() => {
+    const stored = loadCpnsParticipantSession();
+    return (
+      stored?.jabatan ||
+      SKB_KISI_KISI_CATALOG[0]?.namaJabatan ||
+      'Analis Kebijakan Ahli Pertama'
+    );
+  });
+  const [skbPresetTargetSoal, setSkbPresetTargetSoal] = useState<80 | 100>(() => {
+    const stored = loadCpnsParticipantSession();
+    return stored?.targetSoal === 80 ? 80 : 100;
+  });
 
   const [selectedSku, setSelectedSku] = useState<string>('CPNS_INTENSIF');
   const [targetEmail, setTargetEmail] = useState('');
@@ -352,7 +374,7 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
           <h2 id="vip-shortcuts-heading" className="text-sm font-extrabold text-[#0B192C]">
             Akses Pintas Mode VIP (Bebas Bayar)
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-4">
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-[#D4AF37] flex items-center justify-center">
@@ -369,10 +391,96 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
               <button
                 type="button"
                 onClick={onEnterCpnsVip}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors whitespace-nowrap"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors"
               >
                 <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                <span>Masuk Simulasi CAT CPNS (Mode VIP / Semua Paket Terbuka)</span>
+                <span>Masuk Simulasi CAT CPNS (Mode VIP)</span>
+              </button>
+            </div>
+
+            <div className="bg-white border-2 border-[#D4AF37]/70 rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-[0_10px_28px_-14px_rgba(11,25,44,0.14)]">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#B45309] flex items-center justify-center">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#B45309]">
+                    Bypass SKD &amp; Token
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-extrabold text-[#0B192C]">
+                    Ruang CAT SKB CPNS Adaptif
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Pratinjau langsung soal SKB HOTS sesuai formasi tanpa lulus SKD terlebih dahulu.
+                    Hasil terisolasi dari peringkat peserta reguler.
+                  </p>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <label
+                    htmlFor="admin-skb-formasi"
+                    className="block text-[11px] font-bold text-slate-700"
+                  >
+                    Formasi Jabatan Default Pratinjau
+                  </label>
+                  <select
+                    id="admin-skb-formasi"
+                    value={skbPresetJabatan}
+                    onChange={(e) => setSkbPresetJabatan(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold text-[#0B192C] bg-[#F8FAFC] border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
+                  >
+                    {SKB_KISI_KISI_CATALOG.map((item) => (
+                      <option key={item.id} value={item.namaJabatan}>
+                        {item.namaJabatan}
+                      </option>
+                    ))}
+                    {!SKB_KISI_KISI_CATALOG.some(
+                      (item) => item.namaJabatan === skbPresetJabatan
+                    ) && (
+                      <option value={skbPresetJabatan}>{skbPresetJabatan}</option>
+                    )}
+                  </select>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-slate-700">Jumlah Target Soal:</span>
+                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-white">
+                      {([100, 80] as const).map((cnt) => (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => setSkbPresetTargetSoal(cnt)}
+                          className={`px-2.5 py-1 font-mono font-bold transition-colors ${
+                            skbPresetTargetSoal === cnt
+                              ? 'bg-[#0B192C] text-white'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {cnt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const matched = SKB_KISI_KISI_CATALOG.find(
+                    (item) => item.namaJabatan === skbPresetJabatan
+                  );
+                  onEnterSkbVip({
+                    jabatan: skbPresetJabatan,
+                    jenjang: matched?.jenjang || 'Ahli Pertama',
+                    targetSoal: skbPresetTargetSoal,
+                  });
+                }}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-extrabold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-400 rounded-xl transition-colors"
+              >
+                <Unlock className="w-4 h-4 shrink-0" />
+                <span>Masuk Langsung ke Ruang SKB (Bypass SKD)</span>
               </button>
             </div>
 
@@ -392,7 +500,7 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
               <button
                 type="button"
                 onClick={onEnterAllDocsVip}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors"
               >
                 <Unlock className="w-4 h-4 shrink-0" />
                 <span>Akses Semua Dokumen &amp; Modul (Bebas Bayar)</span>

@@ -39,10 +39,16 @@ import {
   SampleDocumentPreviewModal,
   type SampleDocKind,
 } from './components/SampleDocumentPreviewModal.tsx';
+import { SkbCatSimulatorView } from './components/SkbCatSimulatorView.tsx';
 import { TokenValidationModal } from './components/TokenValidationModal.tsx';
 import { ArrowLeft } from 'lucide-react';
+import { SKB_KISI_KISI_CATALOG } from '../shared/skbKisiKisi.ts';
 import { useSchoolContext } from './context/SchoolContext.tsx';
 import { blankOr, getCategoriesForRole, hydrateAllDocuments } from './data/schoolTemplates.ts';
+import {
+  loadCpnsParticipantSession,
+  saveCpnsParticipantSession,
+} from './utils/cpnsSessionStorage.ts';
 import type {
   AuthUserSession,
   DocumentCategory,
@@ -130,12 +136,13 @@ export default function App() {
   const isAdminVipActive = Boolean(adminBypassSession?.bypassToken);
 
   const [portalRoute, setPortalRoute] = useState<
-    'portal' | 'sipadu' | 'cpns' | 'admin-token' | 'ruang-admin'
+    'portal' | 'sipadu' | 'cpns' | 'skb' | 'admin-token' | 'ruang-admin'
   >(() => {
     if (typeof window === 'undefined') return 'portal';
     const path = `${window.location.pathname} ${window.location.hash}`.toLowerCase();
     if (path.includes('/ruang-admin')) return 'ruang-admin';
     if (path.includes('/admin-token')) return 'admin-token';
+    if (path.includes('/skb')) return 'skb';
     if (path.includes('/cpns')) return 'cpns';
     if (
       path.includes('/workspace') ||
@@ -181,7 +188,7 @@ export default function App() {
   const [printNotice, setPrintNotice] = useState<string | null>(null);
 
   const navigatePortal = useCallback(
-    (nextRoute: 'portal' | 'sipadu' | 'cpns' | 'admin-token' | 'ruang-admin') => {
+    (nextRoute: 'portal' | 'sipadu' | 'cpns' | 'skb' | 'admin-token' | 'ruang-admin') => {
       setPortalRoute(nextRoute);
       if (typeof window !== 'undefined') {
         const targetPath =
@@ -189,11 +196,13 @@ export default function App() {
             ? '/ruang-admin'
             : nextRoute === 'admin-token'
               ? '/admin-token'
-              : nextRoute === 'cpns'
-                ? '/cpns'
-                : nextRoute === 'sipadu'
-                  ? '/workspace'
-                  : '/';
+              : nextRoute === 'skb'
+                ? '/skb'
+                : nextRoute === 'cpns'
+                  ? '/cpns'
+                  : nextRoute === 'sipadu'
+                    ? '/workspace'
+                    : '/';
         if (window.location.pathname !== targetPath) {
           window.history.pushState({ portalRoute: nextRoute }, '', targetPath);
         }
@@ -209,6 +218,7 @@ export default function App() {
       const path = window.location.pathname.toLowerCase();
       if (path.includes('/ruang-admin')) setPortalRoute('ruang-admin');
       else if (path.includes('/admin-token')) setPortalRoute('admin-token');
+      else if (path.includes('/skb')) setPortalRoute('skb');
       else if (path.includes('/cpns')) setPortalRoute('cpns');
       else if (path.includes('/workspace')) setPortalRoute('sipadu');
       else setPortalRoute('portal');
@@ -502,6 +512,38 @@ export default function App() {
     navigatePortal('sipadu');
   };
 
+  const handleEnterSkbVip = (preset?: {
+    jabatan?: string;
+    jenjang?: string;
+    targetSoal?: 80 | 100;
+  }) => {
+    const existing = loadCpnsParticipantSession();
+    const chosenJabatan =
+      preset?.jabatan?.trim() || existing?.jabatan || 'Analis Kebijakan Ahli Pertama';
+    const matchedCatalog = SKB_KISI_KISI_CATALOG.find(
+      (item) => item.namaJabatan.toLowerCase() === chosenJabatan.toLowerCase()
+    );
+    const chosenJenjang =
+      preset?.jenjang?.trim() || matchedCatalog?.jenjang || existing?.jenjang || 'Ahli Pertama';
+    const chosenTargetSoal: 80 | 100 =
+      preset?.targetSoal === 80 || preset?.targetSoal === 100
+        ? preset.targetSoal
+        : existing?.targetSoal === 80
+          ? 80
+          : 100;
+
+    saveCpnsParticipantSession({
+      namaPeserta: existing?.namaPeserta || 'Admin Pratinjau SIPADU',
+      email: existing?.email || 'admin-vip@sipadu.my.id',
+      whatsapp: existing?.whatsapp || '081200000000',
+      jabatan: chosenJabatan,
+      jenjang: chosenJenjang,
+      targetSoal: chosenTargetSoal,
+      isAdminBypass: true,
+    });
+    navigatePortal('skb');
+  };
+
   const handleOpenSubscriptionModal = () => {
     if (isAdminVipActive) {
       setPrintNotice(
@@ -653,15 +695,29 @@ export default function App() {
           onAuthenticated={(nextSession) => setAdminBypassSession(nextSession)}
           onLockSession={() => setAdminBypassSession(null)}
           onEnterCpnsVip={() => navigatePortal('cpns')}
+          onEnterSkbVip={handleEnterSkbVip}
           onEnterAllDocsVip={handleEnterAllDocsVip}
           onBackToPortal={() => navigatePortal('portal')}
         />
       ) : portalRoute === 'admin-token' ? (
         <AdminTokenPage onBackToPortal={() => navigatePortal('portal')} />
+      ) : portalRoute === 'skb' ? (
+        <SkbCatSimulatorView
+          onBackToPortal={() => navigatePortal('portal')}
+          onBackToSkd={() => navigatePortal('cpns')}
+          adminBypassToken={adminBypassSession?.bypassToken ?? null}
+          isAdminBypass={Boolean(adminBypassSession?.bypassToken)}
+          onBackToRuangAdmin={
+            adminBypassSession ? () => navigatePortal('ruang-admin') : undefined
+          }
+        />
       ) : portalRoute === 'cpns' ? (
         <CpnsCatSimulatorView
           onBackToPortal={() => navigatePortal('portal')}
           onOpenTokenValidation={() => setTokenValidationOpen(true)}
+          onProceedToSkb={() => {
+            navigatePortal('skb');
+          }}
           adminBypassToken={adminBypassSession?.bypassToken ?? null}
           onBackToRuangAdmin={
             adminBypassSession ? () => navigatePortal('ruang-admin') : undefined
@@ -682,6 +738,7 @@ export default function App() {
             navigatePortal('sipadu');
           }}
           onOpenCpns={() => navigatePortal('cpns')}
+          onOpenSkb={() => navigatePortal('skb')}
           onOpenTokenValidation={() => setTokenValidationOpen(true)}
           onOpenCompliance={(tab) => setComplianceTab(tab)}
           onOpenSample={(kind = 'ksp') => setSampleDocKind(kind)}

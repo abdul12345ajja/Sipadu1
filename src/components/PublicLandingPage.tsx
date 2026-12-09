@@ -33,6 +33,7 @@ interface PublicLandingPageProps {
   onEnterSipadu: () => void;
   onOpenAuth: (mode: 'register' | 'login') => void;
   onOpenCpns: () => void;
+  onOpenSkb?: () => void;
   onOpenTokenValidation: () => void;
   onOpenCompliance: (tab: ComplianceTab) => void;
   onOpenSample: (kind?: SampleDocKind) => void;
@@ -44,6 +45,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onEnterSipadu,
   onOpenAuth,
   onOpenCpns,
+  onOpenSkb,
   onOpenTokenValidation,
   onOpenCompliance,
   onOpenSample,
@@ -282,15 +284,26 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                   <span className="inline-flex items-center gap-1.5 font-medium text-[#059669]">
                     <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Akses Langsung Simulasi SKD + Pembahasan</span>
+                    <span>Akses Simulasi SKD + SKB Adaptif</span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={onOpenCpns}
-                    className="font-semibold text-[#1D4ED8] hover:underline"
-                  >
-                    Rute /cpns →
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {onOpenSkb && (
+                      <button
+                        type="button"
+                        onClick={onOpenSkb}
+                        className="font-bold text-[#059669] hover:underline"
+                      >
+                        Simulasi CAT SKB (/skb) →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onOpenCpns}
+                      className="font-semibold text-[#1D4ED8] hover:underline"
+                    >
+                      Rute /cpns →
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
