@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signAdminMasterBypassToken } from '../api/_qrisShared.js';
+import apiIndexHandler from '../api/index.ts';
+import { signAdminMasterBypassToken } from './_qrisShared.js';
 import {
   buildSkbKisiKisiWithBidangStudi,
   getJenjangOptionsForJabatan,
@@ -675,4 +676,71 @@ test('SKB generator propagates Bidang Studi & Jenjang and builds 30% Pedagogik /
   assert.match(englishKhususPrompt, /Porsi Resmi 70%/);
   assert.match(englishKhususPrompt, /WAJIB ditulis dalam Bahasa Inggris/);
 });
+
+test('api/index.ts routes health, generate-skb status (reading GEMINI_API_KEY), and endpoint query fallback', async () => {
+  const prevGeminiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = '"AIzaSyUnifiedIndexKey12345"';
+
+  function makeRes() {
+    const headers: Record<string, string> = {};
+    let body = '';
+    return {
+      statusCode: 200,
+      headers,
+      setHeader(name: string, val: string) {
+        headers[name.toLowerCase()] = String(val);
+      },
+      end(chunk?: string) {
+        if (chunk) body += chunk;
+      },
+      json() {
+        return JSON.parse(body);
+      },
+    };
+  }
+
+  try {
+    const healthRes = makeRes();
+    await apiIndexHandler(
+      { method: 'GET', url: '/api/index?__route=health', query: { __route: 'health' }, headers: {} } as never,
+      healthRes as never
+    );
+    assert.equal(healthRes.statusCode, 200);
+    assert.equal(healthRes.json().status, 'healthy');
+
+    const skbStatusRes = makeRes();
+    await apiIndexHandler(
+      {
+        method: 'GET',
+        url: '/api/index?__route=generate-skb',
+        query: { __route: 'generate-skb' },
+        headers: {},
+      } as never,
+      skbStatusRes as never
+    );
+    assert.equal(skbStatusRes.statusCode, 200);
+    assert.equal(skbStatusRes.json().ok, true);
+    assert.equal(skbStatusRes.json().data.geminiConfigured, true);
+
+    const endpointFallbackRes = makeRes();
+    await apiIndexHandler(
+      {
+        method: 'GET',
+        url: '/api/index?endpoint=skb/status',
+        query: { endpoint: 'skb/status' },
+        headers: {},
+      } as never,
+      endpointFallbackRes as never
+    );
+    assert.equal(endpointFallbackRes.statusCode, 200);
+    assert.equal(endpointFallbackRes.json().data.geminiConfigured, true);
+  } finally {
+    if (prevGeminiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = prevGeminiKey;
+    }
+  }
+});
+
 

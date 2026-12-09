@@ -3,17 +3,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import approveHandler, { renderApproveSuccessHtml } from '../api/approve.js';
-import adminBypassHandler, { clearAdminBypassRateLimitForTests } from '../api/admin-bypass.js';
-import revokeHandler, { renderRevokeSuccessHtml } from '../api/revoke.js';
-import gatewayHandler from '../api/gateway.ts';
+import approveHandler, { renderApproveSuccessHtml } from './handlers/approve.js';
+import adminBypassHandler, { clearAdminBypassRateLimitForTests } from './handlers/admin-bypass.js';
+import revokeHandler, { renderRevokeSuccessHtml } from './handlers/revoke.js';
+import gatewayHandler from '../api/index.ts';
 import {
   deriveDeterministicToken,
   signRevokeLink,
   signStatelessOrderLink,
-} from '../api/_qrisShared.js';
-import waHandler from '../api/wa.js';
-import qrisHandler from '../api/qris.js';
+} from './_qrisShared.js';
+import waHandler from './handlers/wa.js';
+import qrisHandler from './handlers/qris.js';
 import { verifyQrisCrc16 } from '../src/utils/qrisDynamic.ts';
 
 const SAMPLE_STATIC_BRI =

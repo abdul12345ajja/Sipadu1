@@ -12,7 +12,7 @@ import {
   signStatelessOrderLink,
   verifyApproveKey,
   verifyStatelessOrderLink,
-} from '../api/_qrisShared.js';
+} from './_qrisShared.js';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import {
   convertStaticQrisToDynamic,

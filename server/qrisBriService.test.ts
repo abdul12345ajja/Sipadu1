@@ -24,7 +24,7 @@ import {
   signStatelessOrderLink,
   verifyRevokeLink,
   verifyStatelessOrderLink,
-} from '../api/_qrisShared.js';
+} from './_qrisShared.js';
 
 function buildValidStaticQris(): string {
   const payloadNoCrc =

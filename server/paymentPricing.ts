@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getPaymentSecret } from '../api/_qrisShared.js';
+import { getPaymentSecret } from './_qrisShared.js';
 import type { LockedFieldsSnapshot, TeacherType } from '../src/types/schoolAdmin.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 

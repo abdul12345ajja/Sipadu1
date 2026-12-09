@@ -13,7 +13,7 @@ import {
   verifyApproveKey,
   verifyStatelessOrderLink,
   writeSharedDbState,
-} from './_qrisShared.js';
+} from '../_qrisShared.js';
 
 export function escapeHtml(raw) {
   return String(raw ?? '')
@@ -408,7 +408,6 @@ export default async function handler(req, res) {
           approveKey,
         };
       } else {
-        // Fallback lookup for legacy DB/KV records created before stateless signing
         const dbPath = resolveSharedDbPath();
         const state = readSharedDbState(dbPath);
         const kvRecord = await kvGetJson(`qris_tx:${idTransaksi}`);
@@ -464,7 +463,6 @@ export default async function handler(req, res) {
       return;
     }
 
-    // Derive deterministic active token purely from HMAC-SHA256(orderId + pkg, AUTH_SESSION_SECRET)
     const deterministicToken = deriveDeterministicToken(
       verifiedOrder.orderId,
       verifiedOrder.pkg,
@@ -474,7 +472,6 @@ export default async function handler(req, res) {
     const nowMs = Date.now();
     const paidIso = new Date(nowMs).toISOString();
 
-    // Best-effort sync to KV / local DB when available (never fails or blocks approval)
     try {
       const dbPath = resolveSharedDbPath();
       const state = readSharedDbState(dbPath);

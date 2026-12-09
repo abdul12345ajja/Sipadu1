@@ -847,4 +847,3 @@ export function mintInstantGiftToken(
     createdAt: paidAtIso,
   };
 }
-

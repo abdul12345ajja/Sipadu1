@@ -62,15 +62,15 @@ import {
   syncQrisTransactionToKv,
   updateBriTransactionContact,
 } from './server/qrisBriService.ts';
-import adminBypassHandler from './api/admin-bypass.js';
-import approveHandler from './api/approve.js';
-import revokeHandler from './api/revoke.js';
+import adminBypassHandler from './server/handlers/admin-bypass.js';
+import approveHandler from './server/handlers/approve.js';
+import revokeHandler from './server/handlers/revoke.js';
 import {
   kvDeleteKey,
   kvSetJson,
   verifyAdminMasterBypassToken,
   verifyStatelessOrderLink,
-} from './api/_qrisShared.js';
+} from './server/_qrisShared.js';
 import {
   finishSkbExamSession,
   getSkbServerStatus,

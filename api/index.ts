@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { URLSearchParams } from 'node:url';
+import { loginAccount, registerAccount, verifyBearerSession } from '../server/authService.ts';
 import { defaultCpnsDb } from '../server/cpnsDatabase.ts';
 import {
   adminGenerateToken,
@@ -25,6 +25,28 @@ import {
   verifyCpnsBearerSession,
   verifyHybridTokenAsync,
 } from '../server/cpnsService.ts';
+import {
+  extractCpFromUploadedFileServer,
+  runEkstrakurikulerStage1Server,
+  runEkstrakurikulerStage2Server,
+  runKokurikulerStage1Server,
+  runKokurikulerStage2Server,
+  runStage1Server,
+  runStage3BankSoalPgServer,
+  runStage3IsianUraianServer,
+  runStage3MetaServer,
+  runStage3RaporDanRefleksiServer,
+  runStage4AdministrasiPelengkapServer,
+  runUnitEvaluasiMandiriServer,
+  runUnitMateriLkpdCoreServer,
+  runUnitModulAjarServer,
+} from '../server/geminiBackend.ts';
+import adminBypassHandler from '../server/handlers/admin-bypass.js';
+import approveHandler from '../server/handlers/approve.js';
+import qrisHandler from '../server/handlers/qris.js';
+import revokeHandler from '../server/handlers/revoke.js';
+import waHandler from '../server/handlers/wa.js';
+import { lookupSchoolByNpsn } from '../server/npsnLookup.ts';
 import { checkReceiptPaymentStatus, isValidPaymentSku } from '../server/paymentPricing.ts';
 import {
   approveQrisBriTransactionByAdmin,
@@ -37,6 +59,12 @@ import {
   updateBriTransactionContact,
 } from '../server/qrisBriService.ts';
 import {
+  kvDeleteKey,
+  kvSetJson,
+  verifyAdminMasterBypassToken,
+  verifyStatelessOrderLink,
+} from '../server/_qrisShared.js';
+import {
   finishSkbExamSession,
   getSkbServerStatus,
   issueSkdGraduationTokenForUser,
@@ -47,19 +75,13 @@ import {
 } from '../server/skbService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
-import {
-  kvDeleteKey,
-  kvSetJson,
-  verifyAdminMasterBypassToken,
-  verifyStatelessOrderLink,
-} from './_qrisShared.js';
 
 type VercelRequest = IncomingMessage & {
   body?: unknown;
   query?: Record<string, string | string[] | undefined>;
 };
 
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
   res.statusCode = statusCode;
@@ -96,36 +118,232 @@ async function readBodyPayload(req: VercelRequest): Promise<Record<string, unkno
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     totalBytes += buf.length;
     if (totalBytes > MAX_BODY_BYTES) {
-      throw new FriendlyApiError('Payload melebihi batas.', 413, false, 'VALIDATION_400');
+      throw new FriendlyApiError(
+        'Ukuran payload melebihi batas maksimal server (12 MB).',
+        413,
+        false,
+        'VALIDATION_400'
+      );
     }
     chunks.push(buf);
   }
 
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
-  return JSON.parse(raw) as Record<string, unknown>;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new FriendlyApiError('Payload permintaan harus berupa objek JSON.', 400, false, 'VALIDATION_400');
+    }
+    return parsed as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof FriendlyApiError) throw err;
+    throw new FriendlyApiError('Format JSON permintaan tidak valid.', 400, false, 'VALIDATION_400');
+  }
+}
+
+function normalizeRouteString(raw: string): string {
+  const clean = raw.replace(/^\/+|\/+$/g, '').replace(/^api\/+/, '');
+  if (!clean || clean === 'index') return '';
+  return clean;
 }
 
 function resolveRoute(req: VercelRequest): string {
-  const hinted = getQueryParam(req, '__route');
-  if (hinted) {
-    return hinted.replace(/^\/+|\/+$/g, '');
-  }
+  const hinted = normalizeRouteString(getQueryParam(req, '__route'));
+  if (hinted) return hinted;
+
+  const endpointParam = normalizeRouteString(getQueryParam(req, 'endpoint'));
+  if (endpointParam) return endpointParam;
+
   const url = req.url || '';
   const pathOnly = url.split('?')[0] || '';
-  return pathOnly.replace(/^\/api\/+/, '').replace(/\/+$/, '');
+  return normalizeRouteString(pathOnly);
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
   const method = (req.method || 'GET').toUpperCase();
-  const route = resolveRoute(req);
+  const initialRoute = resolveRoute(req);
 
   try {
-    const body = method === 'POST' || method === 'PUT' || method === 'PATCH'
-      ? await readBodyPayload(req)
-      : {};
+    // Delegate legacy/stream-sensitive handlers directly before consuming body
+    if (initialRoute === 'wa') {
+      waHandler(req, res);
+      return;
+    }
+    if (initialRoute === 'qris') {
+      await qrisHandler(req, res);
+      return;
+    }
+    if (initialRoute === 'approve') {
+      await approveHandler(req, res);
+      return;
+    }
+    if (initialRoute === 'revoke') {
+      await revokeHandler(req, res);
+      return;
+    }
+    if (initialRoute === 'admin-bypass') {
+      await adminBypassHandler(req, res);
+      return;
+    }
+
+    const body =
+      method === 'POST' || method === 'PUT' || method === 'PATCH'
+        ? await readBodyPayload(req)
+        : {};
+    const route =
+      initialRoute ||
+      (typeof body.endpoint === 'string' ? normalizeRouteString(body.endpoint) : '');
     const authHeader = String(req.headers.authorization ?? '').trim();
 
+    // ==================== HEALTH & SCHOOL LOOKUP ====================
+    if (route === 'health' && method === 'GET') {
+      sendJson(res, 200, { ok: true, status: 'healthy' });
+      return;
+    }
+
+    if (route === 'school-npsn') {
+      if (method !== 'GET') {
+        sendJson(res, 405, {
+          ok: false,
+          error: `Metode ${method} tidak diizinkan.`,
+          errorType: 'VALIDATION_400',
+        });
+        return;
+      }
+      const rawNpsn = getQueryParam(req, 'npsn');
+      const data = await lookupSchoolByNpsn(rawNpsn);
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    // ==================== USER AUTH ====================
+    if (route === 'auth/register') {
+      if (method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, data: registerAccount(body) });
+      return;
+    }
+
+    if (route === 'auth/login') {
+      if (method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, data: loginAccount(body) });
+      return;
+    }
+
+    if (route === 'auth/me') {
+      if (method !== 'GET') {
+        sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+        return;
+      }
+      const user = verifyBearerSession(authHeader);
+      sendJson(res, 200, { ok: true, data: { user } });
+      return;
+    }
+
+    // ==================== GEMINI GENERATOR ROUTES (/api/gemini/:action) ====================
+    if (route.startsWith('gemini/')) {
+      if (method !== 'POST') {
+        sendJson(res, 405, {
+          ok: false,
+          error: `Metode ${method} tidak diizinkan. Gunakan POST.`,
+          errorType: 'VALIDATION_400',
+          retryable: false,
+        });
+        return;
+      }
+
+      const action = route.slice('gemini/'.length).trim();
+      let data: unknown;
+
+      switch (action) {
+        case 'stage1':
+          data = await runStage1Server(body.input as Parameters<typeof runStage1Server>[0]);
+          break;
+        case 'unit-modul':
+          data = await runUnitModulAjarServer(body as Parameters<typeof runUnitModulAjarServer>[0]);
+          break;
+        case 'unit-materi-lkpd':
+          data = await runUnitMateriLkpdCoreServer(
+            body as Parameters<typeof runUnitMateriLkpdCoreServer>[0]
+          );
+          break;
+        case 'unit-evaluasi':
+          data = await runUnitEvaluasiMandiriServer(
+            body as Parameters<typeof runUnitEvaluasiMandiriServer>[0]
+          );
+          break;
+        case 'stage3-meta':
+          data = await runStage3MetaServer(body as Parameters<typeof runStage3MetaServer>[0]);
+          break;
+        case 'stage3-pg':
+          data = await runStage3BankSoalPgServer(
+            body as Parameters<typeof runStage3BankSoalPgServer>[0]
+          );
+          break;
+        case 'stage3-isian-uraian':
+          data = await runStage3IsianUraianServer(
+            body as Parameters<typeof runStage3IsianUraianServer>[0]
+          );
+          break;
+        case 'stage3-rapor':
+          data = await runStage3RaporDanRefleksiServer(
+            body as Parameters<typeof runStage3RaporDanRefleksiServer>[0]
+          );
+          break;
+        case 'stage4-administrasi':
+          data = await runStage4AdministrasiPelengkapServer(
+            body as Parameters<typeof runStage4AdministrasiPelengkapServer>[0]
+          );
+          break;
+        case 'kokurikuler-stage1':
+          data = await runKokurikulerStage1Server(
+            body.input as Parameters<typeof runKokurikulerStage1Server>[0]
+          );
+          break;
+        case 'kokurikuler-stage2':
+          data = await runKokurikulerStage2Server(
+            body.input as Parameters<typeof runKokurikulerStage2Server>[0],
+            body.stage1 as Parameters<typeof runKokurikulerStage2Server>[1]
+          );
+          break;
+        case 'ekstrakurikuler-stage1':
+          data = await runEkstrakurikulerStage1Server(
+            body.input as Parameters<typeof runEkstrakurikulerStage1Server>[0]
+          );
+          break;
+        case 'ekstrakurikuler-stage2':
+          data = await runEkstrakurikulerStage2Server(
+            body.input as Parameters<typeof runEkstrakurikulerStage2Server>[0],
+            body.stage1 as Parameters<typeof runEkstrakurikulerStage2Server>[1]
+          );
+          break;
+        case 'extract-cp':
+          data = await extractCpFromUploadedFileServer(
+            body as Parameters<typeof extractCpFromUploadedFileServer>[0]
+          );
+          break;
+        default:
+          sendJson(res, 404, {
+            ok: false,
+            error: `Endpoint API tidak ditemukan: POST /api/gemini/${action}`,
+            errorType: 'NOT_FOUND_404',
+            retryable: false,
+          });
+          return;
+      }
+
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    // ==================== QRIS & PAYMENT ROUTES ====================
     if (route === 'create-transaction' && method === 'POST') {
       const cpnsUser = authHeader ? verifyCpnsBearerSession(authHeader) : null;
       const tx = createBriTransaction(body, cpnsUser);
@@ -556,6 +774,40 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
         return;
       }
       if (method === 'POST') {
+        const action = String(body.action ?? 'start').trim().toLowerCase();
+        if (action === 'next') {
+          const data = await saveAndAdvanceSkbQuestion(
+            {
+              sessionId: body.sessionId,
+              snapshotToken: body.snapshotToken,
+              currentNomorSoal: body.currentNomorSoal,
+              selectedOption: body.selectedOption,
+              editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+            },
+            { db: defaultCpnsDb, env: process.env }
+          );
+          sendJson(res, 200, { ok: true, data });
+          return;
+        }
+        if (action === 'finish') {
+          const data = finishSkbExamSession(
+            {
+              sessionId: body.sessionId,
+              snapshotToken: body.snapshotToken,
+              currentNomorSoal: body.currentNomorSoal,
+              selectedOption: body.selectedOption,
+              editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+              saveAdminPreview: body.saveAdminPreview,
+            },
+            {
+              db: defaultCpnsDb,
+              env: process.env,
+              adminBypassHeader: req.headers['x-admin-bypass'],
+            }
+          );
+          sendJson(res, 200, { ok: true, data });
+          return;
+        }
         const started = await startSkbExamSession(body, {
           db: defaultCpnsDb,
           env: process.env,
@@ -564,6 +816,12 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
         sendJson(res, 200, { ok: true, data: started });
         return;
       }
+      sendJson(res, 405, {
+        ok: false,
+        error: `Metode ${method} tidak diizinkan. Gunakan GET atau POST.`,
+        errorType: 'VALIDATION_400',
+      });
+      return;
     }
 
     if (route === 'skb/kisi-kisi' && method === 'GET') {

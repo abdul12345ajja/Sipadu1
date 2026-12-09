@@ -12,7 +12,7 @@ import {
   verifyAdminMasterBypassToken,
   verifyAdminMasterPin,
   writeSharedDbState,
-} from './_qrisShared.js';
+} from '../_qrisShared.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const LOGIN_WINDOW_MS = 60_000;
@@ -186,7 +186,6 @@ export default async function handler(req, res) {
       return;
     }
 
-    // All privileged actions below require a verified Master Admin Bypass Bearer token
     const authHeader = String(req.headers?.['x-admin-bypass'] || req.headers?.authorization || '').trim();
     const verifiedSession = verifyAdminMasterBypassToken(authHeader);
     if (!verifiedSession) {
@@ -216,7 +215,6 @@ export default async function handler(req, res) {
         process.env
       );
 
-      // Persist best-effort record in shared DB & KV for visibility/quota accounting
       try {
         const dbPath = resolveSharedDbPath();
         const state = readSharedDbState(dbPath);

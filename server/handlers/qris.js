@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { URLSearchParams } from 'node:url';
 import QRCode from 'qrcode';
-import { resolveSharedDbPath } from './_qrisShared.js';
+import { resolveSharedDbPath } from '../_qrisShared.js';
 
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;

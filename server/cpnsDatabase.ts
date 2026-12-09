@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { resolveSharedDbPath } from '../api/_qrisShared.js';
+import { resolveSharedDbPath } from './_qrisShared.js';
 import type { OptionLetter } from '../src/data/cpns/types.ts';
 import type { SkdExamScoreSummary } from '../src/utils/cpnsShuffle.ts';
 import type { PaymentSku } from './paymentPricing.ts';

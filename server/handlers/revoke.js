@@ -7,7 +7,7 @@ import {
   resolveSharedDbPath,
   verifyRevokeLink,
   writeSharedDbState,
-} from './_qrisShared.js';
+} from '../_qrisShared.js';
 
 function escapeHtml(raw) {
   return String(raw ?? '')

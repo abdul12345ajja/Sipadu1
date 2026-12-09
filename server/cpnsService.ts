@@ -8,7 +8,7 @@ import {
   verifyDeterministicToken,
   verifyStatelessActiveToken,
   verifyStatelessOrderLink,
-} from '../api/_qrisShared.js';
+} from './_qrisShared.js';
 import { CPNS_QUESTIONS } from '../src/data/cpnsQuestions.ts';
 import {
   CPNS_EXAM_DURATION_SECONDS,

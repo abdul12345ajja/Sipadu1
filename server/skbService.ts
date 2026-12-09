@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
-import { kvGetJson, kvSetJson, verifyAdminMasterBypassToken } from '../api/_qrisShared.js';
+import { kvGetJson, kvSetJson, verifyAdminMasterBypassToken } from './_qrisShared.js';
 import {
   buildSkbKisiKisiWithBidangStudi,
   inferCustomJabatanKisiKisi,
