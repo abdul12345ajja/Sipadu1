@@ -6,6 +6,7 @@ export interface StoredCpnsParticipantSession {
   whatsapp?: string;
   jabatan: string;
   jenjang: string;
+  bidangStudi?: string;
   targetSoal: 80 | 100;
   skdCompleted?: boolean;
   skdPassed?: boolean;
@@ -32,6 +33,7 @@ export function loadCpnsParticipantSession(): StoredCpnsParticipantSession | nul
       whatsapp: parsed.whatsapp ? String(parsed.whatsapp).trim() : undefined,
       jabatan: String(parsed.jabatan).trim(),
       jenjang: String(parsed.jenjang).trim(),
+      bidangStudi: parsed.bidangStudi ? String(parsed.bidangStudi).trim() : undefined,
       targetSoal: parsed.targetSoal === 80 ? 80 : 100,
       skdCompleted: Boolean(parsed.skdCompleted),
       skdPassed: Boolean(parsed.skdPassed),
@@ -59,6 +61,10 @@ export function saveCpnsParticipantSession(
     whatsapp: partial.whatsapp ?? existing?.whatsapp,
     jabatan: partial.jabatan.trim(),
     jenjang: partial.jenjang.trim(),
+    bidangStudi:
+      partial.bidangStudi !== undefined
+        ? partial.bidangStudi.trim() || undefined
+        : existing?.bidangStudi,
     targetSoal: partial.targetSoal === 80 ? 80 : existing?.targetSoal === 80 ? 80 : 100,
     skdCompleted: partial.skdCompleted ?? existing?.skdCompleted ?? false,
     skdPassed: partial.skdPassed ?? existing?.skdPassed ?? false,

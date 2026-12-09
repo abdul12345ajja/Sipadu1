@@ -515,16 +515,19 @@ export default function App() {
   const handleEnterSkbVip = (preset?: {
     jabatan?: string;
     jenjang?: string;
+    bidangStudi?: string;
     targetSoal?: 80 | 100;
   }) => {
     const existing = loadCpnsParticipantSession();
     const chosenJabatan =
-      preset?.jabatan?.trim() || existing?.jabatan || 'Analis Kebijakan Ahli Pertama';
+      preset?.jabatan?.trim() || existing?.jabatan || 'Guru Ahli Pertama';
     const matchedCatalog = SKB_KISI_KISI_CATALOG.find(
       (item) => item.namaJabatan.toLowerCase() === chosenJabatan.toLowerCase()
     );
     const chosenJenjang =
       preset?.jenjang?.trim() || matchedCatalog?.jenjang || existing?.jenjang || 'Ahli Pertama';
+    const chosenBidangStudi =
+      preset?.bidangStudi?.trim() || existing?.bidangStudi || undefined;
     const chosenTargetSoal: 80 | 100 =
       preset?.targetSoal === 80 || preset?.targetSoal === 100
         ? preset.targetSoal
@@ -538,6 +541,7 @@ export default function App() {
       whatsapp: existing?.whatsapp || '081200000000',
       jabatan: chosenJabatan,
       jenjang: chosenJenjang,
+      bidangStudi: chosenBidangStudi,
       targetSoal: chosenTargetSoal,
       isAdminBypass: true,
     });

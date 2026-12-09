@@ -16,7 +16,12 @@ import {
   Sparkles,
   Unlock,
 } from 'lucide-react';
-import { SKB_KISI_KISI_CATALOG } from '../../shared/skbKisiKisi.ts';
+import {
+  getJenjangOptionsForJabatan,
+  isGuruFormasi,
+  resolveSkbBidangStudiOptions,
+  SKB_KISI_KISI_CATALOG,
+} from '../../shared/skbKisiKisi.ts';
 import { loadCpnsParticipantSession } from '../utils/cpnsSessionStorage.ts';
 import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
 
@@ -55,6 +60,7 @@ interface RuangAdminPageProps {
   onEnterSkbVip: (preset: {
     jabatan: string;
     jenjang: string;
+    bidangStudi: string;
     targetSoal: 80 | 100;
   }) => void;
   onEnterAllDocsVip: () => void;
@@ -111,13 +117,42 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
     return (
       stored?.jabatan ||
       SKB_KISI_KISI_CATALOG[0]?.namaJabatan ||
-      'Analis Kebijakan Ahli Pertama'
+      'Guru Ahli Pertama'
     );
+  });
+  const [skbPresetJenjang, setSkbPresetJenjang] = useState<string>(() => {
+    const stored = loadCpnsParticipantSession();
+    const initialJab = stored?.jabatan || SKB_KISI_KISI_CATALOG[0]?.namaJabatan || 'Guru Ahli Pertama';
+    const allowed = getJenjangOptionsForJabatan(initialJab);
+    if (stored?.jenjang && allowed.includes(stored.jenjang)) {
+      return stored.jenjang;
+    }
+    return allowed[0] || 'SD';
+  });
+  const [skbPresetBidangStudi, setSkbPresetBidangStudi] = useState<string>(() => {
+    const stored = loadCpnsParticipantSession();
+    const initialJab = stored?.jabatan || SKB_KISI_KISI_CATALOG[0]?.namaJabatan || 'Guru Ahli Pertama';
+    const allowedJenjang = getJenjangOptionsForJabatan(initialJab);
+    const initialJenjang =
+      stored?.jenjang && allowedJenjang.includes(stored.jenjang)
+        ? stored.jenjang
+        : allowedJenjang[0] || 'SD';
+    const opts = resolveSkbBidangStudiOptions(initialJab, initialJenjang);
+    if (stored?.bidangStudi && opts.some((o) => o.label === stored.bidangStudi)) {
+      return stored.bidangStudi;
+    }
+    return opts[0]?.label || '';
   });
   const [skbPresetTargetSoal, setSkbPresetTargetSoal] = useState<80 | 100>(() => {
     const stored = loadCpnsParticipantSession();
     return stored?.targetSoal === 80 ? 80 : 100;
   });
+
+  const adminJenjangOptions = getJenjangOptionsForJabatan(skbPresetJabatan);
+  const adminBidangStudiOptions = resolveSkbBidangStudiOptions(
+    skbPresetJabatan,
+    skbPresetJenjang
+  );
 
   const [selectedSku, setSelectedSku] = useState<string>('CPNS_INTENSIF');
   const [targetEmail, setTargetEmail] = useState('');
@@ -419,31 +454,95 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
                 </div>
 
                 <div className="space-y-2 pt-1">
-                  <label
-                    htmlFor="admin-skb-formasi"
-                    className="block text-[11px] font-bold text-slate-700"
-                  >
-                    Formasi Jabatan Default Pratinjau
-                  </label>
-                  <select
-                    id="admin-skb-formasi"
-                    value={skbPresetJabatan}
-                    onChange={(e) => setSkbPresetJabatan(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-semibold text-[#0B192C] bg-[#F8FAFC] border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
-                  >
-                    {SKB_KISI_KISI_CATALOG.map((item) => (
-                      <option key={item.id} value={item.namaJabatan}>
-                        {item.namaJabatan}
-                      </option>
-                    ))}
-                    {!SKB_KISI_KISI_CATALOG.some(
-                      (item) => item.namaJabatan === skbPresetJabatan
-                    ) && (
-                      <option value={skbPresetJabatan}>{skbPresetJabatan}</option>
-                    )}
-                  </select>
+                  <div>
+                    <label
+                      htmlFor="admin-skb-formasi"
+                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                    >
+                      1. Formasi Jabatan Pratinjau
+                    </label>
+                    <select
+                      id="admin-skb-formasi"
+                      value={skbPresetJabatan}
+                      onChange={(e) => {
+                        const nextJab = e.target.value;
+                        setSkbPresetJabatan(nextJab);
+                        const nextAllowedJenjang = getJenjangOptionsForJabatan(nextJab);
+                        const matched = SKB_KISI_KISI_CATALOG.find(
+                          (item) => item.namaJabatan === nextJab
+                        );
+                        const nextJenjang = isGuruFormasi(nextJab)
+                          ? nextAllowedJenjang[0] || 'SD'
+                          : matched?.jenjang && nextAllowedJenjang.includes(matched.jenjang)
+                            ? matched.jenjang
+                            : nextAllowedJenjang[0] || 'Ahli Pertama';
+                        setSkbPresetJenjang(nextJenjang);
+                        const nextOpts = resolveSkbBidangStudiOptions(nextJab, nextJenjang);
+                        setSkbPresetBidangStudi(nextOpts[0]?.label || '');
+                      }}
+                      className="w-full px-3 py-2 text-xs font-semibold text-[#0B192C] bg-[#F8FAFC] border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
+                    >
+                      {SKB_KISI_KISI_CATALOG.map((item) => (
+                        <option key={item.id} value={item.namaJabatan}>
+                          {item.namaJabatan}
+                        </option>
+                      ))}
+                      {!SKB_KISI_KISI_CATALOG.some(
+                        (item) => item.namaJabatan === skbPresetJabatan
+                      ) && (
+                        <option value={skbPresetJabatan}>{skbPresetJabatan}</option>
+                      )}
+                    </select>
+                  </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div>
+                    <label
+                      htmlFor="admin-skb-jenjang"
+                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                    >
+                      2. {isGuruFormasi(skbPresetJabatan) ? 'Jenjang Sekolah' : 'Jenjang Jabatan'}
+                    </label>
+                    <select
+                      id="admin-skb-jenjang"
+                      value={skbPresetJenjang}
+                      onChange={(e) => {
+                        const nextJ = e.target.value;
+                        setSkbPresetJenjang(nextJ);
+                        const nextOpts = resolveSkbBidangStudiOptions(skbPresetJabatan, nextJ);
+                        setSkbPresetBidangStudi(nextOpts[0]?.label || '');
+                      }}
+                      className="w-full px-3 py-2 text-xs font-semibold text-[#0B192C] bg-[#F8FAFC] border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
+                    >
+                      {adminJenjangOptions.map((j) => (
+                        <option key={j} value={j}>
+                          {j}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-skb-bidang-studi"
+                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                    >
+                      3. Bidang Studi / Spesialisasi
+                    </label>
+                    <select
+                      id="admin-skb-bidang-studi"
+                      value={skbPresetBidangStudi}
+                      onChange={(e) => setSkbPresetBidangStudi(e.target.value)}
+                      className="w-full px-3 py-2 text-xs font-semibold text-[#0B192C] bg-[#F8FAFC] border border-slate-300 rounded-xl focus:outline-none focus:border-[#0B192C]"
+                    >
+                      {adminBidangStudiOptions.map((opt) => (
+                        <option key={opt.id} value={opt.label}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] pt-1">
                     <span className="font-bold text-slate-700">Jumlah Target Soal:</span>
                     <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-white">
                       {([100, 80] as const).map((cnt) => (
@@ -468,12 +567,10 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const matched = SKB_KISI_KISI_CATALOG.find(
-                    (item) => item.namaJabatan === skbPresetJabatan
-                  );
                   onEnterSkbVip({
                     jabatan: skbPresetJabatan,
-                    jenjang: matched?.jenjang || 'Ahli Pertama',
+                    jenjang: skbPresetJenjang,
+                    bidangStudi: skbPresetBidangStudi,
                     targetSoal: skbPresetTargetSoal,
                   });
                 }}

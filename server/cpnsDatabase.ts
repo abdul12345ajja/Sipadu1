@@ -29,6 +29,7 @@ export interface SkbAccessTokenRecord {
   namaPeserta: string;
   jabatan: string;
   jenjang: string;
+  bidangStudi?: string;
   targetSoal: 80 | 100;
   skdSessionId: string;
   passedAll: boolean;
@@ -148,6 +149,8 @@ export interface SkbExamSessionRecord {
   persistedToDatabase?: boolean;
   namaPeserta: string;
   jabatan: string;
+  jenjang?: string;
+  bidangStudi?: string;
   targetSoal: 80 | 100;
   startedAt: string;
   expiresAt: string;

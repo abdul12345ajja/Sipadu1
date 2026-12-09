@@ -9,6 +9,7 @@ import {
   Clock,
   Database,
   KeyRound,
+  Layers,
   Loader2,
   Lock,
   Play,
@@ -18,9 +19,14 @@ import {
   Unlock,
 } from 'lucide-react';
 import {
+  buildSkbKisiKisiWithBidangStudi,
+  getJenjangOptionsForJabatan,
+  isGuruFormasi,
+  resolveSkbBidangStudiOptions,
+  SKB_ASN_JENJANG_OPTIONS,
+  SKB_GURU_JENJANG_OPTIONS,
   SKB_KISI_KISI_CATALOG,
   type SkbJabatanKisiKisi,
-  type SkbJenjang,
 } from '../../shared/skbKisiKisi.ts';
 import type { OptionLetter } from '../data/cpns/types.ts';
 import {
@@ -30,21 +36,19 @@ import {
 } from '../utils/cpnsSessionStorage.ts';
 import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
 
-const SKB_JENJANG_OPTIONS: readonly SkbJenjang[] = [
-  'Pemula',
-  'Terampil',
-  'Mahir',
-  'Penyelia',
-  'Ahli Pertama',
-  'Ahli Muda',
-];
-
 interface SkbCatSimulatorViewProps {
   onBackToPortal: () => void;
   onBackToSkd?: () => void;
   adminBypassToken?: string | null;
   isAdminBypass?: boolean;
   onBackToRuangAdmin?: () => void;
+}
+
+interface ServerGeminiStatus {
+  loading: boolean;
+  geminiConfigured: boolean | null;
+  checkedVars: string[];
+  activeEnvSource: string | null;
 }
 
 interface ClientSkbQuestion {
@@ -89,6 +93,8 @@ interface SkbResultSummary {
   persistedToDatabase?: boolean;
   namaPeserta: string;
   jabatan: string;
+  jenjang?: string;
+  bidangStudi?: string;
   referensiMenpan: string;
   targetSoal: 80 | 100;
   generatedCount: number;
@@ -122,6 +128,69 @@ function formatHms(seconds: number): string {
   return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function resolveInitialJabatan(stored: StoredCpnsParticipantSession | null): {
+  preset: string;
+  custom: string;
+  effectiveJabatan: string;
+} {
+  const initial = stored?.jabatan?.trim();
+  if (initial) {
+    const matched = SKB_KISI_KISI_CATALOG.find(
+      (item) => item.namaJabatan.toLowerCase() === initial.toLowerCase()
+    );
+    return {
+      preset: matched ? matched.namaJabatan : '__CUSTOM__',
+      custom: matched ? '' : initial,
+      effectiveJabatan: initial,
+    };
+  }
+  const fallback = SKB_KISI_KISI_CATALOG[0]?.namaJabatan || 'Guru Ahli Pertama';
+  return { preset: fallback, custom: '', effectiveJabatan: fallback };
+}
+
+function resolveInitialJenjang(
+  effectiveJabatan: string,
+  stored: StoredCpnsParticipantSession | null
+): string {
+  const allowed = getJenjangOptionsForJabatan(effectiveJabatan);
+  const storedJenjang = stored?.jenjang?.trim();
+  if (storedJenjang) {
+    const exact = allowed.find((j) => j.toLowerCase() === storedJenjang.toLowerCase());
+    if (exact) return exact;
+  }
+  if (isGuruFormasi(effectiveJabatan)) {
+    return SKB_GURU_JENJANG_OPTIONS[0]; // 'SD'
+  }
+  const matched = SKB_KISI_KISI_CATALOG.find(
+    (item) => item.namaJabatan.toLowerCase() === effectiveJabatan.toLowerCase()
+  );
+  if (matched && allowed.includes(matched.jenjang)) {
+    return matched.jenjang;
+  }
+  return SKB_ASN_JENJANG_OPTIONS[4] || 'Ahli Pertama';
+}
+
+function resolveInitialBidangStudi(
+  effectiveJabatan: string,
+  effectiveJenjang: string,
+  stored: StoredCpnsParticipantSession | null
+): { preset: string; custom: string } {
+  const options = resolveSkbBidangStudiOptions(effectiveJabatan, effectiveJenjang);
+  const storedBidang = stored?.bidangStudi?.trim();
+  if (storedBidang) {
+    const matched = options.find(
+      (opt) =>
+        opt.label.toLowerCase() === storedBidang.toLowerCase() ||
+        opt.id.toLowerCase() === storedBidang.toLowerCase()
+    );
+    if (matched) {
+      return { preset: matched.label, custom: '' };
+    }
+    return { preset: '__CUSTOM_BIDANG__', custom: storedBidang };
+  }
+  return { preset: options[0]?.label || '', custom: '' };
+}
+
 export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
   onBackToPortal,
   onBackToSkd,
@@ -136,38 +205,45 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
     loadCpnsParticipantSession()
   );
 
+  // Server Gemini readiness check via /api/generate-skb (never inspects process.env in client)
+  const [serverStatus, setServerStatus] = useState<ServerGeminiStatus>({
+    loading: true,
+    geminiConfigured: null,
+    checkedVars: ['GEMINI_API_KEY'],
+    activeEnvSource: null,
+  });
+
   // Single Token SKB input (auto-trim & uppercase on check)
   const [tokenInput, setTokenInput] = useState('');
 
-  // Fallback selector ONLY when user opens /skb cold without prior SKD registration in localStorage
-  const [coldJabatanPreset, setColdJabatanPreset] = useState<string>(() => {
-    const initial = loadCpnsParticipantSession()?.jabatan;
-    if (initial) {
-      const matched = SKB_KISI_KISI_CATALOG.find((item) => item.namaJabatan === initial);
-      return matched ? matched.namaJabatan : '__CUSTOM__';
-    }
-    return SKB_KISI_KISI_CATALOG[0]?.namaJabatan || 'Analis Kebijakan Ahli Pertama';
-  });
-  const [coldCustomJabatan, setColdCustomJabatan] = useState<string>(() => {
-    const initial = loadCpnsParticipantSession()?.jabatan;
-    if (!initial) return '';
-    const matched = SKB_KISI_KISI_CATALOG.find((item) => item.namaJabatan === initial);
-    return matched ? '' : initial;
-  });
-  const [coldJenjang, setColdJenjang] = useState<SkbJenjang>(() => {
-    const initialJenjang = loadCpnsParticipantSession()?.jenjang as SkbJenjang | undefined;
-    if (initialJenjang && SKB_JENJANG_OPTIONS.includes(initialJenjang)) {
-      return initialJenjang;
-    }
-    return SKB_KISI_KISI_CATALOG[0]?.jenjang || 'Ahli Pertama';
-  });
+  const initialSession = useMemo(() => loadCpnsParticipantSession(), []);
+  const initialJab = useMemo(() => resolveInitialJabatan(initialSession), [initialSession]);
+  const initialJen = useMemo(
+    () => resolveInitialJenjang(initialJab.effectiveJabatan, initialSession),
+    [initialJab.effectiveJabatan, initialSession]
+  );
+  const initialBidang = useMemo(
+    () => resolveInitialBidangStudi(initialJab.effectiveJabatan, initialJen, initialSession),
+    [initialJab.effectiveJabatan, initialJen, initialSession]
+  );
+
+  // Step 1: Formasi Jabatan
+  const [coldJabatanPreset, setColdJabatanPreset] = useState<string>(initialJab.preset);
+  const [coldCustomJabatan, setColdCustomJabatan] = useState<string>(initialJab.custom);
+
+  // Step 2: Jenjang (SD / SMP / SMA/SMK for Guru; ASN grade for Non-Guru)
+  const [coldJenjang, setColdJenjang] = useState<string>(initialJen);
+
+  // Step 3: Bidang Studi / Spesialisasi Mata Pelajaran
+  const [bidangStudiPreset, setBidangStudiPreset] = useState<string>(initialBidang.preset);
+  const [customBidangStudi, setCustomBidangStudi] = useState<string>(initialBidang.custom);
 
   // Admin Bypass preview configuration (always editable without SKD/token gate)
   const [adminNamaPeserta, setAdminNamaPeserta] = useState<string>(
-    () => loadCpnsParticipantSession()?.namaPeserta || 'Admin Pratinjau SIPADU'
+    () => initialSession?.namaPeserta || 'Admin Pratinjau SIPADU'
   );
   const [adminTargetSoal, setAdminTargetSoal] = useState<80 | 100>(
-    () => (loadCpnsParticipantSession()?.targetSoal === 80 ? 80 : 100)
+    () => (initialSession?.targetSoal === 80 ? 80 : 100)
   );
 
   const [entryError, setEntryError] = useState<string | null>(null);
@@ -178,6 +254,8 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
   const [snapshotToken, setSnapshotToken] = useState<string>('');
   const [examNamaPeserta, setExamNamaPeserta] = useState('');
   const [examJabatan, setExamJabatan] = useState('');
+  const [examJenjang, setExamJenjang] = useState('');
+  const [examBidangStudi, setExamBidangStudi] = useState('');
   const [examKisiKisi, setExamKisiKisi] = useState<SkbJabatanKisiKisi | null>(null);
   const [targetSoal, setTargetSoal] = useState<80 | 100>(100);
   const [questions, setQuestions] = useState<ClientSkbQuestion[]>([]);
@@ -200,26 +278,54 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
   const answersRef = useRef<Record<number, OptionLetter>>({});
   answersRef.current = answers;
 
+  const checkServerGeminiStatus = useCallback(async () => {
+    setServerStatus((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch('/api/generate-skb', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        data?: {
+          geminiConfigured?: boolean;
+          checkedVars?: string[];
+          activeEnvSource?: string | null;
+        };
+      };
+      if (res.ok && json.ok && json.data) {
+        setServerStatus({
+          loading: false,
+          geminiConfigured: Boolean(json.data.geminiConfigured),
+          checkedVars: json.data.checkedVars || ['GEMINI_API_KEY'],
+          activeEnvSource: json.data.activeEnvSource ?? null,
+        });
+      } else {
+        setServerStatus((prev) => ({ ...prev, loading: false, geminiConfigured: null }));
+      }
+    } catch {
+      setServerStatus((prev) => ({ ...prev, loading: false, geminiConfigured: null }));
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkServerGeminiStatus();
+  }, [checkServerGeminiStatus]);
+
   useEffect(() => {
     const refreshStoredSession = () => {
       const latest = loadCpnsParticipantSession();
       setLockedSession(latest);
       if (latest?.jabatan) {
-        const matched = SKB_KISI_KISI_CATALOG.find(
-          (item) => item.namaJabatan === latest.jabatan
-        );
-        if (matched) {
-          setColdJabatanPreset(matched.namaJabatan);
-        } else {
-          setColdJabatanPreset('__CUSTOM__');
-          setColdCustomJabatan(latest.jabatan);
-        }
-      }
-      if (
-        latest?.jenjang &&
-        SKB_JENJANG_OPTIONS.includes(latest.jenjang as SkbJenjang)
-      ) {
-        setColdJenjang(latest.jenjang as SkbJenjang);
+        const nextJab = resolveInitialJabatan(latest);
+        const nextJen = resolveInitialJenjang(nextJab.effectiveJabatan, latest);
+        const nextBid = resolveInitialBidangStudi(nextJab.effectiveJabatan, nextJen, latest);
+        setColdJabatanPreset(nextJab.preset);
+        setColdCustomJabatan(nextJab.custom);
+        setColdJenjang(nextJen);
+        setBidangStudiPreset(nextBid.preset);
+        setCustomBidangStudi(nextBid.custom);
       }
       if (latest?.targetSoal === 80 || latest?.targetSoal === 100) {
         setAdminTargetSoal(latest.targetSoal);
@@ -239,21 +345,89 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
       return lockedSession.jabatan;
     }
     if (coldJabatanPreset === '__CUSTOM__') {
-      return coldCustomJabatan.trim() || 'Analis Kebijakan Ahli Pertama';
+      return coldCustomJabatan.trim() || 'Guru Ahli Pertama';
     }
     return coldJabatanPreset;
   }, [isAdminBypassActive, lockedSession?.jabatan, coldJabatanPreset, coldCustomJabatan]);
 
+  const jenjangOptions = useMemo(
+    () => getJenjangOptionsForJabatan(resolvedJabatan),
+    [resolvedJabatan]
+  );
+
   const resolvedJenjang = useMemo(() => {
-    if (!isAdminBypassActive && lockedSession?.jenjang) {
-      return lockedSession.jenjang;
+    const rawCandidate =
+      !isAdminBypassActive && lockedSession?.jenjang && !isGuruFormasi(resolvedJabatan)
+        ? lockedSession.jenjang
+        : coldJenjang;
+    const matched = jenjangOptions.find(
+      (j) => j.toLowerCase() === String(rawCandidate ?? '').toLowerCase()
+    );
+    return matched || jenjangOptions[0] || 'Ahli Pertama';
+  }, [isAdminBypassActive, lockedSession?.jenjang, resolvedJabatan, coldJenjang, jenjangOptions]);
+
+  const bidangStudiOptions = useMemo(
+    () => resolveSkbBidangStudiOptions(resolvedJabatan, resolvedJenjang),
+    [resolvedJabatan, resolvedJenjang]
+  );
+
+  // Sync valid bidangStudi selection when Formasi or Jenjang changes
+  useEffect(() => {
+    if (bidangStudiPreset === '__CUSTOM_BIDANG__') return;
+    const stillValid = bidangStudiOptions.some((opt) => opt.label === bidangStudiPreset);
+    if (!stillValid && bidangStudiOptions.length > 0) {
+      setBidangStudiPreset(bidangStudiOptions[0].label);
     }
-    return coldJenjang;
-  }, [isAdminBypassActive, lockedSession?.jenjang, coldJenjang]);
+  }, [bidangStudiOptions, bidangStudiPreset]);
+
+  const resolvedBidangStudi = useMemo(() => {
+    if (bidangStudiPreset === '__CUSTOM_BIDANG__') {
+      return customBidangStudi.trim() || bidangStudiOptions[0]?.label || resolvedJabatan;
+    }
+    return bidangStudiPreset || bidangStudiOptions[0]?.label || resolvedJabatan;
+  }, [bidangStudiPreset, customBidangStudi, bidangStudiOptions, resolvedJabatan]);
+
+  const activeKisiKisiPreview = useMemo(
+    () =>
+      buildSkbKisiKisiWithBidangStudi({
+        jabatan: resolvedJabatan,
+        jenjang: resolvedJenjang,
+        bidangStudi: resolvedBidangStudi,
+      }),
+    [resolvedJabatan, resolvedJenjang, resolvedBidangStudi]
+  );
+
+  const handleJabatanChange = (nextVal: string) => {
+    setColdJabatanPreset(nextVal);
+    const effectiveName = nextVal === '__CUSTOM__' ? coldCustomJabatan.trim() : nextVal;
+    const nextAllowedJenjang = getJenjangOptionsForJabatan(effectiveName);
+    const matchedCatalog = SKB_KISI_KISI_CATALOG.find((item) => item.namaJabatan === nextVal);
+    const nextJen = isGuruFormasi(effectiveName)
+      ? nextAllowedJenjang[0] || 'SD'
+      : matchedCatalog?.jenjang && nextAllowedJenjang.includes(matchedCatalog.jenjang)
+        ? matchedCatalog.jenjang
+        : nextAllowedJenjang[0] || 'Ahli Pertama';
+    setColdJenjang(nextJen);
+    const nextBidangOpts = resolveSkbBidangStudiOptions(effectiveName, nextJen);
+    setBidangStudiPreset(nextBidangOpts[0]?.label || '');
+    setCustomBidangStudi('');
+  };
+
+  const handleJenjangChange = (nextJen: string) => {
+    setColdJenjang(nextJen);
+    const nextBidangOpts = resolveSkbBidangStudiOptions(resolvedJabatan, nextJen);
+    setBidangStudiPreset(nextBidangOpts[0]?.label || '');
+    setCustomBidangStudi('');
+  };
 
   const handleStartExam = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setEntryError(null);
+
+    if (bidangStudiPreset === '__CUSTOM_BIDANG__' && !customBidangStudi.trim()) {
+      setEntryError('Tuliskan Bidang Studi / Spesialisasi Mata Pelajaran terlebih dahulu.');
+      return;
+    }
 
     if (isAdminBypassActive) {
       if (coldJabatanPreset === '__CUSTOM__' && !coldCustomJabatan.trim()) {
@@ -268,21 +442,24 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
           namaPeserta: previewName,
           jabatan: resolvedJabatan,
           jenjang: resolvedJenjang,
+          bidangStudi: resolvedBidangStudi,
           targetSoal: adminTargetSoal,
           isAdminBypass: true,
         });
 
-        const res = await fetch('/api/skb/exam/start', {
+        const res = await fetch('/api/generate-skb', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-Admin-Bypass': `Bearer ${adminBypassToken}`,
           },
           body: JSON.stringify({
+            action: 'start',
             mode: 'ADMIN_BYPASS',
             namaPeserta: previewName,
             jabatan: resolvedJabatan,
             jenjang: resolvedJenjang,
+            bidangStudi: resolvedBidangStudi,
             targetSoal: adminTargetSoal,
           }),
         });
@@ -290,12 +467,14 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           error?: string;
+          errorType?: string;
           data?: {
             sessionId: string;
             snapshotToken: string;
             namaPeserta: string;
             jabatan: string;
             jenjang?: string;
+            bidangStudi?: string;
             kisiKisi: SkbJabatanKisiKisi;
             targetSoal: 80 | 100;
             durationSeconds: number;
@@ -305,6 +484,9 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
         };
 
         if (!res.ok || !json.ok || !json.data) {
+          if (json.errorType === 'API_KEY_EMPTY') {
+            void checkServerGeminiStatus();
+          }
           setEntryError(
             json.error || 'Gagal menyiapkan pratinjau soal SKB mode admin. Silakan coba lagi.'
           );
@@ -315,6 +497,10 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
         setSnapshotToken(json.data.snapshotToken);
         setExamNamaPeserta(json.data.namaPeserta);
         setExamJabatan(json.data.jabatan);
+        setExamJenjang(json.data.jenjang || json.data.kisiKisi?.jenjang || resolvedJenjang);
+        setExamBidangStudi(
+          json.data.bidangStudi || json.data.kisiKisi?.bidangStudi || resolvedBidangStudi
+        );
         setExamKisiKisi(json.data.kisiKisi);
         setTargetSoal(json.data.targetSoal);
         setQuestions([json.data.currentQuestion]);
@@ -349,27 +535,27 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
 
     setStartingExam(true);
     try {
-      let currentStored = lockedSession;
-      if (!currentStored) {
-        currentStored = saveCpnsParticipantSession({
-          namaPeserta: 'Peserta SKB CPNS',
-          jabatan: resolvedJabatan,
-          jenjang: resolvedJenjang,
-          targetSoal: 100,
-        });
-        setLockedSession(currentStored);
-      }
+      const currentStored = saveCpnsParticipantSession({
+        namaPeserta: lockedSession?.namaPeserta || 'Peserta SKB CPNS',
+        jabatan: resolvedJabatan,
+        jenjang: resolvedJenjang,
+        bidangStudi: resolvedBidangStudi,
+        targetSoal: lockedSession?.targetSoal || 100,
+      });
+      setLockedSession(currentStored);
 
-      const res = await fetch('/api/skb/exam/start', {
+      const res = await fetch('/api/generate-skb', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'start',
           mode: 'TOKEN_SKD',
           token: normalizedToken,
           skbTokenProof: currentStored.skbTokenProof,
           namaPeserta: currentStored.namaPeserta,
-          jabatan: currentStored.jabatan,
-          jenjang: currentStored.jenjang,
+          jabatan: resolvedJabatan,
+          jenjang: resolvedJenjang,
+          bidangStudi: resolvedBidangStudi,
           targetSoal: currentStored.targetSoal,
         }),
       });
@@ -377,12 +563,14 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
+        errorType?: string;
         data?: {
           sessionId: string;
           snapshotToken: string;
           namaPeserta: string;
           jabatan: string;
           jenjang?: string;
+          bidangStudi?: string;
           kisiKisi: SkbJabatanKisiKisi;
           targetSoal: 80 | 100;
           durationSeconds: number;
@@ -392,8 +580,12 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
       };
 
       if (!res.ok || !json.ok || !json.data) {
+        if (json.errorType === 'API_KEY_EMPTY') {
+          void checkServerGeminiStatus();
+        }
         setEntryError(
-          json.error || 'Token SKB tidak valid atau gagal menyiapkan soal pertama. Periksa kembali token Anda.'
+          json.error ||
+            'Token SKB tidak valid atau gagal menyiapkan soal pertama. Periksa kembali token Anda.'
         );
         return;
       }
@@ -402,6 +594,10 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
       setSnapshotToken(json.data.snapshotToken);
       setExamNamaPeserta(json.data.namaPeserta);
       setExamJabatan(json.data.jabatan);
+      setExamJenjang(json.data.jenjang || json.data.kisiKisi?.jenjang || resolvedJenjang);
+      setExamBidangStudi(
+        json.data.bidangStudi || json.data.kisiKisi?.bidangStudi || resolvedBidangStudi
+      );
       setExamKisiKisi(json.data.kisiKisi);
       setTargetSoal(json.data.targetSoal);
       setQuestions([json.data.currentQuestion]);
@@ -427,10 +623,11 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
     setExamError(null);
     setShowFinishConfirm(false);
     try {
-      const res = await fetch('/api/skb/exam/finish', {
+      const res = await fetch('/api/generate-skb', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'finish',
           sessionId,
           snapshotToken,
           currentNomorSoal: activeNomor,
@@ -468,13 +665,14 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
     setSavingAdminPreview(true);
     setSaveAdminPreviewNotice(null);
     try {
-      const res = await fetch('/api/skb/exam/finish', {
+      const res = await fetch('/api/generate-skb', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Admin-Bypass': `Bearer ${adminBypassToken}`,
         },
         body: JSON.stringify({
+          action: 'finish',
           sessionId,
           snapshotToken,
           saveAdminPreview: true,
@@ -525,7 +723,6 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
     if (!sessionId || generatingNext) return;
     setExamError(null);
 
-    // If user is reviewing an earlier already-generated question, check if next already exists
     const existingNext = questions.find((q) => q.nomor_soal === activeNomor + 1);
     if (existingNext) {
       setActiveNomor(existingNext.nomor_soal);
@@ -534,10 +731,11 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
 
     setGeneratingNext(true);
     try {
-      const res = await fetch('/api/skb/exam/next', {
+      const res = await fetch('/api/generate-skb', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'next',
           sessionId,
           snapshotToken,
           currentNomorSoal: activeNomor,
@@ -566,7 +764,8 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
 
       if (!res.ok || !json.ok || !json.data) {
         setExamError(
-          json.error || 'Gagal menyusun soal adaptif berikutnya. Klik Simpan & Lanjutkan untuk coba lagi.'
+          json.error ||
+            'Gagal menyusun soal adaptif berikutnya. Klik Simpan & Lanjutkan untuk coba lagi.'
         );
         return;
       }
@@ -612,6 +811,111 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
     if (reviewFilter === 'WRONG') return results.reviewItems.filter((item) => !item.isCorrect);
     return results.reviewItems.filter((item) => item.tipe_hots === reviewFilter);
   }, [results, reviewFilter]);
+
+  const guruSelected = isGuruFormasi(resolvedJabatan);
+  const effectiveTargetForPreview = isAdminBypassActive
+    ? adminTargetSoal
+    : lockedSession?.targetSoal ?? 100;
+  const umumCutoffPreview = effectiveTargetForPreview === 80 ? 24 : 30;
+  const khususCountPreview = effectiveTargetForPreview - umumCutoffPreview;
+
+  const renderBidangStudiAndKisiKisiBlock = (prefix: string) => (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <label
+          htmlFor={`${prefix}-bidang-studi`}
+          className="block text-xs font-bold text-[#0B192C]"
+        >
+          3. Bidang Studi / Spesialisasi Mata Pelajaran
+        </label>
+        <select
+          id={`${prefix}-bidang-studi`}
+          value={bidangStudiPreset}
+          onChange={(e) => setBidangStudiPreset(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
+        >
+          {bidangStudiOptions.map((opt) => (
+            <option key={opt.id} value={opt.label}>
+              {opt.label}
+            </option>
+          ))}
+          <option value="__CUSTOM_BIDANG__">
+            Bidang Studi / Spesialisasi Lainnya (Tulis Manual...)
+          </option>
+        </select>
+
+        {bidangStudiPreset === '__CUSTOM_BIDANG__' && (
+          <input
+            type="text"
+            value={customBidangStudi}
+            onChange={(e) => setCustomBidangStudi(e.target.value)}
+            placeholder="Contoh: Guru Bahasa Sunda SD / Fisika Terapan / Dokter Gigi"
+            className="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
+          />
+        )}
+      </div>
+
+      {/* Info Kisi-Kisi Aktif Sebelum Mulai */}
+      <section
+        aria-label="Info Kisi-Kisi Aktif Sebelum Mulai"
+        className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3 text-xs text-slate-800"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/80 pb-2">
+          <div className="flex items-center gap-2 font-extrabold text-[#0B192C]">
+            <Layers className="w-4 h-4 text-[#059669] shrink-0" />
+            <span>Info Kisi-Kisi Aktif Sebelum Mulai</span>
+          </div>
+          <span className="font-mono text-[11px] font-bold text-[#059669]">
+            Komposisi Resmi 30% / 70% ({effectiveTargetForPreview} Soal)
+          </span>
+        </div>
+
+        <p className="font-semibold text-[#0B192C] leading-relaxed">
+          {activeKisiKisiPreview.ringkasanCakupan}
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-0.5">
+          <div className="rounded-lg bg-white border border-slate-200 p-3 space-y-1.5">
+            <p className="font-extrabold text-[#0B192C]">
+              {activeKisiKisiPreview.komposisiUmumLabel ||
+                (guruSelected
+                  ? '30% Kompetensi Pedagogik (Umum)'
+                  : '30% Kemampuan Umum Jabatan')}{' '}
+              <span className="font-mono text-slate-500 font-semibold">
+                (No. 1–{umumCutoffPreview})
+              </span>
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-700 leading-relaxed">
+              {activeKisiKisiPreview.kemampuanUmum.slice(0, 3).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-lg bg-white border border-slate-200 p-3 space-y-1.5">
+            <p className="font-extrabold text-[#0B192C]">
+              {activeKisiKisiPreview.komposisiKhususLabel ||
+                `70% Kompetensi Profesional (${resolvedBidangStudi})`}{' '}
+              <span className="font-mono text-slate-500 font-semibold">
+                (No. {umumCutoffPreview + 1}–{effectiveTargetForPreview}, {khususCountPreview} Soal)
+              </span>
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-700 leading-relaxed">
+              {activeKisiKisiPreview.kemampuanKhusus.slice(0, 5).map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        {activeKisiKisiPreview.requiresEnglishKhusus && (
+          <p className="text-[11px] font-bold text-[#1D4ED8]">
+            Catatan Bahasa: Soal &amp; opsi segmen Kompetensi Profesional (70%) akan disusun otomatis dalam Bahasa Inggris sesuai bidang studi.
+          </p>
+        )}
+      </section>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
@@ -713,14 +1017,44 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 {isAdminBypassActive
                   ? 'Pratinjau Ruang SKB (Bypass SKD Admin)'
-                  : 'Verifikasi Akses Ruang SKB'}
+                  : 'Verifikasi Akses & Kisi-Kisi Ruang SKB'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
                 {isAdminBypassActive
-                  ? 'Akses langsung Ruang Admin aktif. Anda dapat memilih formasi jabatan dan mencoba soal adaptif SKB HOTS tanpa perlu mengerjakan atau lulus SKD terlebih dahulu.'
-                  : 'Soal adaptif Literasi & Numerasi disusun dinamis sesuai jabatan dan jenjang yang telah dikunci pada pendaftaran awal peserta.'}
+                  ? 'Akses langsung Ruang Admin aktif. Pilih formasi jabatan, jenjang, dan bidang studi spesifik untuk menguji soal adaptif SKB HOTS (30% Pedagogik/Umum + 70% Profesional).'
+                  : 'Soal adaptif Literasi & Numerasi disusun dinamis sesuai jabatan, jenjang, dan bidang studi / spesialisasi mata pelajaran berdasarkan kisi-kisi resmi KemenPAN-RB.'}
               </p>
             </section>
+
+            {/* Only display server warning when backend explicitly confirms Gemini key is not yet set */}
+            {!serverStatus.loading && serverStatus.geminiConfigured === false && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-900 flex flex-wrap items-start justify-between gap-3"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-bold">
+                      Server belum mendeteksi GEMINI_API_KEY aktif pada rute /api/generate-skb.
+                    </p>
+                    <p className="text-xs text-red-800 leading-relaxed">
+                      Jika Anda baru menambahkan <code className="font-mono">GEMINI_API_KEY</code> di
+                      Environment Variables Vercel (Production/Preview), lakukan{' '}
+                      <strong>Redeploy</strong> pada deployment Vercel agar variabel terbaca oleh
+                      Serverless Function.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void checkServerGeminiStatus()}
+                  className="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-bold hover:bg-red-800 whitespace-nowrap shrink-0"
+                >
+                  Cek Ulang Server
+                </button>
+              </div>
+            )}
 
             {isAdminBypassActive ? (
               <form
@@ -788,27 +1122,19 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                   </div>
                 </div>
 
+                {/* 2 Dropdowns: Formasi Jabatan & Jenjang */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-8 space-y-1.5">
                     <label
                       htmlFor="admin-preview-jabatan"
                       className="block text-xs font-bold text-[#0B192C]"
                     >
-                      Pilih Formasi Jabatan CPNS
+                      1. Pilih Formasi Jabatan CPNS
                     </label>
                     <select
                       id="admin-preview-jabatan"
                       value={coldJabatanPreset}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setColdJabatanPreset(val);
-                        if (val !== '__CUSTOM__') {
-                          const found = SKB_KISI_KISI_CATALOG.find(
-                            (item) => item.namaJabatan === val
-                          );
-                          if (found) setColdJenjang(found.jenjang);
-                        }
-                      }}
+                      onChange={(e) => handleJabatanChange(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
                     >
                       {SKB_KISI_KISI_CATALOG.map((item) => (
@@ -823,7 +1149,7 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                         type="text"
                         value={coldCustomJabatan}
                         onChange={(e) => setColdCustomJabatan(e.target.value)}
-                        placeholder="Contoh: Guru PAI SD Ahli Pertama / Apoteker Ahli Pertama"
+                        placeholder="Contoh: Guru Ahli Pertama / Apoteker Ahli Pertama"
                         className="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
                       />
                     )}
@@ -834,15 +1160,15 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                       htmlFor="admin-preview-jenjang"
                       className="block text-xs font-bold text-[#0B192C]"
                     >
-                      Jenjang
+                      2. {guruSelected ? 'Jenjang Sekolah' : 'Jenjang'}
                     </label>
                     <select
                       id="admin-preview-jenjang"
-                      value={coldJenjang}
-                      onChange={(e) => setColdJenjang(e.target.value as SkbJenjang)}
+                      value={resolvedJenjang}
+                      onChange={(e) => handleJenjangChange(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
                     >
-                      {SKB_JENJANG_OPTIONS.map((j) => (
+                      {jenjangOptions.map((j) => (
                         <option key={j} value={j}>
                           {j}
                         </option>
@@ -850,6 +1176,9 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                     </select>
                   </div>
                 </div>
+
+                {/* Dropdown 3 + Info Kisi-Kisi Aktif */}
+                {renderBidangStudiAndKisiKisiBlock('admin-preview')}
 
                 <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
                   <Database className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
@@ -873,7 +1202,7 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                     )}
                     <span>
                       {startingExam
-                        ? 'Menyiapkan Pratinjau Soal Pertama...'
+                        ? 'Menyiapkan Soal SKB HOTS...'
                         : 'Mulai Pratinjau Ujian SKB (Tanpa Token)'}
                     </span>
                   </button>
@@ -892,50 +1221,73 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
               </form>
             ) : (
               <>
-                {/* Locked Formasi Summary (Automatically carried from Initial Registration via localStorage) */}
+                {/* Formasi & Bidang Studi Setup / Confirmation */}
                 {lockedSession ? (
                   <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#059669] uppercase tracking-wide">
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Formasi &amp; Identitas Terkunci Otomatis</span>
+                        <span>Formasi &amp; Identitas Peserta SKB</span>
                       </span>
                       <span className="font-mono text-xs font-bold text-[#0B192C] tabular-nums">
                         {lockedSession.targetSoal} Soal · 90 Menit
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                      <div className="sm:col-span-4 rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5">
                         <p className="text-slate-500 font-medium">Nama Peserta</p>
                         <p className="font-extrabold text-[#0B192C] mt-0.5 truncate">
                           {lockedSession.namaPeserta}
                         </p>
                       </div>
-                      <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5">
-                        <p className="text-slate-500 font-medium">Jabatan (Terkunci)</p>
+                      <div className="sm:col-span-5 rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5">
+                        <p className="text-slate-500 font-medium">1. Formasi Jabatan (Terkunci)</p>
                         <p className="font-extrabold text-[#0B192C] mt-0.5 truncate">
                           {lockedSession.jabatan}
                         </p>
                       </div>
-                      <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5">
-                        <p className="text-slate-500 font-medium">Jenjang</p>
-                        <p className="font-extrabold text-[#0B192C] mt-0.5">
-                          {lockedSession.jenjang}
-                        </p>
+                      <div className="sm:col-span-3 space-y-1">
+                        <label
+                          htmlFor="locked-jenjang-select"
+                          className="block text-xs font-bold text-[#0B192C]"
+                        >
+                          2. {guruSelected ? 'Jenjang Sekolah' : 'Jenjang'}
+                        </label>
+                        {guruSelected ? (
+                          <select
+                            id="locked-jenjang-select"
+                            value={resolvedJenjang}
+                            onChange={(e) => handleJenjangChange(e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0B192C] focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                          >
+                            {jenjangOptions.map((j) => (
+                              <option key={j} value={j}>
+                                {j}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-2 font-extrabold text-[#0B192C]">
+                            {resolvedJenjang}
+                          </div>
+                        )}
                       </div>
                     </div>
+
+                    {/* Dropdown 3 + Info Kisi-Kisi Aktif */}
+                    {renderBidangStudiAndKisiKisiBlock('locked')}
                   </section>
                 ) : (
                   <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h2 className="text-sm font-extrabold text-[#0B192C]">
-                          Pilih Jabatan &amp; Jenjang Formasi
+                          Pilih Formasi Jabatan, Jenjang &amp; Bidang Studi
                         </h2>
                         <p className="text-xs text-slate-600 mt-0.5">
-                          Data pendaftaran awal SKD belum ditemukan di perangkat ini. Pilih jabatan sekali
-                          untuk menguncinya di sesi SKB.
+                          Lengkapi ketiga pilihan di bawah untuk menyelaraskan soal SKB HOTS dengan
+                          kisi-kisi jabatan dan bidang studi Anda.
                         </p>
                       </div>
                       {onBackToSkd && (
@@ -951,21 +1303,16 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                       <div className="sm:col-span-8 space-y-1.5">
-                        <label className="block text-xs font-bold text-[#0B192C]">
-                          Jabatan Formasi CPNS
+                        <label
+                          htmlFor="cold-jabatan-select"
+                          className="block text-xs font-bold text-[#0B192C]"
+                        >
+                          1. Pilih Formasi Jabatan CPNS
                         </label>
                         <select
+                          id="cold-jabatan-select"
                           value={coldJabatanPreset}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setColdJabatanPreset(val);
-                            if (val !== '__CUSTOM__') {
-                              const found = SKB_KISI_KISI_CATALOG.find(
-                                (item) => item.namaJabatan === val
-                              );
-                              if (found) setColdJenjang(found.jenjang);
-                            }
-                          }}
+                          onChange={(e) => handleJabatanChange(e.target.value)}
                           className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
                         >
                           {SKB_KISI_KISI_CATALOG.map((item) => (
@@ -987,13 +1334,19 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                       </div>
 
                       <div className="sm:col-span-4 space-y-1.5">
-                        <label className="block text-xs font-bold text-[#0B192C]">Jenjang</label>
+                        <label
+                          htmlFor="cold-jenjang-select"
+                          className="block text-xs font-bold text-[#0B192C]"
+                        >
+                          2. {guruSelected ? 'Jenjang Sekolah' : 'Jenjang'}
+                        </label>
                         <select
-                          value={coldJenjang}
-                          onChange={(e) => setColdJenjang(e.target.value as SkbJenjang)}
+                          id="cold-jenjang-select"
+                          value={resolvedJenjang}
+                          onChange={(e) => handleJenjangChange(e.target.value)}
                           className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]"
                         >
-                          {SKB_JENJANG_OPTIONS.map((j) => (
+                          {jenjangOptions.map((j) => (
                             <option key={j} value={j}>
                               {j}
                             </option>
@@ -1001,6 +1354,9 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                         </select>
                       </div>
                     </div>
+
+                    {/* Dropdown 3 + Info Kisi-Kisi Aktif */}
+                    {renderBidangStudiAndKisiKisiBlock('cold')}
                   </section>
                 )}
 
@@ -1087,12 +1443,17 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
             <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
               <span>
                 <strong className="text-[#0B192C]">{examNamaPeserta}</strong> · {examJabatan} ·{' '}
-                {examKisiKisi?.jenjang || 'Ahli Pertama'}
+                {examJenjang || examKisiKisi?.jenjang || 'Ahli Pertama'}
+                {examBidangStudi ? ` · ${examBidangStudi}` : ''}
               </span>
               <span className="font-mono font-bold text-[#0B192C] tabular-nums">
                 {currentQuestion.segmen === 'KEMAMPUAN_UMUM'
-                  ? 'Kemampuan Umum'
-                  : 'Kemampuan Khusus'}{' '}
+                  ? isGuruFormasi(examJabatan)
+                    ? 'Kompetensi Pedagogik (30%)'
+                    : 'Kemampuan Umum (30%)'
+                  : isGuruFormasi(examJabatan)
+                    ? 'Kompetensi Profesional (70%)'
+                    : 'Kemampuan Khusus (70%)'}{' '}
                 · {currentQuestion.tipe_hots} · Level Adaptif {adaptiveLevel}/4
               </span>
             </div>
@@ -1329,8 +1690,11 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                   Skor Akhir: {results.skorSkala500} / 500
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300">
-                  {results.namaPeserta} · {results.jabatan} · {results.correctCount} Benar dari{' '}
-                  {results.generatedCount} soal yang dikerjakan (Target {results.targetSoal} soal).
+                  {results.namaPeserta} · {results.jabatan}
+                  {results.jenjang ? ` (${results.jenjang})` : ''}
+                  {results.bidangStudi ? ` · ${results.bidangStudi}` : ''} · {results.correctCount}{' '}
+                  Benar dari {results.generatedCount} soal yang dikerjakan (Target{' '}
+                  {results.targetSoal} soal).
                 </p>
               </div>
 
@@ -1462,8 +1826,14 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-[#1D4ED8] font-mono">
                         No. {item.nomor_soal} ·{' '}
-                        {item.segmen === 'KEMAMPUAN_UMUM' ? 'Kemampuan Umum' : 'Kemampuan Khusus'} ·{' '}
-                        {item.tipe_hots} · Level {item.adaptive_level}/4 · {item.ringkasan_topik}
+                        {item.segmen === 'KEMAMPUAN_UMUM'
+                          ? isGuruFormasi(results.jabatan)
+                            ? 'Kompetensi Pedagogik'
+                            : 'Kemampuan Umum'
+                          : isGuruFormasi(results.jabatan)
+                            ? 'Kompetensi Profesional'
+                            : 'Kemampuan Khusus'}{' '}
+                        · {item.tipe_hots} · Level {item.adaptive_level}/4 · {item.ringkasan_topik}
                       </span>
                       <span
                         className={`font-bold ${item.isCorrect ? 'text-[#059669]' : 'text-red-700'}`}

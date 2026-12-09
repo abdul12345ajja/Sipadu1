@@ -73,6 +73,7 @@ import {
 } from './api/_qrisShared.js';
 import {
   finishSkbExamSession,
+  getSkbServerStatus,
   issueSkdGraduationTokenForUser,
   listSkbKisiKisiCatalog,
   saveAndAdvanceSkbQuestion,
@@ -751,6 +752,55 @@ async function startServer() {
   );
 
   // ======================== SKB ADAPTIVE CAT ROUTES ========================
+  app.get('/api/skb/status', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, data: getSkbServerStatus(process.env) });
+  });
+
+  app.get('/api/generate-skb', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, data: getSkbServerStatus(process.env) });
+  });
+
+  app.post(
+    '/api/generate-skb',
+    handleJsonRoute(async (req) => {
+      const action = String(req.body?.action ?? 'start').trim().toLowerCase();
+      if (action === 'next') {
+        return saveAndAdvanceSkbQuestion(
+          {
+            sessionId: req.body?.sessionId,
+            snapshotToken: req.body?.snapshotToken,
+            currentNomorSoal: req.body?.currentNomorSoal,
+            selectedOption: req.body?.selectedOption,
+            editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+          },
+          { db: defaultCpnsDb, env: process.env }
+        );
+      }
+      if (action === 'finish') {
+        return finishSkbExamSession(
+          {
+            sessionId: req.body?.sessionId,
+            snapshotToken: req.body?.snapshotToken,
+            currentNomorSoal: req.body?.currentNomorSoal,
+            selectedOption: req.body?.selectedOption,
+            editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+            saveAdminPreview: req.body?.saveAdminPreview,
+          },
+          {
+            db: defaultCpnsDb,
+            env: process.env,
+            adminBypassHeader: req.headers['x-admin-bypass'],
+          }
+        );
+      }
+      return startSkbExamSession(req.body ?? {}, {
+        db: defaultCpnsDb,
+        env: process.env,
+        adminBypassHeader: req.headers['x-admin-bypass'],
+      });
+    })
+  );
+
   app.get('/api/skb/kisi-kisi', (_req: Request, res: Response) => {
     res.status(200).json({ ok: true, data: listSkbKisiKisiCatalog() });
   });
@@ -771,6 +821,7 @@ async function startServer() {
         skbTokenProof: req.body?.skbTokenProof,
         jabatan: req.body?.jabatan,
         jenjang: req.body?.jenjang,
+        bidangStudi: req.body?.bidangStudi,
         namaPeserta: req.body?.namaPeserta,
         targetSoal: req.body?.targetSoal,
       })

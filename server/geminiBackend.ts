@@ -112,20 +112,45 @@ const REQUEST_TIMEOUT_MS = 25000;
 const MAX_OUTPUT_TOKENS = 8192;
 const MAX_SERVER_RETRIES = 2;
 
+function resolveBackendGeminiKey(): string {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.API_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+    process.env.NEXT_PUBLIC_GEMINI_API_KEY,
+  ];
+  for (const raw of candidates) {
+    const trimmed = String(raw ?? '')
+      .trim()
+      .replace(/^(['"])(.*)\1$/, '$2')
+      .trim();
+    if (!trimmed) continue;
+    const upper = trimmed.toUpperCase();
+    if (
+      upper === 'MY_GEMINI_API_KEY' ||
+      upper === 'YOUR_API_KEY' ||
+      upper === 'REPLACE_ME' ||
+      upper === 'UNDEFINED' ||
+      upper === 'NULL'
+    ) {
+      continue;
+    }
+    return trimmed;
+  }
+  return '';
+}
+
 function getClient(): GoogleGenAI {
-  const apiKey = (
-    process.env.GEMINI_API_KEY ||
-    process.env.API_KEY ||
-    process.env.VITE_GEMINI_API_KEY ||
-    ''
-  ).trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = resolveBackendGeminiKey();
+  if (!apiKey) {
     throw new FriendlyApiError(
       'API Key Gemini belum diisi (kosong). Pastikan GEMINI_API_KEY atau API_KEY sudah diatur pada Environment Variables / Secrets server.',
       401,
       false,
       'API_KEY_EMPTY',
-      '[API_KEY_EMPTY] process.env.GEMINI_API_KEY, API_KEY, dan VITE_GEMINI_API_KEY kosong.'
+      '[API_KEY_EMPTY] Variabel server GEMINI_API_KEY / GOOGLE_API_KEY / API_KEY belum terisi.'
     );
   }
   return new GoogleGenAI({

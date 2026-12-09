@@ -38,6 +38,7 @@ import {
 } from '../server/qrisBriService.ts';
 import {
   finishSkbExamSession,
+  getSkbServerStatus,
   issueSkdGraduationTokenForUser,
   listSkbKisiKisiCatalog,
   saveAndAdvanceSkbQuestion,
@@ -544,6 +545,27 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     }
 
     // ==================== SKB ADAPTIVE CAT ROUTES ====================
+    if (route === 'skb/status' && method === 'GET') {
+      sendJson(res, 200, { ok: true, data: getSkbServerStatus(process.env) });
+      return;
+    }
+
+    if (route === 'generate-skb') {
+      if (method === 'GET') {
+        sendJson(res, 200, { ok: true, data: getSkbServerStatus(process.env) });
+        return;
+      }
+      if (method === 'POST') {
+        const started = await startSkbExamSession(body, {
+          db: defaultCpnsDb,
+          env: process.env,
+          adminBypassHeader: req.headers['x-admin-bypass'],
+        });
+        sendJson(res, 200, { ok: true, data: started });
+        return;
+      }
+    }
+
     if (route === 'skb/kisi-kisi' && method === 'GET') {
       sendJson(res, 200, { ok: true, data: listSkbKisiKisiCatalog() });
       return;
@@ -562,6 +584,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
         skbTokenProof: body.skbTokenProof,
         jabatan: body.jabatan,
         jenjang: body.jenjang,
+        bidangStudi: body.bidangStudi,
         namaPeserta: body.namaPeserta,
         targetSoal: body.targetSoal,
       });

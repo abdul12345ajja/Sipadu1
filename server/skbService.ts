@@ -2,10 +2,11 @@ import crypto from 'node:crypto';
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
 import { kvGetJson, kvSetJson, verifyAdminMasterBypassToken } from '../api/_qrisShared.js';
 import {
+  buildSkbKisiKisiWithBidangStudi,
   inferCustomJabatanKisiKisi,
+  isGuruFormasi,
   SKB_KISI_KISI_CATALOG,
   type SkbJabatanKisiKisi,
-  type SkbJenjang,
 } from '../shared/skbKisiKisi.ts';
 import type { OptionLetter } from '../src/data/cpns/types.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
@@ -32,9 +33,62 @@ import {
 
 export const SKB_EXAM_DURATION_SECONDS = 90 * 60; // 90 menit (5400 detik)
 
+const SERVER_GEMINI_ENV_KEYS = [
+  'GEMINI_API_KEY',
+  'GOOGLE_GENERATIVE_AI_API_KEY',
+  'GOOGLE_API_KEY',
+  'API_KEY',
+  'VITE_GEMINI_API_KEY',
+  'NEXT_PUBLIC_GEMINI_API_KEY',
+] as const;
+
+const PLACEHOLDER_API_KEYS = new Set([
+  'MY_GEMINI_API_KEY',
+  'YOUR_API_KEY',
+  'YOUR_GEMINI_API_KEY',
+  'REPLACE_ME',
+  'UNDEFINED',
+  'NULL',
+]);
+
+export function resolveServerGeminiApiKey(env: NodeJS.ProcessEnv = process.env): {
+  apiKey: string;
+  source: string | null;
+} {
+  for (const keyName of SERVER_GEMINI_ENV_KEYS) {
+    const raw = env[keyName];
+    if (typeof raw !== 'string') continue;
+    const cleaned = raw
+      .trim()
+      .replace(/^(['"])(.*)\1$/, '$2')
+      .trim();
+    if (!cleaned) continue;
+    if (PLACEHOLDER_API_KEYS.has(cleaned.toUpperCase())) continue;
+    return { apiKey: cleaned, source: keyName };
+  }
+  return { apiKey: '', source: null };
+}
+
+export function getSkbServerStatus(env: NodeJS.ProcessEnv = process.env): {
+  geminiConfigured: boolean;
+  provider: 'server';
+  checkedVars: readonly string[];
+  activeEnvSource: string | null;
+} {
+  const resolved = resolveServerGeminiApiKey(env);
+  return {
+    geminiConfigured: Boolean(resolved.apiKey),
+    provider: 'server',
+    checkedVars: SERVER_GEMINI_ENV_KEYS,
+    activeEnvSource: resolved.source,
+  };
+}
+
 export interface SkbQuestionGeneratorContext {
   namaPeserta: string;
   jabatan: string;
+  jenjang: string;
+  bidangStudi?: string;
   kisiKisi: SkbJabatanKisiKisi;
   targetSoal: 80 | 100;
   nomorSoal: number;
@@ -109,6 +163,8 @@ export interface SkbResultSummary {
   persistedToDatabase?: boolean;
   namaPeserta: string;
   jabatan: string;
+  jenjang?: string;
+  bidangStudi?: string;
   referensiMenpan: string;
   targetSoal: 80 | 100;
   generatedCount: number;
@@ -192,21 +248,25 @@ export function determineNextTipeHots(
   return prev.tipe_hots === 'LITERASI' ? 'NUMERASI' : 'LITERASI';
 }
 
-function buildSkbPrompt(ctx: SkbQuestionGeneratorContext): string {
+export function buildSkbPrompt(ctx: SkbQuestionGeneratorContext): string {
   const levelDescriptions: Record<number, string> = {
     1: 'Level 1 (C4 Dasar-Menengah): Analisis kasus operasional/regulasi standar dengan pengecoh yang menguji pemahaman prinsip fundamental.',
-    2: 'Level 2 (C4–C5 Analitik): Studi kasus multi-variabel di instansi pemerintah dengan 2–3 kondisi yang harus disintesis sebelum memilih tindakan terbaik.',
-    3: 'Level 3 (C5 Evaluatif): Evaluasi konflik regulasi/data kuantitatif kompleks atau dilema pengambilan keputusan strategis dengan pengecoh sangat mirip.',
-    4: 'Level 4 (C6 Puncak HOTS BKN): Perancangan solusi/kebijakan/kalkulasi berantai tingkat lanjut dengan anomali data dan pengecualian regulasi terbaru.',
+    2: 'Level 2 (C4–C5 Analitik): Studi kasus multi-variabel dengan 2–3 kondisi yang harus disintesis sebelum memilih tindakan paling tepat.',
+    3: 'Level 3 (C5 Evaluatif): Evaluasi konflik regulasi/data kuantitatif/pedagogis kompleks atau dilema pengambilan keputusan strategis dengan pengecoh sangat mirip.',
+    4: 'Level 4 (C6 Puncak HOTS BKN): Perancangan solusi/kebijakan/pembelajaran/kalkulasi berantai tingkat lanjut dengan anomali data dan pengecualian regulasi terbaru.',
   };
 
-  const jenjangDepthRule =
-    ctx.kisiKisi.jenjang === 'Pemula' ||
-    ctx.kisiKisi.jenjang === 'Terampil' ||
-    ctx.kisiKisi.jenjang === 'Mahir' ||
-    ctx.kisiKisi.jenjang === 'Penyelia'
-      ? `Kalibrasi Jenjang ${ctx.kisiKisi.jenjang} (Keterampilan): Fokus pada penerapan teknis lapangan, kepatuhan SOP operasional, penanganan kasus harian, serta perhitungan praktis teknis.`
-      : `Kalibrasi Jenjang ${ctx.kisiKisi.jenjang} (Keahlian): Fokus pada analisis kebijakan, penalaran konseptual/teoritis mendalam, evaluasi dampak lintas unit, dan pengambilan keputusan strategis.`;
+  const guru = isGuruFormasi(ctx.jabatan);
+  const bidangLabel = ctx.bidangStudi || ctx.kisiKisi.bidangStudi || ctx.jabatan;
+
+  const jenjangDepthRule = guru
+    ? `Kalibrasi Jenjang Pendidikan Guru (${ctx.kisiKisi.jenjang}): Sesuaikan tingkat perkembangan kognitif siswa, Capaian Pembelajaran (CP) Kurikulum Merdeka (Permendikbudristek No. 12 Tahun 2024), dan kompleksitas materi bidang studi "${bidangLabel}" khusus untuk jenjang ${ctx.kisiKisi.jenjang}.`
+    : ctx.kisiKisi.jenjang === 'Pemula' ||
+        ctx.kisiKisi.jenjang === 'Terampil' ||
+        ctx.kisiKisi.jenjang === 'Mahir' ||
+        ctx.kisiKisi.jenjang === 'Penyelia'
+      ? `Kalibrasi Jenjang ${ctx.kisiKisi.jenjang} (Keterampilan): Fokus pada penerapan teknis lapangan, kepatuhan SOP operasional, penanganan kasus harian, serta perhitungan praktis teknis pada spesialisasi "${bidangLabel}".`
+      : `Kalibrasi Jenjang ${ctx.kisiKisi.jenjang} (Keahlian): Fokus pada analisis kebijakan, penalaran konseptual/teoritis mendalam, evaluasi dampak lintas unit, dan pengambilan keputusan strategis pada spesialisasi "${bidangLabel}".`;
 
   const adaptiveInstruction =
     ctx.lastResult === 'BENAR'
@@ -215,15 +275,36 @@ function buildSkbPrompt(ctx: SkbQuestionGeneratorContext): string {
         ? `PESERTA MENJAWAB SALAH pada topik "${ctx.lastTopik || 'sebelumnya'}". Turunkan/pertahankan ke ${levelDescriptions[ctx.adaptiveLevel]}. WAJIB uji ulang konsep fundamental yang sama atau serumpun menggunakan SKENARIO, ANGKA, dan KONTEKS YANG SEPENUHNYA BERBEDA (dilarang menyalin redaksi soal sebelumnya).`
         : `Ini adalah SOAL PERTAMA (${levelDescriptions[ctx.adaptiveLevel]}). Buka ujian dengan skenario otentik standar CAT BKN.`;
 
+  const umumCutoff = getUmumCutoff(ctx.targetSoal);
   const segmenLabel =
     ctx.segmen === 'KEMAMPUAN_UMUM'
-      ? `KEMAMPUAN UMUM (Nomor 1–${getUmumCutoff(ctx.targetSoal)} dari ${ctx.targetSoal} soal). Fokus materi: ${ctx.kisiKisi.kemampuanUmum.join('; ')}.`
-      : `KEMAMPUAN KHUSUS (Nomor ${getUmumCutoff(ctx.targetSoal) + 1}–${ctx.targetSoal} dari ${ctx.targetSoal} soal). Fokus kompetensi inti jabatan: ${ctx.kisiKisi.kemampuanKhusus.join('; ')}.`;
+      ? guru
+        ? `KOMPETENSI PEDAGOGIK / KEMAMPUAN UMUM — Porsi Resmi 30% (Nomor 1–${umumCutoff} dari ${ctx.targetSoal} soal). Fokus materi: ${ctx.kisiKisi.kemampuanUmum.join('; ')}.`
+        : `KEMAMPUAN UMUM — Porsi Resmi 30% (Nomor 1–${umumCutoff} dari ${ctx.targetSoal} soal). Fokus materi: ${ctx.kisiKisi.kemampuanUmum.join('; ')}.`
+      : guru
+        ? `KOMPETENSI PROFESIONAL SPESIFIK BIDANG STUDI "${bidangLabel}" (${ctx.kisiKisi.jenjang}) — Porsi Resmi 70% (Nomor ${umumCutoff + 1}–${ctx.targetSoal} dari ${ctx.targetSoal} soal). Fokus penguasaan materi profesional wajib: ${ctx.kisiKisi.kemampuanKhusus.join('; ')}.`
+        : `KEMAMPUAN KHUSUS / PROFESIONAL SPESIFIK "${bidangLabel}" — Porsi Resmi 70% (Nomor ${umumCutoff + 1}–${ctx.targetSoal} dari ${ctx.targetSoal} soal). Fokus kompetensi inti: ${ctx.kisiKisi.kemampuanKhusus.join('; ')}.`;
+
+  const specialDomainRules: string[] = [];
+  if (guru && bidangLabel.toLowerCase().includes('pgsd')) {
+    const pgsdSubjects = ['Bahasa Indonesia SD', 'Matematika SD', 'IPA SD', 'IPS SD', 'PPKn SD'];
+    const rotatingSubject = pgsdSubjects[(ctx.nomorSoal - 1) % pgsdSubjects.length];
+    if (ctx.segmen === 'KEMAMPUAN_KHUSUS') {
+      specialDomainRules.push(
+        `- ATURAN PGSD LINTAS 5 MAPEL: Untuk nomor ${ctx.nomorSoal} ini pada segmen Profesional PGSD, prioritaskan kajian mendalam mata pelajaran "${rotatingSubject}" tingkat SD (atau integrasi HOTS lintas mapel SD agar kelima mapel B. Indonesia, Matematika, IPA, IPS, PPKn teruji merata).`
+      );
+    }
+  }
+  if (ctx.kisiKisi.requiresEnglishKhusus && ctx.segmen === 'KEMAMPUAN_KHUSUS') {
+    specialDomainRules.push(
+      `- ATURAN BAHASA KHUSUS BIDANG STUDI BAHASA INGGRIS: Untuk segmen Kompetensi Profesional (KEMAMPUAN_KHUSUS) ini, "pertanyaan" dan seluruh 5 "opsi" (A–E) WAJIB ditulis dalam Bahasa Inggris akademik/pedagogis standar yang sesuai jenjang ${ctx.kisiKisi.jenjang}. Sementara field "pembahasan" dijelaskan secara komprehensif dalam Bahasa Indonesia yang jelas.`
+    );
+  }
 
   const tipeInstruction =
     ctx.targetTipeHots === 'LITERASI'
-      ? `TIPE HOTS WAJIB: LITERASI. Buat studi kasus / vignette naratif nyata (3–6 kalimat kaya konteks: regulasi terbaru, dilema birokrasi/pelayanan, atau prosedur operasional) di mana peserta harus menganalisis dan mengambil keputusan paling tepat sesuai aturan yang berlaku.`
-      : `TIPE HOTS WAJIB: NUMERASI. Buat studi kasus berbasis tabel/data angka/persentase/anggaran/jadwal/rasio/dosis/kinerja (proporsi hitungan rumpun ini ~${ctx.kisiKisi.proporsiHitunganPersen}%) yang membutuhkan minimal 2 langkah perhitungan logis-analitik (bukan hafalan rumus tunggal). Pastikan angka konsisten 100% dengan satu jawaban benar eksak di opsi.`;
+      ? `TIPE HOTS WAJIB: LITERASI. Buat studi kasus / vignette naratif nyata (3–6 kalimat kaya konteks sesuai "${bidangLabel}" jenjang ${ctx.kisiKisi.jenjang}) di mana peserta harus menganalisis dan mengambil keputusan paling tepat sesuai teori/kurikulum/regulasi yang berlaku.`
+      : `TIPE HOTS WAJIB: NUMERASI. Buat studi kasus berbasis tabel/data angka/skor asesmen/persentase/anggaran/jadwal/rasio/dosis/kinerja sesuai bidang "${bidangLabel}" (proporsi hitungan rumpun ini ~${ctx.kisiKisi.proporsiHitunganPersen}%) yang membutuhkan minimal 2 langkah perhitungan logis-analitik (bukan hafalan rumus tunggal). Pastikan angka konsisten 100% dengan satu jawaban benar eksak di opsi.`;
 
   const topicHistoryText =
     ctx.riwayatTopik.length > 0
@@ -234,16 +315,19 @@ function buildSkbPrompt(ctx: SkbQuestionGeneratorContext): string {
     'Anda adalah Panitia Seleksi Nasional (Panselnas) BKN Pembuat Soal Resmi SKB CPNS berbasis CAT.',
     'Tugas Anda: hasilkan TEPAT 1 (SATU) butir soal SKB HOTS (C4–C6) berkualitas tinggi dalam format JSON terstruktur.',
     '',
-    '=== PROFIL PESERTA & KISI-KISI MENPANRB ===',
+    '=== PROFIL PESERTA & KISI-KISI MENPANRB (30% UMUM/PEDAGOGIK + 70% KHUSUS/PROFESIONAL) ===',
     `Referensi Resmi: ${ctx.kisiKisi.referensiMenpan}`,
     `Jabatan Dilamar: ${ctx.jabatan} (${ctx.kisiKisi.rumpun})`,
+    `Jenjang: ${ctx.kisiKisi.jenjang}`,
+    `Bidang Studi / Spesialisasi: ${bidangLabel}`,
     jenjangDepthRule,
     `Nomor Soal: ${ctx.nomorSoal} dari ${ctx.targetSoal}`,
     `Segmen Soal: ${segmenLabel}`,
+    ...specialDomainRules,
     '',
     '=== ATURAN REGULASI TERBARU (WAJIB DIPATUHI) ===',
     ...ctx.kisiKisi.regulasiTerbaruOverride.map((r) => `- ${r}`),
-    '- Jelaskan dasar regulasi aktif tersebut secara eksplisit di field "pembahasan".',
+    '- Jelaskan dasar regulasi/konsep keilmuan aktif tersebut secara eksplisit di field "pembahasan".',
     '',
     '=== ARAHAN ADAPTIF & TIPE HOTS ===',
     adaptiveInstruction,
@@ -253,9 +337,11 @@ function buildSkbPrompt(ctx: SkbQuestionGeneratorContext): string {
     topicHistoryText,
     '',
     '=== STANDAR MUTU BUTIR SOAL CAT BKN ===',
-    '1. Gunakan Bahasa Indonesia baku PUEBI, netral, profesional, bebas ambiguitas.',
+    ctx.kisiKisi.requiresEnglishKhusus && ctx.segmen === 'KEMAMPUAN_KHUSUS'
+      ? '1. Gunakan Bahasa Inggris akademik yang gramatikal dan autentik untuk pertanyaan serta opsi A–E, dan Bahasa Indonesia baku PUEBI untuk pembahasan.'
+      : '1. Gunakan Bahasa Indonesia baku PUEBI/EYD V, netral, profesional, bebas ambiguitas.',
     '2. Semua 5 opsi (A, B, C, D, E) harus homogen panjangnya, logis sebagai pengecoh (distractor berkualitas), tanpa opsi "Semua benar/salah".',
-    '3. Pastikan "kunci_jawaban" konsisten 100% dengan analisis hitungan/hukum di "pembahasan".',
+    '3. Pastikan "kunci_jawaban" konsisten 100% dengan analisis hitungan/hukum/keilmuan di "pembahasan".',
     '4. "ringkasan_topik" ditulis singkat padat (maksimal 10 kata) sebagai penanda topik unik agar tidak terulang di nomor berikutnya.',
     '5. Kembalikan HANYA JSON sesuai schema tanpa teks di luar JSON.',
   ].join('\n');
@@ -303,10 +389,10 @@ export async function generateSingleSkbQuestionWithGemini(
   ctx: SkbQuestionGeneratorContext,
   env: NodeJS.ProcessEnv = process.env
 ): Promise<GeneratedSkbQuestionRaw> {
-  const apiKey = (env.GEMINI_API_KEY || env.API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const { apiKey } = resolveServerGeminiApiKey(env);
+  if (!apiKey) {
     throw new FriendlyApiError(
-      'GEMINI_API_KEY belum dikonfigurasi di server. Atur variabel lingkungan GEMINI_API_KEY pada AI Studio / Vercel untuk mengaktifkan pembuat soal SKB adaptif.',
+      'GEMINI_API_KEY belum dikonfigurasi di server. Atur variabel lingkungan GEMINI_API_KEY pada AI Studio / Vercel lalu redeploy untuk mengaktifkan pembuat soal SKB adaptif.',
       500,
       false,
       'API_KEY_EMPTY'
@@ -323,9 +409,11 @@ export async function generateSingleSkbQuestionWithGemini(
   });
 
   const prompt = buildSkbPrompt(ctx);
-  const modelAttempts: Array<{ model: string; thinkingLevel: ThinkingLevel }> = [
+  const modelAttempts: Array<{ model: string; thinkingLevel?: ThinkingLevel }> = [
     { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
     { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+    { model: 'gemini-3-flash-preview' },
+    { model: 'gemini-2.5-flash' },
   ];
 
   let lastError: unknown = null;
@@ -338,7 +426,7 @@ export async function generateSingleSkbQuestionWithGemini(
         config: {
           responseMimeType: 'application/json',
           responseSchema: skbQuestionSchema,
-          thinkingConfig: { thinkingLevel: attempt.thinkingLevel },
+          ...(attempt.thinkingLevel ? { thinkingConfig: { thinkingLevel: attempt.thinkingLevel } } : {}),
           maxOutputTokens: 2048,
         },
       });
@@ -374,34 +462,19 @@ function toClientQuestion(q: SkbStoredQuestion): ClientSkbQuestion {
   };
 }
 
-const VALID_JENJANG: readonly SkbJenjang[] = [
-  'Pemula',
-  'Terampil',
-  'Mahir',
-  'Penyelia',
-  'Ahli Pertama',
-  'Ahli Muda',
-];
-
-function applyJenjangOverride(
-  kisiKisi: SkbJabatanKisiKisi,
-  jenjangRaw?: unknown
-): SkbJabatanKisiKisi {
-  const candidate = String(jenjangRaw ?? '').trim();
-  const matched = VALID_JENJANG.find(
-    (item) => item.toLowerCase() === candidate.toLowerCase()
-  );
-  if (!matched) return kisiKisi;
-  return { ...kisiKisi, jenjang: matched };
-}
-
 export function listSkbKisiKisiCatalog(): SkbJabatanKisiKisi[] {
   return SKB_KISI_KISI_CATALOG;
 }
 
 export async function issueSkdGraduationTokenForUser(
   user: CpnsUserRecord,
-  input: { sessionId?: unknown; jabatan?: unknown; jenjang?: unknown; targetSoal?: unknown },
+  input: {
+    sessionId?: unknown;
+    jabatan?: unknown;
+    jenjang?: unknown;
+    bidangStudi?: unknown;
+    targetSoal?: unknown;
+  },
   db: CpnsDatabase = defaultCpnsDb,
   env: NodeJS.ProcessEnv = process.env
 ): Promise<{
@@ -438,10 +511,11 @@ export async function issueSkdGraduationTokenForUser(
     user.jabatan?.trim() ||
     'Analis Kebijakan Ahli Pertama';
   const targetSoal = normalizeSkbTargetSoal(input.targetSoal ?? 100);
-  const kisiKisi = applyJenjangOverride(
-    inferCustomJabatanKisiKisi(jabatan),
-    input.jenjang ?? user.jenjang
-  );
+  const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+    jabatan,
+    jenjang: String(input.jenjang ?? user.jenjang ?? '').trim() || undefined,
+    bidangStudi: String(input.bidangStudi ?? '').trim() || undefined,
+  });
 
   // Persist selected jabatan/jenjang on user profile cleanly
   db.saveUser({
@@ -466,6 +540,7 @@ export async function issueSkdGraduationTokenForUser(
     namaPeserta: user.namaLengkap,
     jabatan: kisiKisi.namaJabatan,
     jenjang: kisiKisi.jenjang,
+    bidangStudi: kisiKisi.bidangStudi,
     targetSoal,
     skdSessionId: session.sessionId,
     passedAll: Boolean(session.resultSummary.passedAll),
@@ -512,6 +587,7 @@ function resolveSyncSkbTokenRecord(
     skbTokenProof?: unknown;
     jabatan?: unknown;
     jenjang?: unknown;
+    bidangStudi?: unknown;
     namaPeserta?: unknown;
     targetSoal?: unknown;
   } = {}
@@ -521,6 +597,7 @@ function resolveSyncSkbTokenRecord(
   namaPeserta: string;
   jabatan: string;
   jenjang: string;
+  bidangStudi?: string;
   targetSoal: 80 | 100;
   payload: SkdGraduationJwtPayload;
   kisiKisi: SkbJabatanKisiKisi;
@@ -541,16 +618,18 @@ function resolveSyncSkbTokenRecord(
   // 1. Check signed JWT (if user provided 3 dot-separated segments)
   if (/^eyj[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+$/i.test(rawTrimmed)) {
     const jwtPayload = verifySkdGraduationJwtToken(rawTrimmed, env);
-    const kisiKisi = applyJenjangOverride(
-      inferCustomJabatanKisiKisi(jwtPayload.jabatan),
-      options.jenjang
-    );
+    const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan: jwtPayload.jabatan,
+      jenjang: String(options.jenjang ?? '').trim() || undefined,
+      bidangStudi: String(options.bidangStudi ?? '').trim() || undefined,
+    });
     return {
       valid: true,
       normalizedToken: rawTrimmed,
       namaPeserta: jwtPayload.nama_peserta,
       jabatan: kisiKisi.namaJabatan,
       jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       targetSoal: jwtPayload.target_soal,
       payload: jwtPayload,
       kisiKisi,
@@ -560,16 +639,18 @@ function resolveSyncSkbTokenRecord(
   // 2. Check SKB-XXXX-YYYY in DB or sealed stateless proof
   const dbSkb = db.getSkbAccessToken(normalized);
   if (dbSkb) {
-    const kisiKisi = applyJenjangOverride(
-      inferCustomJabatanKisiKisi(dbSkb.jabatan),
-      dbSkb.jenjang
-    );
+    const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan: dbSkb.jabatan,
+      jenjang: String(options.jenjang ?? dbSkb.jenjang ?? '').trim() || dbSkb.jenjang,
+      bidangStudi: String(options.bidangStudi ?? dbSkb.bidangStudi ?? '').trim() || undefined,
+    });
     return {
       valid: true,
       normalizedToken: normalized,
       namaPeserta: dbSkb.namaPeserta,
       jabatan: kisiKisi.namaJabatan,
       jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       targetSoal: dbSkb.targetSoal,
       payload: {
         typ: 'SKD_GRAD_SKB_V1',
@@ -587,16 +668,18 @@ function resolveSyncSkbTokenRecord(
 
   const proofPayload = verifySkbTokenProof(normalized, options.skbTokenProof, env);
   if (proofPayload) {
-    const kisiKisi = applyJenjangOverride(
-      inferCustomJabatanKisiKisi(proofPayload.jabatan),
-      proofPayload.jenjang
-    );
+    const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan: proofPayload.jabatan,
+      jenjang: String(options.jenjang ?? proofPayload.jenjang ?? '').trim() || proofPayload.jenjang,
+      bidangStudi: String(options.bidangStudi ?? '').trim() || undefined,
+    });
     return {
       valid: true,
       normalizedToken: normalized,
       namaPeserta: proofPayload.namaPeserta,
       jabatan: kisiKisi.namaJabatan,
       jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       targetSoal: proofPayload.targetSoal,
       payload: {
         typ: 'SKD_GRAD_SKB_V1',
@@ -620,10 +703,11 @@ function resolveSyncSkbTokenRecord(
       String(options.jabatan ?? '').trim() ||
       user?.jabatan?.trim() ||
       'Analis Kebijakan Ahli Pertama';
-    const kisiKisi = applyJenjangOverride(
-      inferCustomJabatanKisiKisi(jabatan),
-      options.jenjang ?? user?.jenjang
-    );
+    const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan,
+      jenjang: String(options.jenjang ?? user?.jenjang ?? '').trim() || undefined,
+      bidangStudi: String(options.bidangStudi ?? '').trim() || undefined,
+    });
     const namaPeserta =
       String(options.namaPeserta ?? '').trim() || user?.namaLengkap || 'Peserta SKB';
     const targetSoal = normalizeSkbTargetSoal(options.targetSoal ?? 100);
@@ -633,6 +717,7 @@ function resolveSyncSkbTokenRecord(
       namaPeserta,
       jabatan: kisiKisi.namaJabatan,
       jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       targetSoal,
       payload: {
         typ: 'SKD_GRAD_SKB_V1',
@@ -651,10 +736,11 @@ function resolveSyncSkbTokenRecord(
   if (adminToken && adminToken.status !== 'REVOKED') {
     const jabatan =
       String(options.jabatan ?? '').trim() || 'Analis Kebijakan Ahli Pertama';
-    const kisiKisi = applyJenjangOverride(
-      inferCustomJabatanKisiKisi(jabatan),
-      options.jenjang
-    );
+    const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan,
+      jenjang: String(options.jenjang ?? '').trim() || undefined,
+      bidangStudi: String(options.bidangStudi ?? '').trim() || undefined,
+    });
     const namaPeserta =
       String(options.namaPeserta ?? '').trim() || adminToken.targetName || 'Peserta SKB';
     const targetSoal = normalizeSkbTargetSoal(options.targetSoal ?? 100);
@@ -664,6 +750,7 @@ function resolveSyncSkbTokenRecord(
       namaPeserta,
       jabatan: kisiKisi.namaJabatan,
       jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       targetSoal,
       payload: {
         typ: 'SKD_GRAD_SKB_V1',
@@ -688,6 +775,7 @@ export function verifySkbEntryToken(
     skbTokenProof?: unknown;
     jabatan?: unknown;
     jenjang?: unknown;
+    bidangStudi?: unknown;
     namaPeserta?: unknown;
     targetSoal?: unknown;
   } = {}
@@ -723,6 +811,7 @@ export async function verifySkbEntryTokenAsync(
     skbTokenProof?: unknown;
     jabatan?: unknown;
     jenjang?: unknown;
+    bidangStudi?: unknown;
     namaPeserta?: unknown;
     targetSoal?: unknown;
   } = {}
@@ -732,6 +821,7 @@ export async function verifySkbEntryTokenAsync(
   namaPeserta: string;
   jabatan: string;
   jenjang: string;
+  bidangStudi?: string;
   targetSoal: 80 | 100;
   payload: SkdGraduationJwtPayload;
   kisiKisi: SkbJabatanKisiKisi;
@@ -746,16 +836,18 @@ export async function verifySkbEntryTokenAsync(
   const kvRecord = (await kvGetJson(`skb_tok:${normalized}`)) as SkbAccessTokenRecord | null;
   if (kvRecord && kvRecord.skbToken) {
     db.saveSkbAccessToken(kvRecord);
-    const kisiKisi = applyJenjangOverride(
-      inferCustomJabatanKisiKisi(kvRecord.jabatan),
-      kvRecord.jenjang
-    );
+    const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan: kvRecord.jabatan,
+      jenjang: String(options.jenjang ?? kvRecord.jenjang ?? '').trim() || kvRecord.jenjang,
+      bidangStudi: String(options.bidangStudi ?? kvRecord.bidangStudi ?? '').trim() || undefined,
+    });
     return {
       valid: true,
       normalizedToken: normalized,
       namaPeserta: kvRecord.namaPeserta,
       jabatan: kisiKisi.namaJabatan,
       jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       targetSoal: kvRecord.targetSoal,
       payload: {
         typ: 'SKD_GRAD_SKB_V1',
@@ -787,6 +879,7 @@ export async function startSkbExamSession(
     namaPeserta?: unknown;
     jabatan?: unknown;
     jenjang?: unknown;
+    bidangStudi?: unknown;
     targetSoal?: unknown;
   },
   options: {
@@ -803,6 +896,7 @@ export async function startSkbExamSession(
   namaPeserta: string;
   jabatan: string;
   jenjang: string;
+  bidangStudi?: string;
   kisiKisi: SkbJabatanKisiKisi;
   targetSoal: 80 | 100;
   durationSeconds: number;
@@ -834,6 +928,7 @@ export async function startSkbExamSession(
   let namaPeserta: string;
   let jabatan: string;
   let jenjang: string;
+  let bidangStudi: string | undefined;
   let targetSoal: 80 | 100;
   let kisiKisi: SkbJabatanKisiKisi;
 
@@ -849,9 +944,14 @@ export async function startSkbExamSession(
     namaPeserta = String(input.namaPeserta ?? '').trim() || 'Admin Pratinjau SIPADU';
     jabatan = String(input.jabatan ?? '').trim() || 'Analis Kebijakan Ahli Pertama';
     targetSoal = normalizeSkbTargetSoal(input.targetSoal ?? 100);
-    kisiKisi = applyJenjangOverride(inferCustomJabatanKisiKisi(jabatan), input.jenjang);
+    kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan,
+      jenjang: String(input.jenjang ?? '').trim() || undefined,
+      bidangStudi: String(input.bidangStudi ?? '').trim() || undefined,
+    });
     jabatan = kisiKisi.namaJabatan;
     jenjang = kisiKisi.jenjang;
+    bidangStudi = kisiKisi.bidangStudi;
   } else if (resolvedMode === 'TOKEN_SKD') {
     if (!normalizedToken) {
       throw new FriendlyApiError(
@@ -866,12 +966,14 @@ export async function startSkbExamSession(
       skbTokenProof: input.skbTokenProof,
       jabatan: input.jabatan,
       jenjang: input.jenjang,
+      bidangStudi: input.bidangStudi,
       namaPeserta: input.namaPeserta,
       targetSoal: input.targetSoal,
     });
     namaPeserta = verified.namaPeserta;
     jabatan = verified.jabatan;
     jenjang = verified.jenjang;
+    bidangStudi = verified.bidangStudi;
     targetSoal = verified.targetSoal;
     kisiKisi = verified.kisiKisi;
   } else {
@@ -886,9 +988,14 @@ export async function startSkbExamSession(
       );
     }
     targetSoal = normalizeSkbTargetSoal(input.targetSoal ?? 100);
-    kisiKisi = applyJenjangOverride(inferCustomJabatanKisiKisi(jabatan), input.jenjang);
+    kisiKisi = buildSkbKisiKisiWithBidangStudi({
+      jabatan,
+      jenjang: String(input.jenjang ?? '').trim() || undefined,
+      bidangStudi: String(input.bidangStudi ?? '').trim() || undefined,
+    });
     jabatan = kisiKisi.namaJabatan;
     jenjang = kisiKisi.jenjang;
+    bidangStudi = kisiKisi.bidangStudi;
   }
 
   const segmen = determineSkbSegmen(1, targetSoal);
@@ -899,6 +1006,8 @@ export async function startSkbExamSession(
     {
       namaPeserta,
       jabatan: kisiKisi.namaJabatan,
+      jenjang: kisiKisi.jenjang,
+      bidangStudi: kisiKisi.bidangStudi,
       kisiKisi,
       targetSoal,
       nomorSoal: 1,
@@ -936,6 +1045,8 @@ export async function startSkbExamSession(
     persistedToDatabase: false,
     namaPeserta,
     jabatan: kisiKisi.namaJabatan,
+    jenjang,
+    bidangStudi,
     targetSoal,
     startedAt,
     expiresAt,
@@ -962,6 +1073,7 @@ export async function startSkbExamSession(
     namaPeserta: session.namaPeserta,
     jabatan: session.jabatan,
     jenjang,
+    bidangStudi,
     kisiKisi,
     targetSoal: session.targetSoal,
     durationSeconds: SKB_EXAM_DURATION_SECONDS,
@@ -1016,7 +1128,11 @@ function applyEditedAnswers(
 }
 
 export function buildSkbResultSummary(session: SkbExamSessionRecord): SkbResultSummary {
-  const kisiKisi = inferCustomJabatanKisiKisi(session.jabatan);
+  const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+    jabatan: session.jabatan,
+    jenjang: session.jenjang,
+    bidangStudi: session.bidangStudi,
+  });
   let answeredCount = 0;
   let correctCount = 0;
   let wrongCount = 0;
@@ -1086,6 +1202,8 @@ export function buildSkbResultSummary(session: SkbExamSessionRecord): SkbResultS
     persistedToDatabase: isAdminBypass ? Boolean(session.persistedToDatabase) : true,
     namaPeserta: session.namaPeserta,
     jabatan: session.jabatan,
+    jenjang: kisiKisi.jenjang,
+    bidangStudi: session.bidangStudi || kisiKisi.bidangStudi,
     referensiMenpan: kisiKisi.referensiMenpan,
     targetSoal: session.targetSoal,
     generatedCount: session.questions.length,
@@ -1221,7 +1339,11 @@ export async function saveAndAdvanceSkbQuestion(
     : Math.max(1, session.adaptiveLevel - 1);
 
   const nextNomor = session.questions.length + 1;
-  const kisiKisi = inferCustomJabatanKisiKisi(session.jabatan);
+  const kisiKisi = buildSkbKisiKisiWithBidangStudi({
+    jabatan: session.jabatan,
+    jenjang: session.jenjang,
+    bidangStudi: session.bidangStudi,
+  });
   const segmen = determineSkbSegmen(nextNomor, session.targetSoal);
   const targetTipeHots = determineNextTipeHots(session.questions);
 
@@ -1229,6 +1351,8 @@ export async function saveAndAdvanceSkbQuestion(
     {
       namaPeserta: session.namaPeserta,
       jabatan: session.jabatan,
+      jenjang: kisiKisi.jenjang,
+      bidangStudi: session.bidangStudi || kisiKisi.bidangStudi,
       kisiKisi,
       targetSoal: session.targetSoal,
       nomorSoal: nextNomor,
@@ -1340,3 +1464,5 @@ export function finishSkbExamSession(
     snapshotToken: sealSkbSessionSnapshot(session, env),
   };
 }
+
+export { inferCustomJabatanKisiKisi };

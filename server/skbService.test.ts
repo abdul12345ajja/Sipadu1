@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { signAdminMasterBypassToken } from '../api/_qrisShared.js';
-import { inferCustomJabatanKisiKisi } from '../shared/skbKisiKisi.ts';
+import {
+  buildSkbKisiKisiWithBidangStudi,
+  getJenjangOptionsForJabatan,
+  inferCustomJabatanKisiKisi,
+  resolveSkbBidangStudiOptions,
+} from '../shared/skbKisiKisi.ts';
 import { CpnsDatabase } from './cpnsDatabase.ts';
 import {
   finishCpnsExamSession,
@@ -9,10 +14,13 @@ import {
   startCpnsExamSessionVip,
 } from './cpnsService.ts';
 import {
+  buildSkbPrompt,
   determineNextTipeHots,
   determineSkbSegmen,
   finishSkbExamSession,
+  getSkbServerStatus,
   issueSkdGraduationTokenForUser,
+  resolveServerGeminiApiKey,
   saveAndAdvanceSkbQuestion,
   startSkbExamSession,
   verifySkbEntryToken,
@@ -535,3 +543,136 @@ test('SKB Admin Bypass verifies HMAC bypass token, skips SKD/SKB token guard, an
   assert.ok(db.getSkbAdminPreviewSession(started.sessionId));
   assert.equal(db.listRegularSkbSessions().length, 0);
 });
+
+test('resolveServerGeminiApiKey strips quotes, skips placeholders, and checks Vercel/AI Studio env fallbacks', () => {
+  assert.deepEqual(
+    resolveServerGeminiApiKey({ GEMINI_API_KEY: 'MY_GEMINI_API_KEY' }),
+    { apiKey: '', source: null }
+  );
+
+  assert.deepEqual(
+    resolveServerGeminiApiKey({
+      GEMINI_API_KEY: 'MY_GEMINI_API_KEY',
+      GOOGLE_API_KEY: '  "AIzaSyRealKeyFromVercel123"  ',
+    }),
+    { apiKey: 'AIzaSyRealKeyFromVercel123', source: 'GOOGLE_API_KEY' }
+  );
+
+  const viteStatus = getSkbServerStatus({
+    VITE_GEMINI_API_KEY: "'AIzaSyViteKey456'",
+  });
+  assert.equal(viteStatus.geminiConfigured, true);
+  assert.equal(viteStatus.activeEnvSource, 'VITE_GEMINI_API_KEY');
+
+  const nextPublicStatus = getSkbServerStatus({
+    NEXT_PUBLIC_GEMINI_API_KEY: 'AIzaSyNextPublic789',
+  });
+  assert.equal(nextPublicStatus.geminiConfigured, true);
+  assert.equal(nextPublicStatus.activeEnvSource, 'NEXT_PUBLIC_GEMINI_API_KEY');
+
+  const quotedMain = getSkbServerStatus({
+    GEMINI_API_KEY: '"AIzaSyMainKey999"',
+  });
+  assert.equal(quotedMain.geminiConfigured, true);
+  assert.equal(quotedMain.activeEnvSource, 'GEMINI_API_KEY');
+});
+
+test('Bidang Studi catalog covers all 9 Guru SD options, SMP, SMA/SMK, and Non-Guru specializations', () => {
+  assert.deepEqual(getJenjangOptionsForJabatan('Guru Ahli Pertama'), ['SD', 'SMP', 'SMA/SMK']);
+
+  const guruSdOptions = resolveSkbBidangStudiOptions('Guru Ahli Pertama', 'SD').map((o) => o.label);
+  assert.equal(guruSdOptions.length, 9);
+  assert.ok(guruSdOptions.some((l) => l.includes('PGSD - Lintas 5 Mapel')));
+  assert.ok(guruSdOptions.includes('Pendidikan Agama Islam (PAI)'));
+  assert.ok(guruSdOptions.includes('Pendidikan Agama Kristen'));
+  assert.ok(guruSdOptions.includes('Pendidikan Agama Katolik'));
+  assert.ok(guruSdOptions.includes('Pendidikan Agama Hindu'));
+  assert.ok(guruSdOptions.includes('Pendidikan Agama Buddha'));
+  assert.ok(guruSdOptions.includes('Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK)'));
+  assert.ok(guruSdOptions.includes('Bahasa Inggris SD'));
+  assert.ok(guruSdOptions.includes('Seni Budaya dan Prakarya (SBdP)'));
+
+  const guruSmpOptions = resolveSkbBidangStudiOptions('Guru Ahli Pertama', 'SMP').map((o) => o.label);
+  assert.ok(guruSmpOptions.some((l) => l.includes('Matematika')));
+  assert.ok(guruSmpOptions.some((l) => l.includes('Bimbingan dan Konseling')));
+
+  const guruSmkOptions = resolveSkbBidangStudiOptions('Guru Ahli Pertama', 'SMA/SMK').map((o) => o.label);
+  assert.ok(guruSmkOptions.some((l) => l.includes('Kejuruan / Produktif SMK')));
+
+  const prakomOptions = resolveSkbBidangStudiOptions('Pranata Komputer Ahli Pertama', 'Ahli Pertama');
+  assert.ok(prakomOptions.some((o) => o.label.includes('OWASP')));
+
+  const perawatOptions = resolveSkbBidangStudiOptions('Perawat Terampil', 'Terampil');
+  assert.ok(perawatOptions.some((o) => o.label.includes('Gawat Darurat')));
+});
+
+test('SKB generator propagates Bidang Studi & Jenjang and builds 30% Pedagogik / 70% Profesional prompts', async () => {
+  const db = new CpnsDatabase(null);
+  const captured: SkbQuestionGeneratorContext[] = [];
+  const generatorFn = createStubGenerator(captured);
+  const adminIssued = signAdminMasterBypassToken(TEST_ENV);
+
+  const started = await startSkbExamSession(
+    {
+      mode: 'ADMIN_BYPASS',
+      namaPeserta: 'Admin Guru PAI',
+      jabatan: 'Guru Ahli Pertama',
+      jenjang: 'SD',
+      bidangStudi: 'Pendidikan Agama Islam (PAI)',
+      targetSoal: 80,
+    },
+    {
+      db,
+      env: TEST_ENV,
+      generatorFn,
+      adminBypassHeader: `Bearer ${adminIssued.token}`,
+    }
+  );
+
+  assert.equal(started.jenjang, 'SD');
+  assert.equal(started.bidangStudi, 'Pendidikan Agama Islam (PAI)');
+  assert.equal(captured[0].bidangStudi, 'Pendidikan Agama Islam (PAI)');
+  assert.equal(captured[0].jenjang, 'SD');
+
+  const promptQ1 = buildSkbPrompt(captured[0]);
+  assert.match(promptQ1, /KOMPETENSI PEDAGOGIK \/ KEMAMPUAN UMUM — Porsi Resmi 30%/);
+  assert.match(promptQ1, /Pendidikan Agama Islam \(PAI\)/);
+
+  // Verify Q2 preserves bidangStudi & jenjang across snapshot hydration
+  await saveAndAdvanceSkbQuestion(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: started.snapshotToken,
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV, generatorFn }
+  );
+  assert.equal(captured[1].bidangStudi, 'Pendidikan Agama Islam (PAI)');
+  assert.equal(captured[1].jenjang, 'SD');
+
+  // Verify Bahasa Inggris SD KEMAMPUAN_KHUSUS (70%) prompt instructs English questions
+  const englishKisi = buildSkbKisiKisiWithBidangStudi({
+    jabatan: 'Guru Ahli Pertama',
+    jenjang: 'SD',
+    bidangStudi: 'Bahasa Inggris SD',
+  });
+  const englishKhususPrompt = buildSkbPrompt({
+    namaPeserta: 'Test',
+    jabatan: 'Guru Ahli Pertama',
+    jenjang: 'SD',
+    bidangStudi: 'Bahasa Inggris SD',
+    kisiKisi: englishKisi,
+    targetSoal: 100,
+    nomorSoal: 31,
+    segmen: 'KEMAMPUAN_KHUSUS',
+    targetTipeHots: 'LITERASI',
+    adaptiveLevel: 2,
+    lastResult: null,
+    lastTopik: null,
+    riwayatTopik: [],
+  });
+  assert.match(englishKhususPrompt, /Porsi Resmi 70%/);
+  assert.match(englishKhususPrompt, /WAJIB ditulis dalam Bahasa Inggris/);
+});
+
