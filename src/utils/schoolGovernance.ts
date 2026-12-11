@@ -2,15 +2,17 @@ import type { Jenjang } from '../types/perangkatAjar.ts';
 import type { TeacherType } from '../types/schoolAdmin.ts';
 
 export const APP_DEVELOPER_NAME = 'Abdul Patah Haris, S.Pd.I, Gr.';
+export const APP_MERCHANT_NAME = 'SIPADU Digital Pendidikan';
 export const APP_OFFICIAL_NAME =
   'SIPADU (Sistem Perangkat Ajar & Administrasi Sekolah/Madrasah Digital untuk jenjang SD/MI, SMP/MTs, SMA/SMK/MA sesuai Kurikulum Nasional)';
-export const APP_COPYRIGHT_SHORT = `Dikembangkan oleh ${APP_DEVELOPER_NAME} • Hak Cipta © 2026 SIPADU`;
-export const APP_COPYRIGHT_FULL = `Dikembangkan oleh ${APP_DEVELOPER_NAME} • Hak Cipta © 2026 SIPADU`;
+export const APP_COPYRIGHT_SHORT = `Dikembangkan oleh ${APP_DEVELOPER_NAME} • Hak Cipta © 2026 ${APP_MERCHANT_NAME}`;
+export const APP_COPYRIGHT_FULL = `Dikembangkan oleh ${APP_DEVELOPER_NAME} • Hak Cipta © 2026 ${APP_MERCHANT_NAME}`;
 export const CPNS_OFFICIAL_DISCLAIMER =
   'Seluruh soal dalam aplikasi ini merupakan soal latihan/prediksi orisinal yang disusun berdasarkan kisi-kisi resmi PermenPANRB terbaru (PermenPANRB No. 6 Tahun 2024 & penyesuaian tahun anggaran berjalan), bukan soal bocoran BKN.';
 export const CPNS_OFFICIAL_PURPOSE =
   'Simulasi Try Out CAT SKD CPNS 2026 ini dirancang secara khusus untuk mengukur sejauh mana kesiapan dan kemampuan Anda dalam menembus nilai ambang batas (Passing Grade) resmi pemerintah dengan atmosfer ujian yang menyerupai kondisi CAT BKN sesungguhnya.';
 export const APP_DOMAIN_URL = 'https://www.sipadu.my.id';
+export const APP_MERCHANT_SUPPORT_EMAIL = 'support@sipadu.my.id';
 export const APP_SUPPORT_EMAIL = 'abdul12345ajja@gmail.com';
 export function getWhatsAppSupportPath(message?: string): string {
   const clean = (message ?? '').trim();
@@ -19,7 +21,7 @@ export function getWhatsAppSupportPath(message?: string): string {
 }
 export const APP_SUPPORT_HOURS = 'Senin – Sabtu, 08.00 – 17.00 WIB (Minggu & Hari Libur Nasional: Layanan Tiket Email)';
 export const APP_BUSINESS_ADDRESS =
-  'Kec. Perbaungan, Kabupaten Serdang Bedagai, Provinsi Sumatera Utara 20986, Indonesia';
+  'Jl. Nusantara Komplek Pendidikan, Kec. Perbaungan, Kabupaten Serdang Bedagai, Provinsi Sumatera Utara 20986, Indonesia';
 
 export const TAHUN_PELAJARAN_OPTIONS = [
   '2024/2025',

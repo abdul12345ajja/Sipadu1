@@ -4,28 +4,18 @@ import {
   BookOpenCheck,
   Building2,
   CheckCircle2,
-  Clock,
-  ExternalLink,
   Eye,
   GraduationCap,
   KeyRound,
-  Mail,
-  MapPin,
-  MessageCircle,
-  ShieldCheck,
   Target,
 } from 'lucide-react';
 import {
-  APP_BUSINESS_ADDRESS,
-  APP_COPYRIGHT_FULL,
-  APP_DOMAIN_URL,
-  APP_OFFICIAL_NAME,
-  APP_SUPPORT_EMAIL,
-  APP_SUPPORT_HOURS,
-  getWhatsAppSupportPath,
-} from '../utils/schoolGovernance.ts';
+  PROMO_BADGE_TEXT,
+  isPromoActive,
+} from '../../shared/sipaduPackages.ts';
 import type { ComplianceTab } from './ComplianceInfoModal.tsx';
 import type { SampleDocKind } from './SampleDocumentPreviewModal.tsx';
+import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
 
 interface PublicLandingPageProps {
   isAuthenticated: boolean;
@@ -34,6 +24,8 @@ interface PublicLandingPageProps {
   onOpenAuth: (mode: 'register' | 'login') => void;
   onOpenCpns: () => void;
   onOpenSkb?: () => void;
+  onOpenCatalog?: () => void;
+  onNavigatePath?: (path: FooterTargetPath, hash?: string) => void;
   onOpenTokenValidation: () => void;
   onOpenCompliance: (tab: ComplianceTab) => void;
   onOpenSample: (kind?: SampleDocKind) => void;
@@ -46,10 +38,20 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onOpenAuth,
   onOpenCpns,
   onOpenSkb,
+  onOpenCatalog,
+  onNavigatePath,
   onOpenTokenValidation,
-  onOpenCompliance,
+  onOpenCompliance: _onOpenCompliance,
   onOpenSample,
 }) => {
+  const promoVisible = isPromoActive();
+  const handleGoCatalog = () => {
+    if (onOpenCatalog) {
+      onOpenCatalog();
+    } else if (onNavigatePath) {
+      onNavigatePath('/paket');
+    }
+  };
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
       {/* Top Bar Contract: 3 Zones (Clickable Brand — 4 Quick-Switch Links — 1 Primary Action) */}
@@ -90,6 +92,13 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             </button>
             <button
               type="button"
+              onClick={handleGoCatalog}
+              className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Katalog Paket &amp; Harga
+            </button>
+            <button
+              type="button"
               onClick={onOpenTokenValidation}
               className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
@@ -108,6 +117,22 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Auto-Expiring 2026 End-of-Year Promo Strip */}
+      {promoVisible && (
+        <div className="bg-[#0B192C] text-white border-b border-[#D4AF37]/40">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#D4AF37]">{PROMO_BADGE_TEXT}</span>
+            <button
+              type="button"
+              onClick={handleGoCatalog}
+              className="inline-flex items-center gap-1.5 font-bold text-white hover:text-[#D4AF37] hover:underline whitespace-nowrap shrink-0 text-left sm:text-right"
+            >
+              <span>Lihat Paket Bundling Promo Mulai Rp 25.000 →</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Executive One-Screen Unified Portal */}
       <main className="flex-1 flex flex-col justify-center">
@@ -128,6 +153,13 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
           {/* Mobile Quick Switch Bar */}
           <div className="flex md:hidden flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleGoCatalog}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0B192C] rounded-lg"
+            >
+              <span>Katalog Paket</span>
+            </button>
             <button
               type="button"
               onClick={onOpenTokenValidation}
@@ -311,132 +343,11 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         </section>
       </main>
 
-      {/* Unified Footer (No Exposed Price Tables — All Licensing & Legal Links Accessible via Footer) */}
-      <footer id="kontak" className="bg-[#0B192C] text-slate-200 border-t border-[#1E3352]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-            <div className="md:col-span-5 space-y-2.5">
-              <p className="text-base font-extrabold text-white tracking-tight">SIPADU</p>
-              <p className="text-xs text-slate-300 leading-relaxed">{APP_OFFICIAL_NAME}</p>
-              <p className="text-xs text-[#D4AF37] font-medium">{APP_COPYRIGHT_FULL}</p>
-            </div>
-
-            <div className="md:col-span-3 space-y-2.5">
-              <h3 className="text-xs font-bold text-white tracking-wide">
-                Kebijakan &amp; Informasi Resmi
-              </h3>
-              <ul className="space-y-1.5 text-xs">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onOpenCompliance('pricing')}
-                    className="text-slate-300 hover:text-[#D4AF37] hover:underline text-left transition-colors"
-                  >
-                    Skema Lisensi &amp; Biaya
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onOpenCompliance('terms')}
-                    className="text-slate-300 hover:text-[#D4AF37] hover:underline text-left transition-colors"
-                  >
-                    Syarat &amp; Ketentuan
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onOpenCompliance('privacy')}
-                    className="text-slate-300 hover:text-[#D4AF37] hover:underline text-left transition-colors"
-                  >
-                    Kebijakan Privasi
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onOpenCompliance('refund')}
-                    className="text-slate-300 hover:text-[#D4AF37] hover:underline text-left transition-colors"
-                  >
-                    Kebijakan Pengembalian Dana
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onOpenCompliance('contact')}
-                    className="text-slate-300 hover:text-[#D4AF37] hover:underline text-left transition-colors"
-                  >
-                    Kontak Layanan Pelanggan
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenTokenValidation}
-                    className="text-slate-300 hover:text-[#D4AF37] hover:underline text-left transition-colors"
-                  >
-                    Validasi Token Transaksi
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div className="md:col-span-4 space-y-2.5">
-              <h3 className="text-xs font-bold text-white tracking-wide">
-                Kontak Layanan Pelanggan
-              </h3>
-              <ul className="space-y-1.5 text-xs text-slate-300">
-                <li className="flex items-start gap-2">
-                  <Mail className="w-3.5 h-3.5 text-[#D4AF37] shrink-0 mt-0.5" />
-                  <a
-                    href={`mailto:${APP_SUPPORT_EMAIL}`}
-                    className="hover:text-[#D4AF37] hover:underline break-all"
-                  >
-                    {APP_SUPPORT_EMAIL}
-                  </a>
-                </li>
-                <li className="flex items-start gap-2">
-                  <MessageCircle className="w-3.5 h-3.5 text-[#059669] shrink-0 mt-0.5" />
-                  <span>Layanan Konsultasi Resmi via WhatsApp Admin</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Clock className="w-3.5 h-3.5 text-[#D4AF37] shrink-0 mt-0.5" />
-                  <span>{APP_SUPPORT_HOURS}</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-[#D4AF37] shrink-0 mt-0.5" />
-                  <span>{APP_BUSINESS_ADDRESS}</span>
-                </li>
-              </ul>
-
-              <div className="pt-1">
-                <a
-                  href={getWhatsAppSupportPath(
-                    'Halo Admin SIPADU, saya ingin berkonsultasi mengenai layanan SIPADU dan CAT CPNS.'
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#059669] hover:bg-emerald-600 text-white text-xs font-semibold transition-colors whitespace-nowrap"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>Hubungi WhatsApp Admin</span>
-                  <ExternalLink className="w-3 h-3 shrink-0" />
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-slate-300">
-            <span>{APP_COPYRIGHT_FULL}</span>
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
-              <span>{APP_DOMAIN_URL}</span>
-            </span>
-          </div>
-        </div>
-      </footer>
+      {/* Unified Site Footer Across All Pages */}
+      <SiteFooter
+        onNavigatePath={onNavigatePath}
+        onOpenTokenValidation={onOpenTokenValidation}
+      />
     </div>
   );
 };

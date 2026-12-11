@@ -21,6 +21,7 @@ import type { AuthUserSession, UserRole } from '../types/schoolAdmin.ts';
 import { APP_COPYRIGHT_FULL, APP_OFFICIAL_NAME } from '../utils/schoolGovernance.ts';
 import { loadCredentialProof, saveCredentialProof } from '../utils/schoolStorage.ts';
 import type { ComplianceTab } from './ComplianceInfoModal.tsx';
+import { SiteFooter } from './SiteFooter.tsx';
 
 interface AuthPortalPageProps {
   initialMode?: 'register' | 'login';
@@ -690,6 +691,7 @@ export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
         </div>
       </main>
       </div>
+      <SiteFooter variant="light" />
     </div>
   );
 };

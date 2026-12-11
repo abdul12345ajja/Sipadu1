@@ -76,10 +76,22 @@ import {
   getSkbServerStatus,
   issueSkdGraduationTokenForUser,
   listSkbKisiKisiCatalog,
+  recordSkbViolationSession,
   saveAndAdvanceSkbQuestion,
   startSkbExamSession,
   verifySkbEntryTokenAsync,
 } from './server/skbService.ts';
+import {
+  createStoreCheckoutOrder,
+  getStoreCatalogPayload,
+  resolveAndCheckStoreInvoice,
+  submitContactSupportTicket,
+} from './server/storeService.ts';
+import {
+  createDuitkuInvoiceForCheckout,
+  processDuitkuCallback,
+  resolveDuitkuConfig,
+} from './server/duitkuService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -457,7 +469,14 @@ async function startServer() {
       return recordCpnsViolation(
         user,
         String(req.body?.sessionId ?? ''),
-        req.body?.answers as Record<string, unknown> | undefined
+        req.body?.answers as Record<string, unknown> | undefined,
+        defaultCpnsDb,
+        process.env,
+        {
+          type: req.body?.violationType,
+          detail: req.body?.violationDetail,
+          timestamp: req.body?.timestamp,
+        }
       );
     })
   );
@@ -776,6 +795,21 @@ async function startServer() {
           { db: defaultCpnsDb, env: process.env }
         );
       }
+      if (action === 'violation') {
+        return recordSkbViolationSession(
+          {
+            sessionId: req.body?.sessionId,
+            snapshotToken: req.body?.snapshotToken,
+            violationType: req.body?.violationType,
+            violationDetail: req.body?.violationDetail,
+            timestamp: req.body?.timestamp,
+            currentNomorSoal: req.body?.currentNomorSoal,
+            selectedOption: req.body?.selectedOption,
+            editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+          },
+          { db: defaultCpnsDb, env: process.env }
+        );
+      }
       if (action === 'finish') {
         return finishSkbExamSession(
           {
@@ -785,6 +819,10 @@ async function startServer() {
             selectedOption: req.body?.selectedOption,
             editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
             saveAdminPreview: req.body?.saveAdminPreview,
+            terminatedByViolation: req.body?.terminatedByViolation,
+            violationCount: req.body?.violationCount,
+            violationLogs: req.body?.violationLogs,
+            terminationReason: req.body?.terminationReason,
           },
           {
             db: defaultCpnsDb,
@@ -856,6 +894,25 @@ async function startServer() {
   );
 
   app.post(
+    '/api/skb/exam/violation',
+    handleJsonRoute(async (req) =>
+      recordSkbViolationSession(
+        {
+          sessionId: req.body?.sessionId,
+          snapshotToken: req.body?.snapshotToken,
+          violationType: req.body?.violationType,
+          violationDetail: req.body?.violationDetail,
+          timestamp: req.body?.timestamp,
+          currentNomorSoal: req.body?.currentNomorSoal,
+          selectedOption: req.body?.selectedOption,
+          editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+        },
+        { db: defaultCpnsDb, env: process.env }
+      )
+    )
+  );
+
+  app.post(
     '/api/skb/exam/finish',
     handleJsonRoute(async (req) =>
       finishSkbExamSession(
@@ -866,6 +923,10 @@ async function startServer() {
           selectedOption: req.body?.selectedOption,
           editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
           saveAdminPreview: req.body?.saveAdminPreview,
+          terminatedByViolation: req.body?.terminatedByViolation,
+          violationCount: req.body?.violationCount,
+          violationLogs: req.body?.violationLogs,
+          terminationReason: req.body?.terminationReason,
         },
         {
           db: defaultCpnsDb,
@@ -873,6 +934,77 @@ async function startServer() {
           adminBypassHeader: req.headers['x-admin-bypass'],
         }
       )
+    )
+  );
+
+  // ======================== STORE CATALOG, CHECKOUT, INVOICE & SUPPORT ========================
+  app.get('/api/store/packages', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, data: getStoreCatalogPayload() });
+  });
+
+  app.post(
+    '/api/store/checkout',
+    handleJsonRoute(async (req) =>
+      createStoreCheckoutOrder(req.body ?? {}, { db: defaultCpnsDb, env: process.env })
+    )
+  );
+
+  app.get(
+    '/api/store/invoice/:id',
+    handleJsonRoute(async (req) => {
+      const orderCode = decodeURIComponent(String(req.params.id || ''));
+      const invoiceToken = req.query?.invoiceToken ?? req.query?.token;
+      return resolveAndCheckStoreInvoice(orderCode, invoiceToken, {
+        db: defaultCpnsDb,
+        env: process.env,
+      });
+    })
+  );
+
+  const handleStoreCheckStatus = handleJsonRoute(async (req) => {
+    const orderCode = req.body?.orderCode ?? req.body?.id ?? req.query?.orderCode ?? req.query?.id;
+    const invoiceToken =
+      req.body?.invoiceToken ?? req.body?.token ?? req.query?.invoiceToken ?? req.query?.token;
+    return resolveAndCheckStoreInvoice(orderCode, invoiceToken, {
+      db: defaultCpnsDb,
+      env: process.env,
+    });
+  });
+
+  app.post('/api/store/check-status', handleStoreCheckStatus);
+  app.get('/api/store/check-status', handleStoreCheckStatus);
+
+  app.post(
+    '/api/store/contact',
+    handleJsonRoute(async (req) => submitContactSupportTicket(req.body ?? {}, defaultCpnsDb))
+  );
+
+  // ======================== DUITKU PAYMENT GATEWAY (API V2) ========================
+  app.get('/api/duitku/status', (_req: Request, res: Response) => {
+    const cfg = resolveDuitkuConfig(process.env);
+    res.status(200).json({
+      ok: true,
+      data: { configured: cfg.configured, envMode: cfg.envMode },
+    });
+  });
+
+  app.post(
+    '/api/duitku/create-invoice',
+    handleJsonRoute(async (req) =>
+      createDuitkuInvoiceForCheckout(req.body ?? {}, {
+        db: defaultCpnsDb,
+        env: process.env,
+      })
+    )
+  );
+
+  app.post(
+    '/api/duitku-callback',
+    handleJsonRoute(async (req) =>
+      processDuitkuCallback(req.body ?? {}, {
+        db: defaultCpnsDb,
+        env: process.env,
+      })
     )
   );
 

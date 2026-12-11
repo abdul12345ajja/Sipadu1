@@ -34,7 +34,13 @@ import {
   saveCpnsParticipantSession,
   type StoredCpnsParticipantSession,
 } from '../utils/cpnsSessionStorage.ts';
-import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
+import {
+  ExamAntiCheatGuard,
+  exitExamFullscreen,
+  requestExamFullscreen,
+  type ExamViolationLog,
+} from './ExamAntiCheatGuard.tsx';
+import { SiteFooter } from './SiteFooter.tsx';
 
 interface SkbCatSimulatorViewProps {
   onBackToPortal: () => void;
@@ -89,6 +95,10 @@ interface SkbReviewItem {
 interface SkbResultSummary {
   sessionId: string;
   mode: 'TOKEN_SKD' | 'DEMO' | 'ADMIN_BYPASS';
+  status?: 'ACTIVE' | 'COMPLETED' | 'TERMINATED_VIOLATION';
+  violationCount?: number;
+  terminatedByViolation?: boolean;
+  terminationReason?: string;
   isAdminBypass?: boolean;
   persistedToDatabase?: boolean;
   namaPeserta: string;
@@ -533,6 +543,9 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
       return;
     }
 
+    // Trigger browser fullscreen synchronously on user click for regular participants
+    void requestExamFullscreen();
+
     setStartingExam(true);
     try {
       const currentStored = saveCpnsParticipantSession({
@@ -609,6 +622,7 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
       setResults(null);
       setSaveAdminPreviewNotice(null);
       setPhase('exam');
+      void requestExamFullscreen();
     } catch {
       setEntryError('Koneksi jaringan terputus saat memverifikasi Token SKB.');
     } finally {
@@ -616,49 +630,145 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
     }
   };
 
-  const handleFinishExam = useCallback(async () => {
-    if (!sessionId || finishingRef.current) return;
-    finishingRef.current = true;
-    setFinishingExam(true);
-    setExamError(null);
-    setShowFinishConfirm(false);
-    try {
-      const res = await fetch('/api/generate-skb', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'finish',
-          sessionId,
-          snapshotToken,
-          currentNomorSoal: activeNomor,
-          selectedOption: answersRef.current[activeNomor],
-          editedAnswers: answersRef.current,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        data?: {
-          results: SkbResultSummary;
-          snapshotToken: string;
+  const handleFinishExam = useCallback(
+    async (terminationMeta?: {
+      terminatedByViolation?: boolean;
+      violationCount?: number;
+      violationLogs?: ExamViolationLog[];
+      terminationReason?: string;
+    }) => {
+      if (!sessionId || finishingRef.current) return;
+      finishingRef.current = true;
+      setFinishingExam(true);
+      setExamError(null);
+      setShowFinishConfirm(false);
+      exitExamFullscreen();
+      try {
+        const res = await fetch('/api/generate-skb', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'finish',
+            sessionId,
+            snapshotToken,
+            currentNomorSoal: activeNomor,
+            selectedOption: answersRef.current[activeNomor],
+            editedAnswers: answersRef.current,
+            ...(terminationMeta?.terminatedByViolation
+              ? {
+                  terminatedByViolation: true,
+                  violationCount: terminationMeta.violationCount,
+                  violationLogs: terminationMeta.violationLogs,
+                  terminationReason: terminationMeta.terminationReason,
+                }
+              : {}),
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          data?: {
+            results: SkbResultSummary;
+            snapshotToken: string;
+          };
         };
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setExamError(json.error || 'Gagal menghitung skor akhir CAT SKB.');
-        return;
+        if (!res.ok || !json.ok || !json.data) {
+          setExamError(json.error || 'Gagal menghitung skor akhir CAT SKB.');
+          return;
+        }
+        setSnapshotToken(json.data.snapshotToken);
+        setResults(
+          terminationMeta?.terminatedByViolation
+            ? {
+                ...json.data.results,
+                status: 'TERMINATED_VIOLATION',
+                terminatedByViolation: true,
+                violationCount:
+                  json.data.results.violationCount ?? terminationMeta.violationCount ?? 3,
+                terminationReason:
+                  json.data.results.terminationReason ?? terminationMeta.terminationReason,
+              }
+            : json.data.results
+        );
+        setSaveAdminPreviewNotice(null);
+        setReviewFilter('ALL');
+        setPhase('results');
+      } catch {
+        setExamError('Koneksi terputus saat menyelesaikan ujian. Silakan klik Selesai Ujian lagi.');
+      } finally {
+        finishingRef.current = false;
+        setFinishingExam(false);
       }
-      setSnapshotToken(json.data.snapshotToken);
-      setResults(json.data.results);
-      setSaveAdminPreviewNotice(null);
-      setReviewFilter('ALL');
-      setPhase('results');
-    } catch {
-      setExamError('Koneksi terputus saat menyelesaikan ujian. Silakan klik Selesai Ujian lagi.');
-    } finally {
-      finishingRef.current = false;
-      setFinishingExam(false);
-    }
-  }, [sessionId, snapshotToken, activeNomor]);
+    },
+    [sessionId, snapshotToken, activeNomor]
+  );
+
+  const handleSkbProctorViolation = useCallback(
+    async (
+      event: ExamViolationLog
+    ): Promise<{ count?: number; terminated?: boolean } | void> => {
+      if (phase !== 'exam' || !sessionId || isAdminBypassActive || finishingRef.current) return;
+      try {
+        const res = await fetch('/api/generate-skb', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'violation',
+            sessionId,
+            snapshotToken,
+            violationType: event.type,
+            violationDetail: event.detail,
+            timestamp: event.timestamp,
+            currentNomorSoal: activeNomor,
+            selectedOption: answersRef.current[activeNomor],
+            editedAnswers: answersRef.current,
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          data?: {
+            violationCount: number;
+            terminated: boolean;
+            snapshotToken: string;
+            results?: SkbResultSummary;
+          };
+        };
+        if (res.ok && json.ok && json.data) {
+          if (json.data.snapshotToken) {
+            setSnapshotToken(json.data.snapshotToken);
+          }
+          if (json.data.terminated && json.data.results) {
+            finishingRef.current = true;
+            exitExamFullscreen();
+            setResults(json.data.results);
+            setSaveAdminPreviewNotice(null);
+            setReviewFilter('ALL');
+            setPhase('results');
+            finishingRef.current = false;
+            return { count: json.data.violationCount, terminated: true };
+          }
+          return { count: json.data.violationCount, terminated: false };
+        }
+      } catch {
+        // Guard keeps local violation count if offline
+      }
+      return { count: event.count, terminated: false };
+    },
+    [phase, sessionId, snapshotToken, activeNomor, isAdminBypassActive]
+  );
+
+  const handleSkbProctorAutoSubmit = useCallback(
+    async (reason: string, logs: ExamViolationLog[], violationCount: number) => {
+      if (phase !== 'exam' || isAdminBypassActive || finishingRef.current) return;
+      await handleFinishExam({
+        terminatedByViolation: true,
+        violationCount,
+        violationLogs: logs,
+        terminationReason: reason,
+      });
+    },
+    [phase, isAdminBypassActive, handleFinishExam]
+  );
 
   const handleSaveAdminPreviewToArchive = async () => {
     if (!sessionId || !adminBypassToken || savingAdminPreview) return;
@@ -1438,7 +1548,17 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
 
         {/* ======================== ACTIVE BKN CAT SKB EXAM ======================== */}
         {phase === 'exam' && currentQuestion && (
-          <div className="space-y-4">
+          <ExamAntiCheatGuard
+            active={phase === 'exam'}
+            participantName={examNamaPeserta || 'Peserta CAT SKB'}
+            participantMeta={`${examJabatan}${examBidangStudi ? ` · ${examBidangStudi}` : ''}`}
+            examLabel="CAT SKB SIPADU"
+            isAdminPreview={isAdminBypassActive}
+            maxViolations={3}
+            onViolation={handleSkbProctorViolation}
+            onAutoSubmit={handleSkbProctorAutoSubmit}
+          >
+            <div className="space-y-4 relative z-10">
             {/* Clean Participant & Adaptive Metadata Strip (zero pills) */}
             <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
               <span>
@@ -1632,6 +1752,7 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
               </aside>
             </div>
           </div>
+          </ExamAntiCheatGuard>
         )}
 
         {/* ======================== SKB RESULTS & PEMBAHASAN ======================== */}
@@ -1689,6 +1810,13 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
                 <h2 className="text-2xl sm:text-3xl font-extrabold">
                   Skor Akhir: {results.skorSkala500} / 500
                 </h2>
+                {(results.terminatedByViolation || results.status === 'TERMINATED_VIOLATION') && (
+                  <p className="text-xs font-bold text-amber-200 bg-red-900/75 border border-red-400/50 rounded-lg px-3.5 py-2 inline-block">
+                    {results.terminationReason ||
+                      'Diskualifikasi / Selesai Otomatis karena Pelanggaran Batas Pindah Tab'}{' '}
+                    ({results.violationCount ?? 3}/3)
+                  </p>
+                )}
                 <p className="text-xs sm:text-sm text-slate-300">
                   {results.namaPeserta} · {results.jabatan}
                   {results.jenjang ? ` (${results.jenjang})` : ''}
@@ -1924,13 +2052,7 @@ export const SkbCatSimulatorView: React.FC<SkbCatSimulatorViewProps> = ({
         </div>
       )}
 
-      <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-3">
-        <span>{APP_COPYRIGHT_FULL}</span>
-        <span className="inline-flex items-center gap-1.5 text-slate-500">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
-          <span>Simulasi CAT SKB CPNS Adaptif Berbasis Kisi-Kisi MenPANRB 2024</span>
-        </span>
-      </footer>
+      <SiteFooter variant="light" />
     </div>
   );
 };

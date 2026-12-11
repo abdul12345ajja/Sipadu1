@@ -20,13 +20,17 @@ import { AboutModal } from './components/AboutModal.tsx';
 import { AdminTokenPage } from './components/AdminTokenPage.tsx';
 import { AuthPortalPage } from './components/AuthPortalPage.tsx';
 import { CentralizedInputForm } from './components/CentralizedInputForm.tsx';
+import { CheckoutPageView } from './components/CheckoutPageView.tsx';
 import { ComplianceInfoModal, type ComplianceTab } from './components/ComplianceInfoModal.tsx';
 import { CpnsCatSimulatorView } from './components/CpnsCatSimulatorView.tsx';
 import { DashboardSummaryPanel } from './components/DashboardSummaryPanel.tsx';
 import { DocumentCatalogView } from './components/DocumentCatalogView.tsx';
 import { DocumentWorkspaceView } from './components/DocumentWorkspaceView.tsx';
 import { EkstrakurikulerWorkspace } from './components/EkstrakurikulerWorkspace.tsx';
+import { InvoicePageView } from './components/InvoicePageView.tsx';
 import { KokurikulerWorkspace } from './components/KokurikulerWorkspace.tsx';
+import { LegalAndContactPage } from './components/LegalAndContactPage.tsx';
+import { PackageCatalogView } from './components/PackageCatalogView.tsx';
 import { PpdbModuleView } from './components/PpdbModuleView.tsx';
 import { PublicLandingPage } from './components/PublicLandingPage.tsx';
 import { QrisPaymentModal } from './components/QrisPaymentModal.tsx';
@@ -39,9 +43,14 @@ import {
   SampleDocumentPreviewModal,
   type SampleDocKind,
 } from './components/SampleDocumentPreviewModal.tsx';
+import { SiteFooter, type FooterTargetPath } from './components/SiteFooter.tsx';
 import { SkbCatSimulatorView } from './components/SkbCatSimulatorView.tsx';
 import { TokenValidationModal } from './components/TokenValidationModal.tsx';
 import { ArrowLeft } from 'lucide-react';
+import {
+  getCatalogPackageById,
+  type SipaduCatalogPackageId,
+} from '../shared/sipaduPackages.ts';
 import { SKB_KISI_KISI_CATALOG } from '../shared/skbKisiKisi.ts';
 import { useSchoolContext } from './context/SchoolContext.tsx';
 import { blankOr, getCategoriesForRole, hydrateAllDocuments } from './data/schoolTemplates.ts';
@@ -59,7 +68,6 @@ import type {
   VerifiedPaymentReceipt,
 } from './types/schoolAdmin.ts';
 import {
-  APP_COPYRIGHT_FULL,
   getInstitutionalTerminology,
   isTeacherSubjectRestricted,
 } from './utils/schoolGovernance.ts';
@@ -135,26 +143,81 @@ export default function App() {
   );
   const isAdminVipActive = Boolean(adminBypassSession?.bypassToken);
 
-  const [portalRoute, setPortalRoute] = useState<
-    'portal' | 'sipadu' | 'cpns' | 'skb' | 'admin-token' | 'ruang-admin'
-  >(() => {
-    if (typeof window === 'undefined') return 'portal';
-    const path = `${window.location.pathname} ${window.location.hash}`.toLowerCase();
-    if (path.includes('/ruang-admin')) return 'ruang-admin';
-    if (path.includes('/admin-token')) return 'admin-token';
-    if (path.includes('/skb')) return 'skb';
-    if (path.includes('/cpns')) return 'cpns';
-    if (
-      path.includes('/workspace') ||
-      path.includes('login') ||
-      path.includes('masuk') ||
-      path.includes('register') ||
-      path.includes('daftar')
-    ) {
-      return 'sipadu';
+  type PortalRoute =
+    | 'portal'
+    | 'sipadu'
+    | 'cpns'
+    | 'skb'
+    | 'admin-token'
+    | 'ruang-admin'
+    | 'paket'
+    | 'checkout'
+    | 'invoice'
+    | 'privacy'
+    | 'terms'
+    | 'contact';
+
+  const parseLocationRoute = (): {
+    route: PortalRoute;
+    invoiceCode?: string;
+    packageId?: SipaduCatalogPackageId | null;
+  } => {
+    if (typeof window === 'undefined') return { route: 'portal' };
+    const pathname = window.location.pathname.toLowerCase();
+    const combined = `${pathname} ${window.location.hash}`.toLowerCase();
+
+    if (pathname.startsWith('/ruang-admin')) return { route: 'ruang-admin' };
+    if (pathname.startsWith('/admin-token')) return { route: 'admin-token' };
+    if (pathname.startsWith('/skb')) return { route: 'skb' };
+    if (pathname.startsWith('/cpns')) return { route: 'cpns' };
+    if (pathname.startsWith('/invoice/')) {
+      const code = decodeURIComponent(window.location.pathname.slice('/invoice/'.length)).split('/')[0];
+      if (code) return { route: 'invoice', invoiceCode: code.toUpperCase() };
     }
-    return 'portal';
-  });
+    if (pathname === '/invoice') {
+      const params = new URLSearchParams(window.location.search);
+      const queryCode =
+        params.get('merchantOrderId') ||
+        params.get('orderCode') ||
+        params.get('id') ||
+        window.sessionStorage.getItem('sipadu_last_invoice_code') ||
+        '';
+      if (queryCode.trim()) {
+        return { route: 'invoice', invoiceCode: queryCode.trim().toUpperCase() };
+      }
+    }
+    if (pathname.startsWith('/checkout')) {
+      const pkgParam = new URLSearchParams(window.location.search).get('paket');
+      const matched = getCatalogPackageById(pkgParam);
+      return { route: 'checkout', packageId: matched?.id ?? null };
+    }
+    if (pathname.startsWith('/paket') || pathname.startsWith('/harga')) {
+      return { route: 'paket' };
+    }
+    if (pathname.startsWith('/privacy-policy')) return { route: 'privacy' };
+    if (pathname.startsWith('/terms')) return { route: 'terms' };
+    if (pathname.startsWith('/contact')) return { route: 'contact' };
+    if (
+      combined.includes('/workspace') ||
+      combined.includes('login') ||
+      combined.includes('masuk') ||
+      combined.includes('register') ||
+      combined.includes('daftar')
+    ) {
+      return { route: 'sipadu' };
+    }
+    return { route: 'portal' };
+  };
+
+  const initialParsed = parseLocationRoute();
+
+  const [portalRoute, setPortalRoute] = useState<PortalRoute>(initialParsed.route);
+  const [selectedCheckoutPackageId, setSelectedCheckoutPackageId] =
+    useState<SipaduCatalogPackageId | null>(initialParsed.packageId ?? null);
+  const [activeInvoiceOrderCode, setActiveInvoiceOrderCode] = useState<string>(
+    initialParsed.invoiceCode ?? ''
+  );
+  const [activeInvoiceToken, setActiveInvoiceToken] = useState<string | null>(null);
 
   const [showAuthPortal, setShowAuthPortal] = useState<'register' | 'login' | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -163,23 +226,7 @@ export default function App() {
     if (path.includes('register') || path.includes('daftar')) return 'register';
     return null;
   });
-  const [complianceTab, setComplianceTab] = useState<ComplianceTab | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const path = `${window.location.pathname} ${window.location.hash}`.toLowerCase();
-    if (
-      path.includes('skema') ||
-      path.includes('biaya') ||
-      path.includes('lisensi') ||
-      path.includes('harga') ||
-      path.includes('pricing')
-    )
-      return 'pricing';
-    if (path.includes('syarat') || path.includes('terms')) return 'terms';
-    if (path.includes('privasi') || path.includes('privacy')) return 'privacy';
-    if (path.includes('refund') || path.includes('pengembalian')) return 'refund';
-    if (path.includes('kontak') || path.includes('contact')) return 'contact';
-    return null;
-  });
+  const [complianceTab, setComplianceTab] = useState<ComplianceTab | null>(null);
   const [sampleDocKind, setSampleDocKind] = useState<SampleDocKind | null>(null);
   const [tokenValidationOpen, setTokenValidationOpen] = useState(false);
   const [paymentModal, setPaymentModal] = useState<PaymentModalRequest | null>(null);
@@ -188,10 +235,29 @@ export default function App() {
   const [printNotice, setPrintNotice] = useState<string | null>(null);
 
   const navigatePortal = useCallback(
-    (nextRoute: 'portal' | 'sipadu' | 'cpns' | 'skb' | 'admin-token' | 'ruang-admin') => {
+    (
+      nextRoute: PortalRoute,
+      options?: {
+        targetPath?: string;
+        hash?: string;
+        packageId?: SipaduCatalogPackageId | null;
+        orderCode?: string;
+        invoiceToken?: string | null;
+      }
+    ) => {
+      if (options?.packageId !== undefined) {
+        setSelectedCheckoutPackageId(options.packageId);
+      }
+      if (options?.orderCode !== undefined) {
+        setActiveInvoiceOrderCode(options.orderCode);
+      }
+      if (options?.invoiceToken !== undefined) {
+        setActiveInvoiceToken(options.invoiceToken);
+      }
+
       setPortalRoute(nextRoute);
       if (typeof window !== 'undefined') {
-        const targetPath =
+        const defaultPath =
           nextRoute === 'ruang-admin'
             ? '/ruang-admin'
             : nextRoute === 'admin-token'
@@ -200,32 +266,91 @@ export default function App() {
                 ? '/skb'
                 : nextRoute === 'cpns'
                   ? '/cpns'
-                  : nextRoute === 'sipadu'
-                    ? '/workspace'
-                    : '/';
-        if (window.location.pathname !== targetPath) {
-          window.history.pushState({ portalRoute: nextRoute }, '', targetPath);
+                  : nextRoute === 'paket'
+                    ? '/paket'
+                    : nextRoute === 'checkout'
+                      ? '/checkout'
+                      : nextRoute === 'invoice'
+                        ? `/invoice/${encodeURIComponent(options?.orderCode || '')}`
+                        : nextRoute === 'privacy'
+                          ? '/privacy-policy'
+                          : nextRoute === 'terms'
+                            ? '/terms'
+                            : nextRoute === 'contact'
+                              ? '/contact'
+                              : nextRoute === 'sipadu'
+                                ? '/workspace'
+                                : '/';
+        const targetUrl =
+          (options?.targetPath || defaultPath) +
+          (options?.hash ? `#${options.hash.replace(/^#/, '')}` : '');
+
+        if (window.location.pathname + window.location.hash !== targetUrl) {
+          window.history.pushState({ portalRoute: nextRoute }, '', targetUrl);
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        if (options?.hash) {
+          window.setTimeout(() => {
+            const el = document.getElementById(options.hash!.replace(/^#/, ''));
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' });
+            }
+          }, 80);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }
     },
     []
   );
 
+  const handleNavigateFooterPath = useCallback(
+    (path: FooterTargetPath, hash?: string) => {
+      switch (path) {
+        case '/paket':
+          navigatePortal('paket', { hash });
+          break;
+        case '/checkout':
+          navigatePortal('checkout', { hash });
+          break;
+        case '/privacy-policy':
+          navigatePortal('privacy', { hash });
+          break;
+        case '/terms':
+          navigatePortal('terms', { hash });
+          break;
+        case '/contact':
+          navigatePortal('contact', { hash });
+          break;
+        default:
+          navigatePortal('portal', { hash });
+          break;
+      }
+    },
+    [navigatePortal]
+  );
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPopState = () => {
-      const path = window.location.pathname.toLowerCase();
-      if (path.includes('/ruang-admin')) setPortalRoute('ruang-admin');
-      else if (path.includes('/admin-token')) setPortalRoute('admin-token');
-      else if (path.includes('/skb')) setPortalRoute('skb');
-      else if (path.includes('/cpns')) setPortalRoute('cpns');
-      else if (path.includes('/workspace')) setPortalRoute('sipadu');
-      else setPortalRoute('portal');
+      const parsed = parseLocationRoute();
+      setPortalRoute(parsed.route);
+      if (parsed.packageId !== undefined) setSelectedCheckoutPackageId(parsed.packageId);
+      if (parsed.invoiceCode) setActiveInvoiceOrderCode(parsed.invoiceCode);
+    };
+    const onCustomNavigate = (ev: Event) => {
+      const custom = ev as CustomEvent<{ path?: FooterTargetPath; hash?: string }>;
+      if (custom.detail?.path) {
+        handleNavigateFooterPath(custom.detail.path, custom.detail.hash);
+      }
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+    window.addEventListener('sipadu:navigate', onCustomNavigate);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('sipadu:navigate', onCustomNavigate);
+    };
+  }, [handleNavigateFooterPath]);
 
   // Clean up expired subscriptions automatically
   useEffect(() => {
@@ -727,6 +852,74 @@ export default function App() {
             adminBypassSession ? () => navigatePortal('ruang-admin') : undefined
           }
         />
+      ) : portalRoute === 'paket' ? (
+        <PackageCatalogView
+          isAuthenticated={Boolean(authSession)}
+          onGoHome={() => navigatePortal('portal')}
+          onSelectOrderPackage={(pkgId) => {
+            navigatePortal('checkout', {
+              packageId: pkgId,
+              targetPath: `/checkout?paket=${encodeURIComponent(pkgId)}`,
+            });
+          }}
+          onOpenAuth={(mode) => {
+            if (authSession) {
+              navigatePortal('sipadu');
+            } else {
+              setShowAuthPortal(mode);
+              navigatePortal('sipadu');
+            }
+          }}
+          onNavigatePath={handleNavigateFooterPath}
+          onOpenTokenValidation={() => setTokenValidationOpen(true)}
+        />
+      ) : portalRoute === 'checkout' ? (
+        <CheckoutPageView
+          initialPackageId={selectedCheckoutPackageId}
+          onBackToCatalog={() => navigatePortal('paket')}
+          onGoHome={() => navigatePortal('portal')}
+          onOrderCreated={(orderCode, invoiceToken) => {
+            if (typeof window !== 'undefined') {
+              window.sessionStorage.setItem(`sipadu_inv_tok_${orderCode}`, invoiceToken);
+            }
+            navigatePortal('invoice', {
+              orderCode,
+              invoiceToken,
+              targetPath: `/invoice/${encodeURIComponent(orderCode)}`,
+            });
+          }}
+          onNavigatePath={handleNavigateFooterPath}
+          onOpenAuth={(mode) => {
+            if (authSession) {
+              navigatePortal('sipadu');
+            } else {
+              setShowAuthPortal(mode);
+              navigatePortal('sipadu');
+            }
+          }}
+        />
+      ) : portalRoute === 'invoice' ? (
+        <InvoicePageView
+          orderCode={activeInvoiceOrderCode}
+          initialInvoiceToken={activeInvoiceToken}
+          onBackToCatalog={() => navigatePortal('paket')}
+          onGoHome={() => navigatePortal('portal')}
+          onNavigatePath={handleNavigateFooterPath}
+        />
+      ) : portalRoute === 'privacy' || portalRoute === 'terms' || portalRoute === 'contact' ? (
+        <LegalAndContactPage
+          pageKind={portalRoute}
+          onGoHome={() => navigatePortal('portal')}
+          onNavigatePath={handleNavigateFooterPath}
+          onOpenAuth={(mode) => {
+            if (authSession) {
+              navigatePortal('sipadu');
+            } else {
+              setShowAuthPortal(mode);
+              navigatePortal('sipadu');
+            }
+          }}
+        />
       ) : portalRoute === 'portal' ? (
         <PublicLandingPage
           isAuthenticated={Boolean(authSession)}
@@ -743,6 +936,8 @@ export default function App() {
           }}
           onOpenCpns={() => navigatePortal('cpns')}
           onOpenSkb={() => navigatePortal('skb')}
+          onOpenCatalog={() => navigatePortal('paket')}
+          onNavigatePath={handleNavigateFooterPath}
           onOpenTokenValidation={() => setTokenValidationOpen(true)}
           onOpenCompliance={(tab) => setComplianceTab(tab)}
           onOpenSample={(kind = 'ksp') => setSampleDocKind(kind)}
@@ -1276,53 +1471,12 @@ export default function App() {
               )}
             </main>
 
-            <footer className="no-print border-t border-slate-200 bg-white px-4 sm:px-6 lg:px-8 py-3 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
-              <span>{APP_COPYRIGHT_FULL}</span>
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setComplianceTab('pricing')}
-                  className="font-medium text-slate-600 hover:text-[#0B192C] hover:underline"
-                >
-                  Skema Lisensi &amp; Biaya
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setComplianceTab('terms')}
-                  className="font-medium text-slate-600 hover:text-[#0B192C] hover:underline"
-                >
-                  Syarat &amp; Ketentuan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setComplianceTab('privacy')}
-                  className="font-medium text-slate-600 hover:text-[#0F294A] hover:underline"
-                >
-                  Kebijakan Privasi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setComplianceTab('refund')}
-                  className="font-medium text-slate-600 hover:text-[#0F294A] hover:underline"
-                >
-                  Pengembalian Dana
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setComplianceTab('contact')}
-                  className="font-medium text-slate-600 hover:text-[#0F294A] hover:underline"
-                >
-                  Kontak Layanan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAboutOpen(true)}
-                  className="font-semibold text-[#0F294A] hover:underline"
-                >
-                  Info Pengembang &amp; Lisensi
-                </button>
-              </div>
-            </footer>
+            <SiteFooter
+              variant="light"
+              onNavigatePath={handleNavigateFooterPath}
+              onOpenTokenValidation={() => setTokenValidationOpen(true)}
+              onOpenAbout={() => setAboutOpen(true)}
+            />
           </div>
         </div>
       )}

@@ -16,10 +16,10 @@ import {
   Ticket,
   Upload,
 } from 'lucide-react';
-import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
 import { validateStaticQrisString, verifyQrisCrc16 } from '../utils/qrisDynamic.ts';
 import { TIER_INFO } from '../utils/schoolPricing.ts';
 import type { PaymentSku } from '../types/schoolAdmin.ts';
+import { SiteFooter } from './SiteFooter.tsx';
 
 interface AdminTokenPageProps {
   onBackToPortal: () => void;
@@ -1288,13 +1288,7 @@ export const AdminTokenPage: React.FC<AdminTokenPageProps> = ({ onBackToPortal }
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-3">
-        <span>{APP_COPYRIGHT_FULL}</span>
-        <span className="inline-flex items-center gap-1.5 text-slate-500">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
-          <span>Konsol Administrasi Token SIPADU &amp; CAT CPNS</span>
-        </span>
-      </footer>
+      <SiteFooter variant="light" />
     </div>
   );
 };

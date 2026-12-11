@@ -21,6 +21,7 @@ import {
   finishSkbExamSession,
   getSkbServerStatus,
   issueSkdGraduationTokenForUser,
+  recordSkbViolationSession,
   resolveServerGeminiApiKey,
   saveAndAdvanceSkbQuestion,
   startSkbExamSession,
@@ -742,5 +743,109 @@ test('api/index.ts routes health, generate-skb status (reading GEMINI_API_KEY), 
     }
   }
 });
+
+test('SKB proctoring records violations, terminates at 3 strikes, and exempts Admin bypass sessions', async () => {
+  const db = new CpnsDatabase(null);
+  const captured: SkbQuestionGeneratorContext[] = [];
+  const stubGen = createStubGenerator(captured);
+
+  const gradToken = issueSkdGraduationJwtToken(
+    {
+      namaPeserta: 'Sari Wulandari',
+      jabatan: 'Guru Ahli Pertama',
+      targetSoal: 80,
+      scores: { twk: 95, tiu: 110, tkp: 190, total: 395 },
+    },
+    TEST_ENV
+  );
+
+  const started = await startSkbExamSession(
+    {
+      mode: 'TOKEN_SKD',
+      token: gradToken,
+      namaPeserta: 'Sari Wulandari',
+      jabatan: 'Guru Ahli Pertama',
+      jenjang: 'SD',
+      bidangStudi: 'Bahasa Inggris SD',
+      targetSoal: 80,
+    },
+    { db, env: TEST_ENV, generatorFn: stubGen }
+  );
+
+  const v1 = recordSkbViolationSession(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: started.snapshotToken,
+      violationType: 'TAB_SWITCH',
+      violationDetail: 'Berpindah ke tab browser lain',
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV }
+  );
+  assert.equal(v1.violationCount, 1);
+  assert.equal(v1.terminated, false);
+
+  const v2 = recordSkbViolationSession(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: v1.snapshotToken,
+      violationType: 'SCREENSHOT_ATTEMPT',
+      violationDetail: 'PrintScreen terdeteksi',
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV }
+  );
+  assert.equal(v2.violationCount, 2);
+  assert.equal(v2.terminated, false);
+
+  const v3 = recordSkbViolationSession(
+    {
+      sessionId: started.sessionId,
+      snapshotToken: v2.snapshotToken,
+      violationType: 'WINDOW_BLUR',
+      violationDetail: 'Membuka jendela aplikasi lain',
+      currentNomorSoal: 1,
+      selectedOption: 'A',
+    },
+    { db, env: TEST_ENV }
+  );
+  assert.equal(v3.violationCount, 3);
+  assert.equal(v3.terminated, true);
+  assert.ok(v3.results);
+  assert.equal(v3.results.status, 'TERMINATED_VIOLATION');
+  assert.equal(v3.results.terminatedByViolation, true);
+  assert.match(v3.results.terminationReason || '', /Diskualifikasi \/ Selesai Otomatis/);
+  assert.equal(v3.results.correctCount, 1);
+
+  // Admin bypass session must be completely exempt from violation tracking/disqualification
+  const adminIssued = signAdminMasterBypassToken(TEST_ENV);
+  const adminHeader = `Bearer ${adminIssued.token}`;
+  const adminStarted = await startSkbExamSession(
+    {
+      mode: 'ADMIN_BYPASS',
+      namaPeserta: 'Admin Penguji',
+      jabatan: 'Guru Ahli Pertama',
+      jenjang: 'SD',
+      bidangStudi: 'Guru Kelas SD (PGSD - Lintas 5 Mapel: B. Indonesia, Matematika, IPA, IPS, PPKn)',
+      targetSoal: 80,
+    },
+    { db, env: TEST_ENV, adminBypassHeader: adminHeader, generatorFn: stubGen }
+  );
+
+  const adminViolationAttempt = recordSkbViolationSession(
+    {
+      sessionId: adminStarted.sessionId,
+      snapshotToken: adminStarted.snapshotToken,
+      violationType: 'TAB_SWITCH',
+      violationDetail: 'Admin switch tab',
+    },
+    { db, env: TEST_ENV }
+  );
+  assert.equal(adminViolationAttempt.violationCount, 0);
+  assert.equal(adminViolationAttempt.terminated, false);
+});
+
 
 

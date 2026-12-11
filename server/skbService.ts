@@ -159,6 +159,10 @@ export interface SkbReviewItem {
 export interface SkbResultSummary {
   sessionId: string;
   mode: 'TOKEN_SKD' | 'DEMO' | 'ADMIN_BYPASS';
+  status?: 'ACTIVE' | 'COMPLETED' | 'TERMINATED_VIOLATION';
+  violationCount?: number;
+  terminatedByViolation?: boolean;
+  terminationReason?: string;
   isAdminBypass?: boolean;
   persistedToDatabase?: boolean;
   namaPeserta: string;
@@ -1198,6 +1202,11 @@ export function buildSkbResultSummary(session: SkbExamSessionRecord): SkbResultS
   return {
     sessionId: session.sessionId,
     mode: session.mode,
+    status: session.status,
+    violationCount: session.violationCount ?? 0,
+    terminatedByViolation:
+      Boolean(session.terminatedByViolation) || session.status === 'TERMINATED_VIOLATION',
+    terminationReason: session.terminationReason,
     isAdminBypass,
     persistedToDatabase: isAdminBypass ? Boolean(session.persistedToDatabase) : true,
     namaPeserta: session.namaPeserta,
@@ -1398,6 +1407,99 @@ export async function saveAndAdvanceSkbQuestion(
   };
 }
 
+export function recordSkbViolationSession(
+  input: {
+    sessionId: unknown;
+    snapshotToken?: unknown;
+    violationType?: unknown;
+    violationDetail?: unknown;
+    timestamp?: unknown;
+    currentNomorSoal?: unknown;
+    selectedOption?: unknown;
+    editedAnswers?: Record<string, unknown>;
+  },
+  options: {
+    db?: CpnsDatabase;
+    env?: NodeJS.ProcessEnv;
+  } = {}
+): {
+  violationCount: number;
+  terminated: boolean;
+  snapshotToken: string;
+  results?: SkbResultSummary;
+} {
+  const db = options.db ?? defaultCpnsDb;
+  const env = options.env ?? process.env;
+
+  const session = hydrateSkbSession(input.sessionId, input.snapshotToken, db, env);
+  const isAdminBypass = Boolean(session.isAdminBypass || session.mode === 'ADMIN_BYPASS');
+
+  if (isAdminBypass) {
+    return {
+      violationCount: 0,
+      terminated: false,
+      snapshotToken: sealSkbSessionSnapshot(session, env),
+    };
+  }
+
+  applyEditedAnswers(session, input.editedAnswers);
+  const currentNomor = Number(input.currentNomorSoal);
+  const rawSelected = String(input.selectedOption ?? '').trim().toUpperCase();
+  if (
+    Number.isInteger(currentNomor) &&
+    currentNomor >= 1 &&
+    currentNomor <= session.questions.length &&
+    (VALID_OPTIONS as readonly string[]).includes(rawSelected)
+  ) {
+    session.answers[currentNomor] = rawSelected as OptionLetter;
+  }
+
+  if (session.status !== 'ACTIVE') {
+    const snapshotToken = sealSkbSessionSnapshot(session, env);
+    return {
+      violationCount: session.violationCount ?? 0,
+      terminated: true,
+      snapshotToken,
+      results: buildSkbResultSummary(session),
+    };
+  }
+
+  const nextCount = (session.violationCount ?? 0) + 1;
+  session.violationCount = nextCount;
+  const logs = Array.isArray(session.violationLogs) ? [...session.violationLogs] : [];
+  logs.push({
+    type: String(input.violationType ?? 'TAB_SWITCH').trim() || 'TAB_SWITCH',
+    detail:
+      String(input.violationDetail ?? 'Meninggalkan halaman ujian / pindah tab').trim() ||
+      'Meninggalkan halaman ujian / pindah tab',
+    timestamp: String(input.timestamp ?? new Date().toISOString()),
+  });
+  session.violationLogs = logs.slice(-20);
+
+  if (nextCount >= 3) {
+    session.status = 'TERMINATED_VIOLATION';
+    session.terminatedByViolation = true;
+    session.terminationReason =
+      'Diskualifikasi / Selesai Otomatis karena Pelanggaran Batas Pindah Tab';
+    session.finishedAt = new Date().toISOString();
+    db.saveSkbSession(session);
+    const snapshotToken = sealSkbSessionSnapshot(session, env);
+    return {
+      violationCount: nextCount,
+      terminated: true,
+      snapshotToken,
+      results: buildSkbResultSummary(session),
+    };
+  }
+
+  db.saveSkbSession(session);
+  return {
+    violationCount: nextCount,
+    terminated: false,
+    snapshotToken: sealSkbSessionSnapshot(session, env),
+  };
+}
+
 export function finishSkbExamSession(
   input: {
     sessionId: unknown;
@@ -1406,6 +1508,10 @@ export function finishSkbExamSession(
     selectedOption?: unknown;
     editedAnswers?: Record<string, unknown>;
     saveAdminPreview?: unknown;
+    terminatedByViolation?: unknown;
+    violationCount?: unknown;
+    violationLogs?: unknown;
+    terminationReason?: unknown;
   },
   options: {
     db?: CpnsDatabase;
@@ -1422,7 +1528,7 @@ export function finishSkbExamSession(
   const session = hydrateSkbSession(input.sessionId, input.snapshotToken, db, env);
   const isAdminBypass = Boolean(session.isAdminBypass || session.mode === 'ADMIN_BYPASS');
 
-  if (session.status !== 'COMPLETED') {
+  if (session.status === 'ACTIVE') {
     applyEditedAnswers(session, input.editedAnswers);
 
     const currentNomor = Number(input.currentNomorSoal);
@@ -1436,7 +1542,33 @@ export function finishSkbExamSession(
       session.answers[currentNomor] = rawSelected as OptionLetter;
     }
 
-    session.status = 'COMPLETED';
+    if (!isAdminBypass && input.terminatedByViolation === true) {
+      session.status = 'TERMINATED_VIOLATION';
+      session.terminatedByViolation = true;
+      const incomingCount = Number(input.violationCount);
+      session.violationCount = Math.max(
+        session.violationCount ?? 0,
+        Number.isFinite(incomingCount) && incomingCount > 0 ? Math.floor(incomingCount) : 3
+      );
+      session.terminationReason =
+        String(
+          input.terminationReason ??
+            'Diskualifikasi / Selesai Otomatis karena Pelanggaran Batas Pindah Tab'
+        ).trim() || 'Diskualifikasi / Selesai Otomatis karena Pelanggaran Batas Pindah Tab';
+      if (Array.isArray(input.violationLogs)) {
+        session.violationLogs = input.violationLogs
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .slice(-20)
+          .map((item) => ({
+            type: String(item.type ?? 'VIOLATION'),
+            detail: String(item.detail ?? ''),
+            timestamp: String(item.timestamp ?? new Date().toISOString()),
+          }));
+      }
+    } else {
+      session.status = 'COMPLETED';
+    }
+
     session.finishedAt = new Date().toISOString();
     if (!isAdminBypass) {
       db.saveSkbSession(session);

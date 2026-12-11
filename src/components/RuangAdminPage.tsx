@@ -23,7 +23,7 @@ import {
   SKB_KISI_KISI_CATALOG,
 } from '../../shared/skbKisiKisi.ts';
 import { loadCpnsParticipantSession } from '../utils/cpnsSessionStorage.ts';
-import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
+import { SiteFooter } from './SiteFooter.tsx';
 
 export interface AdminBypassSessionState {
   bypassToken: string;
@@ -347,9 +347,7 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
           </div>
         </main>
 
-        <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
-          {APP_COPYRIGHT_FULL}
-        </footer>
+        <SiteFooter variant="light" />
       </div>
     );
   }
@@ -792,9 +790,7 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
-        {APP_COPYRIGHT_FULL}
-      </footer>
+      <SiteFooter variant="light" />
     </div>
   );
 };

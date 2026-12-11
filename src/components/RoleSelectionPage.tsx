@@ -19,7 +19,7 @@ import type {
   UserRole,
   VerifiedPaymentReceipt,
 } from '../types/schoolAdmin.ts';
-import { APP_COPYRIGHT_FULL, APP_OFFICIAL_NAME } from '../utils/schoolGovernance.ts';
+import { APP_OFFICIAL_NAME } from '../utils/schoolGovernance.ts';
 import {
   doesSubscriptionCoverScope,
   getSubscriptionDaysRemaining,
@@ -27,6 +27,7 @@ import {
   TIER_INFO,
 } from '../utils/schoolPricing.ts';
 import type { ComplianceTab } from './ComplianceInfoModal.tsx';
+import { SiteFooter } from './SiteFooter.tsx';
 
 interface RoleSelectionPageProps {
   authUser: AuthUserSession;
@@ -387,51 +388,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
         </div>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white px-6 py-4 text-center text-xs text-slate-500 space-y-1.5">
-        <div>{APP_OFFICIAL_NAME}</div>
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-medium text-[#0B192C]">
-          <button
-            type="button"
-            onClick={() => onOpenCompliance('pricing')}
-            className="hover:underline"
-          >
-            Skema Lisensi &amp; Biaya
-          </button>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <button type="button" onClick={() => onOpenCompliance('terms')} className="hover:underline">
-            Syarat &amp; Ketentuan
-          </button>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <button
-            type="button"
-            onClick={() => onOpenCompliance('privacy')}
-            className="hover:underline"
-          >
-            Kebijakan Privasi
-          </button>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <button type="button" onClick={() => onOpenCompliance('refund')} className="hover:underline">
-            Kebijakan Pengembalian Dana
-          </button>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <button
-            type="button"
-            onClick={() => onOpenCompliance('contact')}
-            className="hover:underline"
-          >
-            Kontak Layanan Pelanggan
-          </button>
-        </div>
-        <div className="text-[11px] font-medium text-slate-600">{APP_COPYRIGHT_FULL}</div>
-      </footer>
+      <SiteFooter variant="light" />
     </div>
   );
 };

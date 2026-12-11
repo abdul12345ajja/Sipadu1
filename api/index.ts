@@ -26,6 +26,11 @@ import {
   verifyHybridTokenAsync,
 } from '../server/cpnsService.ts';
 import {
+  createDuitkuInvoiceForCheckout,
+  processDuitkuCallback,
+  resolveDuitkuConfig,
+} from '../server/duitkuService.ts';
+import {
   extractCpFromUploadedFileServer,
   runEkstrakurikulerStage1Server,
   runEkstrakurikulerStage2Server,
@@ -69,10 +74,17 @@ import {
   getSkbServerStatus,
   issueSkdGraduationTokenForUser,
   listSkbKisiKisiCatalog,
+  recordSkbViolationSession,
   saveAndAdvanceSkbQuestion,
   startSkbExamSession,
   verifySkbEntryTokenAsync,
 } from '../server/skbService.ts';
+import {
+  createStoreCheckoutOrder,
+  getStoreCatalogPayload,
+  resolveAndCheckStoreInvoice,
+  submitContactSupportTicket,
+} from '../server/storeService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
 
@@ -101,10 +113,16 @@ function getQueryParam(req: VercelRequest, key: string): string {
 }
 
 async function readBodyPayload(req: VercelRequest): Promise<Record<string, unknown>> {
+  const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
+
   if (req.body !== undefined) {
     if (typeof req.body === 'string') {
       const trimmed = req.body.trim();
-      return trimmed ? (JSON.parse(trimmed) as Record<string, unknown>) : {};
+      if (!trimmed) return {};
+      if (contentType.includes('application/x-www-form-urlencoded')) {
+        return Object.fromEntries(new URLSearchParams(trimmed).entries());
+      }
+      return JSON.parse(trimmed) as Record<string, unknown>;
     }
     if (typeof req.body === 'object' && req.body !== null) {
       return req.body as Record<string, unknown>;
@@ -130,6 +148,13 @@ async function readBodyPayload(req: VercelRequest): Promise<Record<string, unkno
 
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
+
+  if (
+    contentType.includes('application/x-www-form-urlencoded') ||
+    (!raw.startsWith('{') && !raw.startsWith('[') && raw.includes('='))
+  ) {
+    return Object.fromEntries(new URLSearchParams(raw).entries());
+  }
 
   try {
     const parsed = JSON.parse(raw);
@@ -666,7 +691,14 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       const data = recordCpnsViolation(
         user,
         String(body.sessionId ?? ''),
-        body.answers as Record<string, unknown> | undefined
+        body.answers as Record<string, unknown> | undefined,
+        defaultCpnsDb,
+        process.env,
+        {
+          type: body.violationType,
+          detail: body.violationDetail,
+          timestamp: body.timestamp,
+        }
       );
       if (data.skbToken) {
         const rec = defaultCpnsDb.getSkbAccessToken(data.skbToken);
@@ -789,6 +821,23 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
           sendJson(res, 200, { ok: true, data });
           return;
         }
+        if (action === 'violation') {
+          const data = recordSkbViolationSession(
+            {
+              sessionId: body.sessionId,
+              snapshotToken: body.snapshotToken,
+              violationType: body.violationType,
+              violationDetail: body.violationDetail,
+              timestamp: body.timestamp,
+              currentNomorSoal: body.currentNomorSoal,
+              selectedOption: body.selectedOption,
+              editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+            },
+            { db: defaultCpnsDb, env: process.env }
+          );
+          sendJson(res, 200, { ok: true, data });
+          return;
+        }
         if (action === 'finish') {
           const data = finishSkbExamSession(
             {
@@ -798,6 +847,10 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
               selectedOption: body.selectedOption,
               editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
               saveAdminPreview: body.saveAdminPreview,
+              terminatedByViolation: body.terminatedByViolation,
+              violationCount: body.violationCount,
+              violationLogs: body.violationLogs,
+              terminationReason: body.terminationReason,
             },
             {
               db: defaultCpnsDb,
@@ -875,6 +928,24 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       return;
     }
 
+    if (route === 'skb/exam/violation' && method === 'POST') {
+      const data = recordSkbViolationSession(
+        {
+          sessionId: body.sessionId,
+          snapshotToken: body.snapshotToken,
+          violationType: body.violationType,
+          violationDetail: body.violationDetail,
+          timestamp: body.timestamp,
+          currentNomorSoal: body.currentNomorSoal,
+          selectedOption: body.selectedOption,
+          editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+        },
+        { db: defaultCpnsDb, env: process.env }
+      );
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
     if (route === 'skb/exam/finish' && method === 'POST') {
       const finished = finishSkbExamSession(
         {
@@ -884,6 +955,10 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
           selectedOption: body.selectedOption,
           editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
           saveAdminPreview: body.saveAdminPreview,
+          terminatedByViolation: body.terminatedByViolation,
+          violationCount: body.violationCount,
+          violationLogs: body.violationLogs,
+          terminationReason: body.terminationReason,
         },
         {
           db: defaultCpnsDb,
@@ -892,6 +967,89 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
         }
       );
       sendJson(res, 200, { ok: true, data: finished });
+      return;
+    }
+
+    // ==================== STORE CATALOG, CHECKOUT, INVOICE & SUPPORT ====================
+    if (route === 'store/packages' && method === 'GET') {
+      sendJson(res, 200, { ok: true, data: getStoreCatalogPayload() });
+      return;
+    }
+
+    if (route === 'store/checkout' && method === 'POST') {
+      const data = await createStoreCheckoutOrder(body, { db: defaultCpnsDb, env: process.env });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    const storeInvoiceMatch = route.match(/^store\/invoice\/([^/]+)$/);
+    if (storeInvoiceMatch && method === 'GET') {
+      const orderCode = decodeURIComponent(storeInvoiceMatch[1]);
+      const invoiceToken = getQueryParam(req, 'invoiceToken') || getQueryParam(req, 'token');
+      const data = await resolveAndCheckStoreInvoice(orderCode, invoiceToken, {
+        db: defaultCpnsDb,
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'store/check-status' && (method === 'POST' || method === 'GET')) {
+      const orderCode =
+        method === 'GET'
+          ? getQueryParam(req, 'orderCode') || getQueryParam(req, 'id')
+          : body.orderCode ?? body.id;
+      const invoiceToken =
+        method === 'GET'
+          ? getQueryParam(req, 'invoiceToken') || getQueryParam(req, 'token')
+          : body.invoiceToken ?? body.token;
+      const data = await resolveAndCheckStoreInvoice(orderCode, invoiceToken, {
+        db: defaultCpnsDb,
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'store/contact' && method === 'POST') {
+      const data = submitContactSupportTicket(body, defaultCpnsDb);
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    // ==================== DUITKU PAYMENT GATEWAY (API V2) ====================
+    if (route === 'duitku/status' && method === 'GET') {
+      const cfg = resolveDuitkuConfig(process.env);
+      sendJson(res, 200, {
+        ok: true,
+        data: { configured: cfg.configured, envMode: cfg.envMode },
+      });
+      return;
+    }
+
+    if (route === 'duitku/create-invoice' && method === 'POST') {
+      const data = await createDuitkuInvoiceForCheckout(body, {
+        db: defaultCpnsDb,
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'duitku-callback') {
+      if (method !== 'POST') {
+        sendJson(res, 405, {
+          ok: false,
+          error: `Metode ${method} tidak diizinkan untuk callback Duitku. Gunakan POST.`,
+          errorType: 'VALIDATION_400',
+        });
+        return;
+      }
+      const data = await processDuitkuCallback(body, {
+        db: defaultCpnsDb,
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
       return;
     }
 

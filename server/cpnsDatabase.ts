@@ -54,6 +54,12 @@ export interface CpnsTransactionRecord {
   paidAt: string | null;
 }
 
+export interface CpnsExamViolationLogEntry {
+  type: string;
+  detail: string;
+  timestamp: string;
+}
+
 export interface CpnsExamSessionRecord {
   sessionId: string;
   userId: string;
@@ -65,6 +71,7 @@ export interface CpnsExamSessionRecord {
   finishedAt: string | null;
   status: CpnsExamSessionStatus;
   tabViolations: number;
+  violationLogs?: CpnsExamViolationLogEntry[];
   orderedQuestionIds: string[];
   optionOrders: Record<string, OptionLetter[]>;
   /** Answers keyed by questionId -> original option key ('A'..'E') */
@@ -155,13 +162,74 @@ export interface SkbExamSessionRecord {
   startedAt: string;
   expiresAt: string;
   finishedAt: string | null;
-  status: 'ACTIVE' | 'COMPLETED';
+  status: 'ACTIVE' | 'COMPLETED' | 'TERMINATED_VIOLATION';
+  violationCount?: number;
+  violationLogs?: CpnsExamViolationLogEntry[];
+  terminatedByViolation?: boolean;
+  terminationReason?: string;
   adaptiveLevel: number;
   lastResult: 'BENAR' | 'SALAH' | null;
   lastTopik: string | null;
   riwayatTopik: string[];
   questions: SkbStoredQuestion[];
   answers: Record<number, OptionLetter>;
+}
+
+export interface StoreBillingDetails {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  province: string;
+  postalCode: string;
+}
+
+export interface StoreOrderRecord {
+  orderCode: string;
+  packageId: string;
+  packageName: string;
+  durationLabel: string;
+  unitNormalPrice: number;
+  unitActivePrice: number;
+  promoApplied: boolean;
+  promoLabel: string | null;
+  subtotal: number;
+  serviceFee: number;
+  totalAmount: number;
+  paymentMethodCode: string;
+  paymentMethodLabel: string;
+  paymentProviderGroup: 'MANUAL_TRANSFER' | 'DUITKU_GATEWAY';
+  destinationAccountNumber: string;
+  destinationAccountName: string;
+  destinationBankLabel: string;
+  qrisString?: string;
+  paymentUrl?: string | null;
+  duitkuReference?: string | null;
+  duitkuEnv?: 'sandbox' | 'production' | null;
+  duitkuPaymentMethod?: string | null;
+  billing: StoreBillingDetails;
+  status: 'PENDING' | 'PAID' | 'EXPIRED';
+  issuedAccessToken?: string | null;
+  activatedTokens?: {
+    cpnsToken?: string | null;
+    skbToken?: string | null;
+    sipaduToken?: string | null;
+  } | null;
+  createdAt: string;
+  expiresAt: string;
+  paidAt: string | null;
+}
+
+export interface ContactSupportTicketRecord {
+  ticketId: string;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  createdAt: string;
 }
 
 export interface CpnsPlatformDbState {
@@ -179,6 +247,8 @@ export interface CpnsPlatformDbState {
   qrisTransactions: Record<string, QrisBriTransactionRecord>;
   revokedOrders: Record<string, { orderId: string; revokedAt: string }>;
   approvedOrders: Record<string, { orderId: string; approvedAt: string; token: string }>;
+  storeOrders?: Record<string, StoreOrderRecord>;
+  contactTickets?: Record<string, ContactSupportTicketRecord>;
 }
 
 function createEmptyState(): CpnsPlatformDbState {
@@ -197,6 +267,8 @@ function createEmptyState(): CpnsPlatformDbState {
     qrisTransactions: {},
     revokedOrders: {},
     approvedOrders: {},
+    storeOrders: {},
+    contactTickets: {},
   };
 }
 
@@ -247,6 +319,8 @@ export class CpnsDatabase {
         qrisTransactions: parsed.qrisTransactions ?? {},
         revokedOrders: parsed.revokedOrders ?? {},
         approvedOrders: parsed.approvedOrders ?? {},
+        storeOrders: parsed.storeOrders ?? {},
+        contactTickets: parsed.contactTickets ?? {},
       };
     } catch {
       return createEmptyState();
@@ -568,6 +642,33 @@ export class CpnsDatabase {
     delete this.state.revokedOrders[id];
     this.state.approvedOrders[id] = { orderId: id, approvedAt, token };
     this.flush();
+  }
+
+  getStoreOrder(orderCode: string): StoreOrderRecord | null {
+    this.reloadIfChanged();
+    const id = orderCode.trim().toUpperCase();
+    if (!id) return null;
+    return this.state.storeOrders?.[id] ?? null;
+  }
+
+  saveStoreOrder(order: StoreOrderRecord): StoreOrderRecord {
+    this.reloadIfChanged();
+    if (!this.state.storeOrders) {
+      this.state.storeOrders = {};
+    }
+    this.state.storeOrders[order.orderCode.toUpperCase()] = order;
+    this.flush();
+    return order;
+  }
+
+  saveContactTicket(ticket: ContactSupportTicketRecord): ContactSupportTicketRecord {
+    this.reloadIfChanged();
+    if (!this.state.contactTickets) {
+      this.state.contactTickets = {};
+    }
+    this.state.contactTickets[ticket.ticketId] = ticket;
+    this.flush();
+    return ticket;
   }
 }
 

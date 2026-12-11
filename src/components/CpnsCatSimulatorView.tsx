@@ -44,13 +44,19 @@ import {
   saveCpnsParticipantSession,
 } from '../utils/cpnsSessionStorage.ts';
 import {
-  APP_COPYRIGHT_FULL,
   APP_DOMAIN_URL,
   CPNS_OFFICIAL_DISCLAIMER,
   CPNS_OFFICIAL_PURPOSE,
   getWhatsAppSupportPath,
 } from '../utils/schoolGovernance.ts';
+import {
+  ExamAntiCheatGuard,
+  exitExamFullscreen,
+  requestExamFullscreen,
+  type ExamViolationLog,
+} from './ExamAntiCheatGuard.tsx';
 import { FiguralSvgDiagram } from './FiguralSvgDiagram.tsx';
+import { SiteFooter } from './SiteFooter.tsx';
 
 const SKB_JENJANG_OPTIONS: readonly SkbJenjang[] = [
   'Pemula',
@@ -147,6 +153,7 @@ interface ExamResultsState {
   finishedAt: string;
   tabViolations: number;
   terminatedByViolation: boolean;
+  terminationReason?: string;
   resultSummary: SkdExamScoreSummary;
   reviewItems: ClientExamReviewItem[];
   quotaRemaining: number;
@@ -344,8 +351,6 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
 
   // Anti-cheat & Modal State
   const [violations, setViolations] = useState(0);
-  const [privacyShield, setPrivacyShield] = useState(false);
-  const [violationModalCount, setViolationModalCount] = useState<number | null>(null);
   const [showDoubleConfirm, setShowDoubleConfirm] = useState(false);
   const [doubleConfirmChecked, setDoubleConfirmChecked] = useState(false);
   const [showExitExamConfirm, setShowExitExamConfirm] = useState(false);
@@ -361,7 +366,6 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
 
   const answersRef = useRef<Record<string, OptionLetter>>({});
   answersRef.current = examAnswers;
-  const lastViolationAtRef = useRef<number>(0);
   const finishingRef = useRef<boolean>(false);
 
   // Load package catalog from backend on mount
@@ -621,9 +625,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         return;
       }
 
-      if (document.fullscreenElement) {
-        document.exitFullscreen?.().catch(() => {});
-      }
+      exitExamFullscreen();
 
       const activeJabatan = user?.jabatan || resolvedSelectedJabatan;
       const activeJenjang =
@@ -771,167 +773,129 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     return () => window.clearInterval(timer);
   }, [phase, submitFinishExam]);
 
-  // Anti-cheat violation handler (1s debounce so alt-tab fires once)
-  const triggerTabViolation = useCallback(async () => {
-    if (phase !== 'exam' || !examSessionId || !sessionToken || finishingRef.current) return;
-    const now = Date.now();
-    if (now - lastViolationAtRef.current < 1000) return;
-    lastViolationAtRef.current = now;
+  // Unified proctoring violation logger forwarded from ExamAntiCheatGuard
+  const handleProctorViolation = useCallback(
+    async (
+      event: ExamViolationLog
+    ): Promise<{ count?: number; terminated?: boolean } | void> => {
+      if (phase !== 'exam' || !examSessionId || !sessionToken || finishingRef.current) return;
+      if (isVipAdminBypass) return;
 
-    setPrivacyShield(true);
-    try {
-      const res = await fetch('/api/cpns/exam/violation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`,
-        },
-        body: JSON.stringify({
-          sessionId: examSessionId,
-          answers: answersRef.current,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        data?: {
-          sessionId?: string;
-          tabViolations: number;
-          terminated: boolean;
-          resultSummary?: SkdExamScoreSummary;
-          reviewItems?: ClientExamReviewItem[];
-          quotaRemaining?: number;
-          skbToken?: string;
-          skbTokenProof?: string;
-          skbGraduationToken?: string;
+      setViolations(event.count);
+      try {
+        const res = await fetch('/api/cpns/exam/violation', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionToken}`,
+          },
+          body: JSON.stringify({
+            sessionId: examSessionId,
+            answers: answersRef.current,
+            violationType: event.type,
+            violationDetail: event.detail,
+            timestamp: event.timestamp,
+          }),
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          data?: {
+            sessionId?: string;
+            tabViolations: number;
+            terminated: boolean;
+            resultSummary?: SkdExamScoreSummary;
+            reviewItems?: ClientExamReviewItem[];
+            quotaRemaining?: number;
+            skbToken?: string;
+            skbTokenProof?: string;
+            skbGraduationToken?: string;
+          };
         };
-      };
-      if (res.ok && json.ok && json.data) {
-        setViolations(json.data.tabViolations);
-        if (json.data.terminated && json.data.resultSummary && json.data.reviewItems) {
-          if (document.fullscreenElement) {
-            document.exitFullscreen?.().catch(() => {});
+        if (res.ok && json.ok && json.data) {
+          setViolations(json.data.tabViolations);
+          if (json.data.terminated && json.data.resultSummary && json.data.reviewItems) {
+            finishingRef.current = true;
+            exitExamFullscreen();
+            const activeJabatan = user?.jabatan || resolvedSelectedJabatan;
+            const activeJenjang =
+              user?.jenjang || authJenjang || inferCustomJabatanKisiKisi(activeJabatan).jenjang;
+            const activeToken = json.data.skbToken || json.data.skbGraduationToken || '';
+
+            saveCpnsParticipantSession({
+              namaPeserta: user?.namaLengkap || authNama || 'Peserta CPNS',
+              email: user?.email || authEmail || undefined,
+              whatsapp: user?.whatsapp || authWhatsapp || undefined,
+              jabatan: activeJabatan,
+              jenjang: activeJenjang,
+              targetSoal: skbTargetSoal,
+              skdCompleted: true,
+              skdPassed: json.data.resultSummary.passedAll,
+              skdSessionId: json.data.sessionId ?? examSessionId,
+              skbToken: activeToken || undefined,
+              skbTokenProof: json.data.skbTokenProof,
+              skbGraduationToken: json.data.skbGraduationToken,
+            });
+
+            setExamResults({
+              sessionId: json.data.sessionId ?? examSessionId,
+              status: 'TERMINATED_VIOLATION',
+              finishedAt: new Date().toISOString(),
+              tabViolations: json.data.tabViolations,
+              terminatedByViolation: true,
+              terminationReason: 'Diskualifikasi / Selesai Otomatis karena Pelanggaran Batas Pindah Tab',
+              resultSummary: json.data.resultSummary,
+              reviewItems: json.data.reviewItems,
+              quotaRemaining: json.data.quotaRemaining ?? 0,
+              skbToken: activeToken || undefined,
+              skbTokenProof: json.data.skbTokenProof,
+              skbGraduationToken: json.data.skbGraduationToken,
+            });
+            setReviewFilter('ALL');
+            setPhase('results');
+            finishingRef.current = false;
+            void refreshProfile(sessionToken);
+            return { count: json.data.tabViolations, terminated: true };
           }
-          setPrivacyShield(false);
-          setViolationModalCount(null);
-          const activeJabatan = user?.jabatan || resolvedSelectedJabatan;
-          const activeJenjang =
-            user?.jenjang || authJenjang || inferCustomJabatanKisiKisi(activeJabatan).jenjang;
-          const activeToken = json.data.skbToken || json.data.skbGraduationToken || '';
-
-          saveCpnsParticipantSession({
-            namaPeserta: user?.namaLengkap || authNama || 'Peserta CPNS',
-            email: user?.email || authEmail || undefined,
-            whatsapp: user?.whatsapp || authWhatsapp || undefined,
-            jabatan: activeJabatan,
-            jenjang: activeJenjang,
-            targetSoal: skbTargetSoal,
-            skdCompleted: true,
-            skdPassed: json.data.resultSummary.passedAll,
-            skdSessionId: json.data.sessionId ?? examSessionId,
-            skbToken: activeToken || undefined,
-            skbTokenProof: json.data.skbTokenProof,
-            skbGraduationToken: json.data.skbGraduationToken,
-          });
-
-          setExamResults({
-            sessionId: json.data.sessionId ?? examSessionId,
-            status: 'TERMINATED_VIOLATION',
-            finishedAt: new Date().toISOString(),
-            tabViolations: json.data.tabViolations,
-            terminatedByViolation: true,
-            resultSummary: json.data.resultSummary,
-            reviewItems: json.data.reviewItems,
-            quotaRemaining: json.data.quotaRemaining ?? 0,
-            skbToken: activeToken || undefined,
-            skbTokenProof: json.data.skbTokenProof,
-            skbGraduationToken: json.data.skbGraduationToken,
-          });
-          setReviewFilter('ALL');
-          setPhase('results');
-          void refreshProfile(sessionToken);
-        } else {
-          setViolationModalCount(json.data.tabViolations);
+          return { count: json.data.tabViolations, terminated: false };
         }
+      } catch {
+        // Guard retains local count if temporarily offline
       }
-    } catch {
-      // Keep local shield if temporarily offline
-    }
-  }, [
-    phase,
-    examSessionId,
-    sessionToken,
-    refreshProfile,
-    user,
-    resolvedSelectedJabatan,
-    authJenjang,
-    authNama,
-    authEmail,
-    authWhatsapp,
-    skbTargetSoal,
-  ]);
+      return { count: event.count, terminated: false };
+    },
+    [
+      phase,
+      examSessionId,
+      sessionToken,
+      isVipAdminBypass,
+      refreshProfile,
+      user,
+      resolvedSelectedJabatan,
+      authJenjang,
+      authNama,
+      authEmail,
+      authWhatsapp,
+      skbTargetSoal,
+    ]
+  );
 
-  // Anti-cheat event listeners during exam phase
-  useEffect(() => {
-    if (phase !== 'exam') return;
-
-    const handleVisibility = () => {
-      if (document.hidden) {
-        void triggerTabViolation();
-      } else {
-        setPrivacyShield(false);
-      }
-    };
-
-    const handleBlur = () => {
-      void triggerTabViolation();
-    };
-
-    const handleFocus = () => {
-      setPrivacyShield(false);
-    };
-
-    const handleBlockClipboard = (e: Event) => {
-      e.preventDefault();
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (e.key === 'PrintScreen') {
-        e.preventDefault();
-        setPrivacyShield(true);
-        navigator.clipboard?.writeText?.('').catch(() => {});
-        window.setTimeout(() => setPrivacyShield(false), 1800);
-        return;
-      }
-      if (
-        e.key === 'F12' ||
-        ((e.ctrlKey || e.metaKey) && ['c', 'x', 'v', 'a', 's', 'p', 'u'].includes(key)) ||
-        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(key))
-      ) {
-        e.preventDefault();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('blur', handleBlur);
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('contextmenu', handleBlockClipboard);
-    document.addEventListener('copy', handleBlockClipboard);
-    document.addEventListener('cut', handleBlockClipboard);
-    document.addEventListener('paste', handleBlockClipboard);
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('blur', handleBlur);
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('contextmenu', handleBlockClipboard);
-      document.removeEventListener('copy', handleBlockClipboard);
-      document.removeEventListener('cut', handleBlockClipboard);
-      document.removeEventListener('paste', handleBlockClipboard);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [phase, triggerTabViolation]);
+  const handleProctorAutoSubmit = useCallback(
+    async (reason: string) => {
+      if (phase !== 'exam' || finishingRef.current) return;
+      await submitFinishExam();
+      setExamResults((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'TERMINATED_VIOLATION',
+              terminatedByViolation: true,
+              terminationReason: reason,
+            }
+          : prev
+      );
+    },
+    [phase, submitFinishExam]
+  );
 
   // Step 1 Handler
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -1579,6 +1543,10 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
     setWizardError(null);
     setStartingExam(true);
 
+    if (!isVipAdminBypass) {
+      void requestExamFullscreen();
+    }
+
     try {
       const candidates = loadPendingCpnsOrders();
       const useVipBypass = Boolean(
@@ -1647,15 +1615,15 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         })
       );
       setViolations(0);
-      setViolationModalCount(null);
-      setPrivacyShield(false);
       setShowDoubleConfirm(false);
       setDoubleConfirmChecked(false);
       setShowExitExamConfirm(false);
       setPhase('exam');
       void refreshProfile(sessionToken);
 
-      document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!isVipAdminBypass) {
+        void requestExamFullscreen();
+      }
     } catch (err) {
       setWizardError(err instanceof Error ? err.message : 'Gagal memulai sesi ujian.');
     } finally {
@@ -1759,23 +1727,9 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
   return (
     <div
       className={`min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col relative ${
-        phase === 'exam' ? 'select-none' : ''
+        phase === 'exam' && !isVipAdminBypass ? 'select-none' : ''
       }`}
     >
-      {/* Privacy Blackout Shield on Tab Loss / PrintScreen */}
-      {phase === 'exam' && privacyShield && (
-        <div
-          className="fixed inset-0 z-[90] bg-black text-white flex flex-col items-center justify-center p-6 text-center gap-3"
-          aria-live="assertive"
-        >
-          <ShieldAlert className="w-12 h-12 text-amber-400" />
-          <p className="text-lg font-bold">Layar Ujian Dilindungi</p>
-          <p className="text-xs text-slate-300 max-w-md">
-            Sistem mendeteksi perpindahan fokus atau upaya tangkapan layar. Kembali fokus pada
-            halaman ujian CAT CPNS 2026.
-          </p>
-        </div>
-      )}
 
       {/* Sticky Top Navigation Bar */}
       <header className="sticky top-0 z-40 bg-[#0B192C] text-white border-b border-white/10">
@@ -2813,23 +2767,17 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
 
         {/* ======================== ACTIVE CAT EXAM ROOM (70/30) ======================== */}
         {phase === 'exam' && currentQuestion && (
-          <div className="relative">
-            {/* Dynamic Diagonal Identity Watermark */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none select-none fixed inset-0 z-20 overflow-hidden opacity-[0.055] flex flex-wrap items-center justify-around gap-12 -rotate-24 scale-125"
-            >
-              {Array.from({ length: 12 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className="text-sm font-mono font-bold text-[#0B192C] whitespace-nowrap"
-                >
-                  {watermarkText}
-                </span>
-              ))}
-            </div>
-
-            <div className="relative z-30 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <ExamAntiCheatGuard
+            active={phase === 'exam'}
+            participantName={user?.namaLengkap || authNama || 'Peserta CAT SKD'}
+            participantMeta={user?.email || authEmail || undefined}
+            examLabel="CAT SKD SIPADU"
+            isAdminPreview={isVipAdminBypass}
+            maxViolations={3}
+            onViolation={handleProctorViolation}
+            onAutoSubmit={handleProctorAutoSubmit}
+          >
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left 70% (8 cols): Question + Figural SVG + Options */}
               <section className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-[0_12px_36px_-14px_rgba(11,25,44,0.1)] space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
@@ -3011,7 +2959,7 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                 </button>
               </aside>
             </div>
-          </div>
+          </ExamAntiCheatGuard>
         )}
 
         {/* ======================== RESULTS & PROTECTED REVIEW ======================== */}
@@ -3035,8 +2983,10 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
                   </h2>
                 </div>
                 {examResults.terminatedByViolation && (
-                  <p className="text-xs font-bold text-amber-300 bg-black/30 rounded-lg px-3 py-2 inline-block">
-                    Ujian dihentikan otomatis karena batas pelanggaran fokus (3/3) tercapai.
+                  <p className="text-xs font-bold text-amber-200 bg-red-900/70 border border-red-400/50 rounded-lg px-3.5 py-2 inline-block">
+                    {examResults.terminationReason ||
+                      'Diskualifikasi / Selesai Otomatis karena Pelanggaran Batas Pindah Tab'}{' '}
+                    ({examResults.tabViolations}/3)
                   </p>
                 )}
                 <p className="text-xs text-slate-200 leading-relaxed">{CPNS_OFFICIAL_PURPOSE}</p>
@@ -3397,40 +3347,6 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         )}
       </main>
 
-      {/* Violation Warning Modal (1 & 2) */}
-      {phase === 'exam' && violationModalCount !== null && violationModalCount < 3 && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[80] bg-[#0B192C]/80 flex items-center justify-center p-4"
-        >
-          <div className="w-full max-w-md bg-white rounded-2xl border border-red-300 p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center gap-3 text-red-700">
-              <ShieldAlert className="w-7 h-7 shrink-0" />
-              <h3 className="text-base font-extrabold">
-                Peringatan Pelanggaran Fokus ({violationModalCount}/3)
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-              Anda terdeteksi meninggalkan tab/jendela ujian. Sesuai Pakta Integritas, jika mencapai{' '}
-              <strong>3 pelanggaran</strong>, sesi ujian akan otomatis dihentikan dan langsung
-              dinilai.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setViolationModalCount(null);
-                setPrivacyShield(false);
-                document.documentElement.requestFullscreen?.().catch(() => {});
-              }}
-              className="w-full py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl"
-            >
-              Saya Mengerti &amp; Lanjutkan Ujian
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Double Confirmation Finish Modal */}
       {phase === 'exam' && showDoubleConfirm && (
         <div
@@ -3519,14 +3435,8 @@ export const CpnsCatSimulatorView: React.FC<CpnsCatSimulatorViewProps> = ({
         </div>
       )}
 
-      {/* Permanent Footer */}
-      <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-3">
-        <span>{APP_COPYRIGHT_FULL}</span>
-        <span className="inline-flex items-center gap-1.5 text-slate-500">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
-          <span>Modul Simulasi CAT SKD CPNS Terpadu SIPADU</span>
-        </span>
-      </footer>
+      {/* Permanent Site Footer */}
+      <SiteFooter variant="light" onOpenTokenValidation={onOpenTokenValidation} />
     </div>
   );
 };

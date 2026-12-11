@@ -1415,7 +1415,8 @@ export function recordCpnsViolation(
   sessionId: string,
   displayAnswers: Record<string, unknown> | undefined,
   db: CpnsDatabase = defaultCpnsDb,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  violationMeta?: { type?: unknown; detail?: unknown; timestamp?: unknown }
 ): {
   tabViolations: number;
   terminated: boolean;
@@ -1452,6 +1453,15 @@ export function recordCpnsViolation(
   }
 
   session.tabViolations += 1;
+  if (violationMeta) {
+    const logs = Array.isArray(session.violationLogs) ? [...session.violationLogs] : [];
+    logs.push({
+      type: String(violationMeta.type ?? 'TAB_SWITCH').trim() || 'TAB_SWITCH',
+      detail: String(violationMeta.detail ?? 'Pelanggaran fokus ujian').trim() || 'Pelanggaran fokus ujian',
+      timestamp: String(violationMeta.timestamp ?? new Date().toISOString()),
+    });
+    session.violationLogs = logs.slice(-20);
+  }
 
   if (session.tabViolations >= 3) {
     const summary = evaluateSkdAnswers(CPNS_QUESTIONS, session.answers);
