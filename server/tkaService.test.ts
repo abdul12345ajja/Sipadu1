@@ -543,3 +543,149 @@ test('Single Vercel router api/index.ts serves participant /api/tka/* endpoints 
   assert.equal(finData.reviewItems[0].nomorSoal, 1);
 });
 
+test('Peer isolation: friends in the same room receive randomized, disjoint questions without overlap', async () => {
+  const roomCode = `ACAK-${Date.now().toString(36).toUpperCase()}`;
+  const allPeerQuestionIds: string[] = [];
+
+  for (let friendIdx = 1; friendIdx <= 6; friendIdx++) {
+    const started = await startTkaExamSession(
+      {
+        namaMurid: `Teman ${friendIdx}`,
+        nisn: `10002000${friendIdx}`,
+        jenjang: 'SMA/SMK/MA',
+        asalSekolah: 'SMAN Uji Acak',
+        roomCode,
+      },
+      { env: TEST_ENV }
+    );
+
+    let snapshotToken = started.snapshotToken;
+    for (let nomor = 1; nomor < 10; nomor++) {
+      const sealed = unsealSkbSessionSnapshot<TkaExamSessionState>(snapshotToken, TEST_ENV);
+      assert.ok(sealed);
+      const q = sealed.questions.find((item) => item.nomorSoal === nomor);
+      assert.ok(q);
+      const step = await submitTkaAnswerAndAdvance(
+        {
+          sessionId: started.sessionId,
+          snapshotToken,
+          currentNomorSoal: nomor,
+          selectedOption: q.kunciJawaban,
+        },
+        { env: TEST_ENV }
+      );
+      snapshotToken = step.snapshotToken;
+    }
+
+    const finalSealed = unsealSkbSessionSnapshot<TkaExamSessionState>(snapshotToken, TEST_ENV);
+    assert.ok(finalSealed);
+    assert.equal(finalSealed.questions.length, 10);
+    for (const q of finalSealed.questions) {
+      allPeerQuestionIds.push(q.id);
+    }
+  }
+
+  assert.equal(allPeerQuestionIds.length, 60);
+  const uniquePeerIds = new Set(allPeerQuestionIds);
+  assert.equal(
+    uniquePeerIds.size,
+    60,
+    `Expected all 60 questions across 6 friends in room ${roomCode} to be strictly unique, got ${uniquePeerIds.size}`
+  );
+});
+
+test('Exit & re-entry: student exiting mid-exam and re-entering automatically gets brand-new non-repeating questions', async () => {
+  const roomA = `REENTRY-A-${Date.now().toString(36).toUpperCase()}`;
+  const roomB = `REENTRY-B-${Date.now().toString(36).toUpperCase()}`;
+  const nisn = `0099${Date.now().toString().slice(-6)}`;
+  const deviceId = `dev_test_${Date.now().toString(36)}`;
+
+  // Attempt 1: Student answers 5 questions (sees 6 questions total), then abruptly exits WITHOUT finishing
+  const attempt1 = await startTkaExamSession(
+    {
+      namaMurid: 'Rizky Ramadhan',
+      nisn,
+      jenjang: 'SMA/SMK/MA',
+      asalSekolah: 'SMAN 1 Uji',
+      roomCode: roomA,
+      deviceId,
+    },
+    { env: TEST_ENV }
+  );
+
+  let token1 = attempt1.snapshotToken;
+  for (let nomor = 1; nomor <= 5; nomor++) {
+    const step = await submitTkaAnswerAndAdvance(
+      {
+        sessionId: attempt1.sessionId,
+        snapshotToken: token1,
+        currentNomorSoal: nomor,
+        selectedOption: 'B',
+      },
+      { env: TEST_ENV }
+    );
+    token1 = step.snapshotToken;
+  }
+
+  const sealed1 = unsealSkbSessionSnapshot<TkaExamSessionState>(token1, TEST_ENV);
+  assert.ok(sealed1);
+  const seenAttempt1 = new Set(sealed1.questions.map((q) => q.id));
+  assert.equal(seenAttempt1.size, 6);
+
+  // Attempt 2: Student re-enters (even into a different room or after refresh) with same NISN
+  const attempt2 = await startTkaExamSession(
+    {
+      namaMurid: 'Rizky Ramadhan',
+      nisn,
+      jenjang: 'SMA/SMK/MA',
+      asalSekolah: 'SMAN 1 Uji',
+      roomCode: roomB,
+    },
+    { env: TEST_ENV }
+  );
+
+  let token2 = attempt2.snapshotToken;
+  for (let nomor = 1; nomor <= 5; nomor++) {
+    const step = await submitTkaAnswerAndAdvance(
+      {
+        sessionId: attempt2.sessionId,
+        snapshotToken: token2,
+        currentNomorSoal: nomor,
+        selectedOption: 'A',
+      },
+      { env: TEST_ENV }
+    );
+    token2 = step.snapshotToken;
+  }
+
+  const sealed2 = unsealSkbSessionSnapshot<TkaExamSessionState>(token2, TEST_ENV);
+  assert.ok(sealed2);
+  assert.equal(sealed2.questions.length, 6);
+  for (const q of sealed2.questions) {
+    assert.equal(
+      seenAttempt1.has(q.id),
+      false,
+      `Re-entry attempt repeated question ID ${q.id} that student already saw before exiting`
+    );
+  }
+
+  // Attempt 3: Same browser deviceId tries changing NISN -> still blocked from seeing Attempt 1 questions
+  const attempt3 = await startTkaExamSession(
+    {
+      namaMurid: 'Rizky Baru',
+      nisn: `9999${Date.now().toString().slice(-6)}`,
+      jenjang: 'SMA/SMK/MA',
+      asalSekolah: 'SMAN 1 Uji',
+      roomCode: roomB,
+      deviceId,
+      excludeQuestionIds: Array.from(seenAttempt1),
+    },
+    { env: TEST_ENV }
+  );
+  assert.equal(
+    seenAttempt1.has(attempt3.questions[0].id),
+    false,
+    'Device ID + client excludeQuestionIds must also prevent repeat of Attempt 1 Question #1'
+  );
+});
+

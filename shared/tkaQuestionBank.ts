@@ -594,7 +594,7 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     },
     kunciJawaban: 'C',
     pembahasan:
-      'Teks 2 mengkhawatirkan hilangnya proses berjuang menyusun argumen awal secara mandiri, sedangkan Teks 1 menekankan keunggulan AI sebagai pemberi umpan balik cepat dengan syarat draf awal tetap mandiri. Opsi C mensintesis keduanya secara utuh.',
+      'Teks 2 mengkhawatirkan hilangnya proses berjuang menyusun argumen awal secara mandiri, sedangkan Teks 1 menekankan keunggulan AI sebagai pemberi umpan balik cepat dengan syarat draf awal tetap mandiri. Pilihan yang mewajibkan kerangka mandiri terlebih dahulu lalu revisi AI mensintesis keduanya secara utuh.',
   },
   {
     id: 'TKA-LIT-L2-02',
@@ -699,7 +699,7 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     },
     kunciJawaban: 'B',
     pembahasan:
-      'Argumen komite menyamakan korelasi dengan kausalitas (post hoc / confounding variables). Opsi B mengungkap variabel perancu utama (seleksi input siswa & fasilitas) sekaligus bukti mekanisme kontra (penurunan konsentrasi akibat kurang tidur).',
+      'Argumen komite menyamakan korelasi dengan kausalitas (post hoc / confounding variables). Jawaban yang benar mengungkap variabel perancu utama (seleksi input siswa & fasilitas) sekaligus bukti mekanisme kontra (penurunan konsentrasi akibat kurang tidur).',
   },
   {
     id: 'TKA-LIT-L3-02',
@@ -774,7 +774,7 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     },
     kunciJawaban: 'B',
     pembahasan:
-      'Opsi B memadukan ketiga pilar yang terbukti berhasil dalam teks: prasarana air gratis (menghilangkan hambatan praktis), skema deposit transparan (menjaga insentif pengembalian & omzet pedagang), dan subsidi wadah awal bagi kelompok rentan (keadilan akses ekonomi).',
+      'Pilihan kebijakan tersebut memadukan ketiga pilar yang terbukti berhasil dalam teks: prasarana air gratis (menghilangkan hambatan praktis), skema deposit transparan (menjaga insentif pengembalian & omzet pedagang), dan subsidi wadah awal bagi kelompok rentan (keadilan akses ekonomi).',
   },
   {
     id: 'TKA-LIT-L4-02',
@@ -798,7 +798,7 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     },
     kunciJawaban: 'C',
     pembahasan:
-      'Masalah dalam teks bersumber dari bias proksi ("akreditasi laboratorium komputer" menghukum daerah terpencil) serta ketiadaan akuntabilitas. Opsi C menyelesaikan akar bias dengan normalisasi kontekstual, audit independen, dan mekanisme banding tanpa membuka celah manipulasi mentah.',
+      'Masalah dalam teks bersumber dari bias proksi ("akreditasi laboratorium komputer" menghukum daerah terpencil) serta ketiadaan akuntabilitas. Jawaban paling tepat menyelesaikan akar bias dengan normalisasi kontekstual, audit independen, dan mekanisme banding tanpa membuka celah manipulasi mentah.',
   },
   {
     id: 'TKA-LIT-L4-03',
@@ -1017,226 +1017,744 @@ const LITERACY_VARIANT_CASE_STUDIES = [
     pembahasan:
       'Intervensi rantai dingin di hulu menekan kerugian fisik (28% -> 6%) dan membuka standar kualitas ritel bernilai tambah (+35% harga).',
   },
+  {
+    title: 'Efisiensi Anggaran Perpustakaan Digital vs Cetak di Daerah',
+    context:
+      'Sebuah kabupaten memiliki anggaran literasi tetap Rp300 juta per tahun. Ketika seluruh anggaran dibelikan lisensi e-book berlangganan tahunan, 42% siswa SD tidak mampu mengaksesnya di rumah karena berbagi satu ponsel orang tua. Ketika skema diubah menjadi 60% pengadaan buku bacaan bermutu di kelas dan 40% server baca luring di ruang komputer sekolah, frekuensi peminjaman aktif per siswa melonjak 2,8 kali lipat dalam enam bulan.',
+    question:
+      'Kesimpulan evaluasi alokasi sumber daya pendidikan manakah yang paling didukung oleh data kasus tersebut?',
+    correct:
+      'Proporsi investasi literasi harus mempertimbangkan kondisi kepemilikan gawai di rumah serta mengombinasikan buku fisik kelas dengan akses digital komunal di sekolah.',
+    distractors: [
+      'Buku cetak selalu gagal meningkatkan minat baca apabila anggaran sekolah di bawah Rp500 juta.',
+      'Berlangganan e-book penuh merupakan solusi tercepat bagi siswa SD yang belum memiliki ponsel pribadi.',
+      'Frekuensi peminjaman menurun jika komputer sekolah dilengkapi repositori bacaan luring.',
+      'Penggunaan ponsel bersama di rumah tidak memengaruhi keterbacaan materi digital siswa.',
+    ],
+    pembahasan:
+      'Ketimpangan kepemilikan gawai membuat model 100% e-book rumahan gagal menjangkau hampir separuh siswa; bauran buku fisik dan server komunal sekolah mengatasi hambatan akses tersebut.',
+  },
+  {
+    title: 'Dampak Pencahayaan Alami Ruang Kelas terhadap Konsentrasi Siang',
+    context:
+      'Studi arsitektur sekolah di 18 ruang kelas menunjukkan bahwa kelas berjendela luas dengan kisi peneduh anti-silau mencatat skor ketelitian tugas siang hari 19% lebih tinggi dan suhu ruangan 2,4°C lebih sejuk dibanding kelas tertutup ber-AC dengan lampu neon penuh tanpa ventilasi silang.',
+    question:
+      'Berdasarkan temuan tersebut, prinsip perancangan ruang belajar manakah yang paling tepat diprioritaskan pada rehabilitasi gedung sekolah?',
+    correct:
+      'Mengintegrasikan pencahayaan alami terkendali melalui kisi peneduh dan ventilasi silang untuk mendukung kenyamanan termal sekaligus ketelitian belajar.',
+    distractors: [
+      'Menutup seluruh jendela ruang kelas dengan dinding bata agar guru bebas menyalakan lampu neon siang hari.',
+      'Memasang kaca bening tanpa peneduh sehingga sinar matahari langsung memanaskan meja siswa.',
+      'Menghilangkan ventilasi udara di seluruh gedung karena AC otomatis menjamin ketelitian maksimal.',
+      'Menjadikan jam belajar siang hari sebagai jam kosong karena suhu ruangan tidak dapat dikendalikan.',
+    ],
+    pembahasan:
+      'Pencahayaan alami tanpa silau dan sirkulasi udara silang terbukti meningkatkan kenyamanan termal dan performa ketelitian dibanding ruang tertutup penuh.',
+  },
+  {
+    title: 'Evaluasi Insentif Bank Sampah Pelajar di Sekolah Menengah',
+    context:
+      'Program bank sampah yang awalnya memberi poin hadiah per kilogram botol plastik hanya diikuti 11% siswa selama semester ganjil. Setelah panitia OSIS mengubah mekanisme menjadi tabungan poin terintegrasi pengurangan iuran kegiatan studi lapangan serta menyediakan pemilah botol di tiap koridor, partisipasi melonjak menjadi 74% dan volume sampah residu berkurang separuhnya.',
+    question:
+      'Faktor perubahan desain program manakah yang paling menjelaskan lonjakan partisipasi siswa dari 11% menjadi 74%?',
+    correct:
+      'Penyelarasan insentif dengan kebutuhan finansial nyata siswa (potongan biaya kegiatan) disertai penurunan hambatan fisik berupa titik pemilahan yang mudah dijangkau.',
+    distractors: [
+      'Pemberian hukuman skorsing bagi siswa yang membuang botol plastik ke tempat sampah biasa.',
+      'Penggantian seluruh botol plastik kantin dengan kemasan kaca yang lebih berat dan mahal.',
+      'Penghapusan kegiatan studi lapangan agar siswa tidak perlu mengumpulkan tabungan poin.',
+      'Kewajiban membawa botol bekas dari rumah tetangga minimal lima kilogram setiap pekan.',
+    ],
+    pembahasan:
+      'Kombinasi insentif bernilai guna langsung (pengurangan biaya studi lapangan) dan kemudahan infrastruktur (pemilah di koridor) mengatasi masalah motivasi dan friksi perilaku.',
+  },
+  {
+    title: 'Bias Konfirmasi pada Penilaian Ulasan Produk Daring',
+    context:
+      'Survei perilaku konsumen muda menunjukkan bahwa 78% responden hanya membaca lima ulasan teratas berlabel "Paling Membantu" sebelum membeli perangkat belajar. Audit independen menemukan bahwa empat dari lima ulasan teratas pada banyak toko baru ditulis pada minggu peluncuran yang sama dengan kalimat seragam, sementara keluhan kerusakan baterai di bulan ketiga baru muncul pada halaman ulasan terbaru.',
+    question:
+      'Strategi literasi konsumen kritis manakah yang paling efektif untuk menghindari keputusan pembelian yang bias?',
+    correct:
+      'Menyortir ulasan berdasarkan waktu terbaru dan menelaah ulasan pemakaian jangka menengah (bintang 2–3) daripada hanya memercayai sorotan ulasan awal.',
+    distractors: [
+      'Selalu membeli produk yang memiliki minimal lima ulasan pujian seragam pada hari peluncuran pertama.',
+      'Mengabaikan seluruh ulasan pengguna yang melaporkan kendala daya tahan setelah pemakaian tiga bulan.',
+      'Hanya memeriksa foto kemasan toko tanpa membaca teks keluhan teknis di halaman lanjutan.',
+      'Memilih produk termurah secara acak karena seluruh ulasan daring pasti hasil rekayasa.',
+    ],
+    pembahasan:
+      'Ulasan awal rentan kampanye terkoordinasi dan tidak mencerminkan keawetan jangka menengah; memeriksa ulasan terbaru dan keluhan moderat mengurangi bias konfirmasi.',
+  },
+  {
+    title: 'Pelestarian Varietas Padi Lokal vs Monokultur Hibrida',
+    context:
+      'Desa Suka Makmur beralih menanam satu jenis padi hibrida seragam yang menaikkan panen awal 25%. Namun pada tahun keempat, serangan hama wereng cokelat melumpuhkan 85% lahan karena keseragaman genetik. Desa tetangga yang menyisihkan 30% lahannya untuk tiga varietas padi lokal berketahanan hama alami memang memiliki hasil rata-rata 8% lebih rendah saat tahun normal, tetapi tetap mampu panen 72% saat wabah menyerang.',
+    question:
+      'Jika merancang ketahanan pangan jangka panjang tingkat daerah (C6), kebijakan budi daya manakah yang paling rasional?',
+    correct:
+      'Menerapkan portofolio tanam beragam (kombinasi varietas unggul dengan kantong pelestarian varietas lokal tahan hama) sebagai penyangga risiko ekologis.',
+    distractors: [
+      'Mewajibkan seluruh petani di provinsi menanam satu galur genetik tunggal agar panen selalu seragam.',
+      'Melarang penelitian benih unggul dan mengembalikan seluruh lahan ke satu jenis padi liar saja.',
+      'Menghapus seluruh cadangan benih lokal karena hasilnya lebih rendah 8% pada tahun tanpa hama.',
+      'Mengimpor 100% kebutuhan beras daerah setiap kali terjadi serangan wereng musiman.',
+    ],
+    pembahasan:
+      'Diversifikasi varietas menyeimbangkan produktivitas dan ketahanan sistemik (resiliensi) terhadap guncangan biologis seperti ledakan hama pada lahan monokultur.',
+  },
+  {
+    title: 'Etika Kutipan Grafik Terpotong (Truncated Y-Axis) dalam Laporan Publik',
+    context:
+      'Sebuah laporan promosi lembaga bimbingan menampilkan grafik batang kelulusan ujian yang memotong sumbu vertikal sehingga dimulai dari angka 88% hingga 92%. Secara visual, batang lembaga tersebut (91,5%) tampak empat kali lebih tinggi dibanding rata-rata wilayah (89,0%), padahal selisih aktualnya hanya 2,5 poin persentase.',
+    question:
+      'Evaluasi integritas visual data manakah yang paling akurat terhadap penyajian grafik tersebut?',
+    correct:
+      'Grafik memicu ilusi optik perbedaan ekstrem akibat pemotongan sumbu Y (truncated axis); pembaca kritis harus memeriksa skala angka asli sebelum menarik kesimpulan dampak.',
+    distractors: [
+      'Selisih antara 91,5% dan 89,0% secara matematis memang berarti keunggulan empat kali lipat.',
+      'Pemotongan sumbu vertikal selalu membatalkan keakuratan angka persentase yang tercatat di tabel.',
+      'Grafik batang hanya sah digunakan apabila sumbu horizontal memuat nama bulan dalam satu tahun.',
+      'Pembaca tidak perlu melihat label angka sumbu selama tinggi batang terlihat jelas secara visual.',
+    ],
+    pembahasan:
+      'Memulai sumbu Y grafik batang tidak dari nol mendistorsi proporsi luas batang sehingga selisih kecil (2,5%) tampak seperti lonjakan 400%.',
+  },
+  {
+    title: 'Efek Jaringan Komunitas Membaca Lintas Generasi di Perpustakaan Daerah',
+    context:
+      'Perpustakaan kota memindahkan ruang baca anak ke lantai dasar dekat ruang tunggu lansia serta mengadakan program relawan pembaca cerita mingguan antar-generasi. Dalam setahun, kunjungan harian meningkat 62%, tingkat kesepian peserta lansia turun signifikan dalam survei kesehatan kota, dan kemampuan bercerita lisan anak usia dini meningkat terukur.',
+    question:
+      'Prinsip inovasi layanan publik manakah yang paling tergambar dari keberhasilan program tersebut?',
+    correct:
+      'Perancangan ruang bersama yang mempertemukan kebutuhan dua kelompok demografi berbeda mampu menciptakan manfaat sosial ganda dengan sumber daya ruang yang sama.',
+    distractors: [
+      'Memisahkan secara ketat lantai gedung berdasarkan usia selalu menghasilkan peningkatan kunjungan harian tertinggi.',
+      'Program relawan pembaca hanya dapat meningkatkan kemampuan matematika tanpa memengaruhi bahasa lisan anak.',
+      'Lansia tidak lagi membutuhkan layanan kesehatan kota setelah mengunjungi perpustakaan satu kali.',
+      'Penambahan rak buku baru tanpa program interaksi manusia otomatis menurunkan kesepian warga.',
+    ],
+    pembahasan:
+      'Desain lintas generasi mengubah fungsi fasilitas pasif menjadi simpul interaksi sosial timbal balik yang memberi nilai tambah bagi lansia maupun anak-anak.',
+  },
+  {
+    title: 'Dilema Pengaturan Jam Bermain Gawai vs Aktivitas Fisik Remaja',
+    context:
+      'Studi longitudinal pada 900 pelajar SMP menyimpulkan bahwa durasi layar rekreasi di atas 4 jam per hari berkorelasi dengan penurunan kebugaran kardiovaskular, namun hanya pada kelompok yang juga kurang tidur (<7 jam) dan tidak mengikuti klub olahraga. Sebaliknya, siswa pengguna gawai 3 jam/hari yang tetap berolahraga teratur 4 kali seminggu dan tidur cukup tidak menunjukkan penurunan performa akademik maupun fisik.',
+    question:
+      'Berdasarkan bukti studi longitudinal tersebut, rekomendasi kebijakan sekolah dan orang tua manakah yang paling proporsional?',
+    correct:
+      'Memprioritaskan pemenuhan jam tidur sehat serta aktivitas olahraga terstruktur sebagai jangkar harian, bukan sekadar melarang teknologi digital secara mutlak tanpa aktivitas pengganti.',
+    distractors: [
+      'Menyita seluruh perangkat komputer di laboratorium sekolah karena gawai pasti merusak nilai akademik semua siswa.',
+      'Menghapus pelajaran pendidikan jasmani agar siswa memiliki lebih banyak waktu menggunakan gawai di rumah.',
+      'Membiarkan siswa tidur di bawah 5 jam per malam asalkan tidak memainkan permainan papan tradisional.',
+      'Mewajibkan seluruh siswa menggunakan gawai minimal 5 jam sehari agar terbiasa dengan olahraga daring.',
+    ],
+    pembahasan:
+      'Studi menunjukkan dampak negatif terutama muncul saat gawai menggantikan tidur cukup dan aktivitas fisik (displacement hypothesis); menjaga jangkar tidur & olahraga mengeliminasi dampak buruk tersebut.',
+  },
+  {
+    title: 'Validitas Uji Coba Terkontrol Acak pada Metode Belajar Spaced Repetition',
+    context:
+      'Guru Biologi membagi 60 siswa secara acak menjadi dua kelompok setara: Kelompok A mengulang materi 4 jam sekaligus sehari sebelum ujian (cramming), sedangkan Kelompok B mengulang 30 menit terpisah dalam 8 hari (spaced repetition). Pada tes hari ujian, nilai rata-rata kedua kelompok hampir sama (84 vs 85), namun tiga minggu kemudian retensi Kelompok B mencapai 78% sedangkan Kelompok A anjlok menjadi 34%.',
+    question:
+      'Kesimpulan evaluasi metode belajar manakah yang paling tajam membedakan kedua strategi pada kasus tersebut?',
+    correct:
+      'Belajar kebut semalam hanya menciptakan ilusi penguasaan jangka pendek untuk tes keesokan hari, sedangkan pengulangan berjarak menghasilkan konsolidasi memori jangka panjang yang jauh lebih kokoh.',
+    distractors: [
+      'Metode cramming terbukti unggul karena menghemat total waktu belajar hingga tujuh hari penuh.',
+      'Kedua metode memberikan hasil penguasaan jangka panjang yang identik tiga minggu setelah ujian.',
+      'Pengulangan 30 menit selama 8 hari menyebabkan siswa lupa materi lebih cepat dibanding belajar 4 jam nonstop.',
+      'Nilai rata-rata 84 dan 85 membuktikan bahwa ujian lanjutan tiga minggu kemudian tidak ada gunanya.',
+    ],
+    pembahasan:
+      'Skor sesaat setelah ujian bisa menipu; pengukuran tertunda (3 minggu) mengungkap bahwa spaced repetition mempertahankan retensi jangka panjang lebih dari dua kali lipat.',
+  },
+  {
+    title: 'Pengelolaan Air Hujan Perkotaan: Sumur Resapan vs Saluran Beton Tertutup',
+    context:
+      'Kelurahan X melapisi seluruh selokan dengan beton kedap air agar aliran hujan cepat menuju sungai, yang justru menyebabkan banjir bandang di hilir saat puncak hujan serta kekeringan sumur warga di kemarau. Kelurahan Y mengombinasikan biopori halaman, taman hujan (rain garden), dan sumur resapan komunal sehingga limpasan permukaan turun 47% dan muka air tanah naik 1,2 meter dalam dua musim.',
+    question:
+      'Paradigma tata air perkotaan apakah yang dibuktikan oleh perbandingan Kelurahan X dan Y?',
+    correct:
+      'Mengelola air hujan dengan menampung dan meresapkannya di tempat jatuhnya (sponge design) lebih berkelanjutan dibanding sekadar membuangnya secepat mungkin melalui beton kedap.',
+    distractors: [
+      'Penutupan seluruh permukaan tanah dengan beton kedap adalah cara paling efektif mengisi cadangan air tanah.',
+      'Sumur resapan dan taman hujan hanya berfungsi pada musim kemarau panjang tanpa hujan.',
+      'Meningkatkan kecepatan aliran ke sungai selalu mencegah banjir di wilayah hilir saat curah hujan ekstrem.',
+      'Kenaikan muka air tanah 1,2 meter menandakan saluran kota mengalami penyumbatan parah.',
+    ],
+    pembahasan:
+      'Konsep kota spons (Kelurahan Y) memperlambat limpasan dan memulihkan cadangan air tanah, kebalikan dari pendekatan drainase konvensional berkecepatan tinggi yang memindahkan banjir ke hilir.',
+  },
 ];
 
+function createDefaultRandomInt(): (maxExclusive: number) => number {
+  return (maxExclusive: number) => {
+    if (maxExclusive <= 1) return 0;
+    return Math.floor(Math.random() * maxExclusive);
+  };
+}
+
+/**
+ * Mengacak urutan opsi jawaban A-E secara independen dan memperbarui kunciJawaban secara akurat.
+ */
+export function shuffleTkaQuestionOptions(
+  question: TkaBankQuestion,
+  randomInt: (maxExclusive: number) => number = createDefaultRandomInt()
+): TkaBankQuestion {
+  const keys: TkaOptionKey[] = ['A', 'B', 'C', 'D', 'E'];
+  const entries: Array<{ oldKey: TkaOptionKey; text: string }> = keys.map((k) => ({
+    oldKey: k,
+    text: question.opsi[k],
+  }));
+
+  // Fisher-Yates shuffle
+  for (let i = entries.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    const tmp = entries[i];
+    entries[i] = entries[j];
+    entries[j] = tmp;
+  }
+
+  const newOpsi = {} as Record<TkaOptionKey, string>;
+  let newKunci: TkaOptionKey = question.kunciJawaban;
+
+  keys.forEach((newKey, idx) => {
+    newOpsi[newKey] = entries[idx].text;
+    if (entries[idx].oldKey === question.kunciJawaban) {
+      newKunci = newKey;
+    }
+  });
+
+  return {
+    ...question,
+    opsi: newOpsi,
+    kunciJawaban: newKunci,
+  };
+}
+
 function buildParametricNumerasiQuestion(variantIndex: number, level: TkaDifficultyLevel): TkaBankQuestion {
-  const seed = variantIndex + 1;
+  const seed = Math.max(1, variantIndex + 1);
+  const templateIdx = seed % 3;
   const meta = NUMERIC_VARIANT_SEED_TOPICS[(level - 1) % 4];
 
   if (level === 1) {
-    const basePrice = 120000 + seed * 10000;
-    const discPct = 20;
-    const qty = 4;
-    const shipA = 24000;
-    const discountedUnit = (basePrice * (100 - discPct)) / 100;
-    const totalA = qty * discountedUnit + shipA;
-    const altUnit = basePrice - 22000;
-    const totalB = qty * altUnit; // free shipping
-    const cheaper = totalA < totalB ? 'Vendor A' : 'Vendor B';
-    const minTotal = Math.min(totalA, totalB);
-    const diff = Math.abs(totalA - totalB);
+    if (templateIdx === 0) {
+      const basePrice = 110000 + ((seed % 19) + 1) * 10000;
+      const discPct = [15, 20, 25][seed % 3];
+      const qty = 3 + (seed % 4);
+      const shipA = 18000 + (seed % 5) * 6000;
+      const discountedUnit = (basePrice * (100 - discPct)) / 100;
+      const totalA = qty * discountedUnit + shipA;
+      const altUnit = discountedUnit + 5000;
+      const totalB = qty * altUnit; // bebas ongkos kirim
+      const cheaper = totalA < totalB ? 'Vendor A' : 'Vendor B';
+      const minTotal = Math.min(totalA, totalB);
+      const diff = Math.abs(totalA - totalB);
 
+      return {
+        id: `TKA-NUM-VAR-L1-${seed}`,
+        domain: 'NUMERASI',
+        level: 1,
+        cognitive: 'C4',
+        topik: meta.topik,
+        indikatorHots: meta.indikator,
+        stimulusTitle: `Perbandingan Penawaran Pengadaan ${qty} Set Alat Praktik #${seed}`,
+        stimulusPassage: [
+          `Sekolah akan membeli ${qty} set alat praktik laboratorium. Vendor A menawarkan harga satuan Rp${basePrice.toLocaleString('id-ID')} dengan diskon ${discPct}% per set ditambah ongkos kirim tetap Rp${shipA.toLocaleString('id-ID')}. Vendor B menawarkan harga Rp${altUnit.toLocaleString('id-ID')} per set tanpa diskon lagi tetapi bebas ongkos kirim.`,
+        ],
+        pertanyaan:
+          'Vendor manakah yang menghasilkan total biaya lebih hemat dan berapakah selisih biayanya?',
+        opsi: {
+          A: `${cheaper} dengan total Rp${minTotal.toLocaleString('id-ID')} (hemat Rp${diff.toLocaleString('id-ID')}).`,
+          B: `${cheaper === 'Vendor A' ? 'Vendor B' : 'Vendor A'} dengan total Rp${minTotal.toLocaleString('id-ID')} (hemat Rp${(diff + 12000).toLocaleString('id-ID')}).`,
+          C: `${cheaper} dengan total Rp${(minTotal + 10000).toLocaleString('id-ID')} (hemat Rp${(diff + 8000).toLocaleString('id-ID')}).`,
+          D: `Kedua vendor menghasilkan biaya identik sebesar Rp${totalB.toLocaleString('id-ID')}.`,
+          E: `${cheaper} dengan total Rp${minTotal.toLocaleString('id-ID')} (hemat Rp${(diff + 24000).toLocaleString('id-ID')}).`,
+        },
+        kunciJawaban: 'A',
+        pembahasan: `Total Vendor A = ${qty} × Rp${discountedUnit.toLocaleString('id-ID')} + Rp${shipA.toLocaleString('id-ID')} = Rp${totalA.toLocaleString('id-ID')}. Total Vendor B = ${qty} × Rp${altUnit.toLocaleString('id-ID')} = Rp${totalB.toLocaleString('id-ID')}. Lebih hemat ${cheaper} dengan total Rp${minTotal.toLocaleString('id-ID')} dan selisih Rp${diff.toLocaleString('id-ID')}.`,
+      };
+    }
+
+    if (templateIdx === 1) {
+      const k = 3 + (seed % 5);
+      const solute = 2 * k;
+      const water = 3 * k;
+      const initialVol = solute + water; // ratio 2:3
+      const addedSolute = water - solute; // brings to 1:1
+      return {
+        id: `TKA-NUM-VAR-L1-${seed}`,
+        domain: 'NUMERASI',
+        level: 1,
+        cognitive: 'C4',
+        topik: 'Rasio & Pencampuran Larutan Sains',
+        indikatorHots: 'Menentukan tambahan zat terlarut untuk mencapai rasio konsentrasi target.',
+        stimulusTitle: `Racikan Larutan Nutrisi Hidroponik #${seed}`,
+        stimulusPassage: [
+          `Kelompok riset siswa membuat ${initialVol} liter campuran nutrisi cair dan air dengan perbandingan volume nutrisi terhadap air tepat 2 : 3. Untuk fase pertumbuhan baru, perbandingan nutrisi terhadap air harus diubah menjadi 1 : 1 tanpa membuang campuran yang sudah ada.`,
+        ],
+        pertanyaan:
+          'Berapa liter konsentrat nutrisi murni yang wajib ditambahkan ke dalam tangki campuran?',
+        opsi: {
+          A: `${addedSolute} liter`,
+          B: `${addedSolute + 2} liter`,
+          C: `${Math.max(1, addedSolute - 2)} liter`,
+          D: `${addedSolute + 4} liter`,
+          E: `${solute} liter`,
+        },
+        kunciJawaban: 'A',
+        pembahasan: `Total awal ${initialVol} liter dengan rasio 2 : 3 menghasilkan nutrisi = ${solute} L dan air = ${water} L. Agar rasio menjadi 1 : 1 dengan volume air tetap ${water} L, volume nutrisi harus menjadi ${water} L sehingga perlu tambahan ${water} - ${solute} = ${addedSolute} liter.`,
+      };
+    }
+
+    const baseKwh = 320 + (seed % 11) * 20;
+    const growthA = 40 + (seed % 4) * 10;
+    const growthB = growthA + 40;
+    const tariff = 1500;
+    const extraBill = (growthB - growthA) * tariff;
     return {
       id: `TKA-NUM-VAR-L1-${seed}`,
       domain: 'NUMERASI',
       level: 1,
       cognitive: 'C4',
-      topik: meta.topik,
-      indikatorHots: meta.indikator,
-      stimulusTitle: `Perbandingan Penawaran Pengadaan ${qty} Set Alat Praktik #${seed}`,
+      topik: 'Analisis Selisih Laju Perubahan & Tarif Energi',
+      indikatorHots: 'Menghitung selisih peningkatan konsumsi energi dan dampak biayanya.',
+      stimulusTitle: `Audit Pemakaian Listrik Dua Gedung Sekolah #${seed}`,
       stimulusPassage: [
-        `Sekolah akan membeli ${qty} set alat praktik laboratorium. Vendor A menawarkan harga satuan Rp${basePrice.toLocaleString('id-ID')} dengan diskon ${discPct}% per set ditambah ongkos kirim tetap Rp${shipA.toLocaleString('id-ID')}. Vendor B menawarkan harga Rp${altUnit.toLocaleString('id-ID')} per set tanpa diskon lagi tetapi bebas ongkos kirim.`,
+        `Pada bulan pertama, Gedung A dan Gedung B sama-sama memakai ${baseKwh} kWh listrik. Pada bulan kedua, pemakaian Gedung A naik ${growthA} kWh sedangkan Gedung B naik ${growthB} kWh. Tarif listrik sekolah adalah Rp${tariff.toLocaleString('id-ID')} per kWh.`,
       ],
       pertanyaan:
-        'Vendor manakah yang menghasilkan total biaya lebih hemat dan berapakah selisih biayanya?',
+        'Berapakah selisih kenaikan tagihan listrik antara Gedung B dan Gedung A pada bulan kedua?',
       opsi: {
-        A: `${cheaper} dengan total Rp${minTotal.toLocaleString('id-ID')} (hemat Rp${diff.toLocaleString('id-ID')}).`,
-        B: `${cheaper === 'Vendor A' ? 'Vendor B' : 'Vendor A'} dengan total Rp${minTotal.toLocaleString('id-ID')} (hemat Rp${(diff + 12000).toLocaleString('id-ID')}).`,
-        C: `${cheaper} dengan total Rp${(minTotal + 10000).toLocaleString('id-ID')} (hemat Rp${(diff + 8000).toLocaleString('id-ID')}).`,
-        D: `Kedua vendor menghasilkan biaya identik sebesar Rp${totalB.toLocaleString('id-ID')}.`,
-        E: `${cheaper} dengan total Rp${minTotal.toLocaleString('id-ID')} (hemat Rp${(diff + 24000).toLocaleString('id-ID')}).`,
+        A: `Rp${extraBill.toLocaleString('id-ID')}`,
+        B: `Rp${(extraBill + 15000).toLocaleString('id-ID')}`,
+        C: `Rp${(extraBill + 30000).toLocaleString('id-ID')}`,
+        D: `Rp${Math.max(15000, extraBill - 15000).toLocaleString('id-ID')}`,
+        E: `Rp${(growthB * tariff).toLocaleString('id-ID')}`,
       },
       kunciJawaban: 'A',
-      pembahasan: `Total Vendor A = ${qty} × Rp${discountedUnit.toLocaleString('id-ID')} + Rp${shipA.toLocaleString('id-ID')} = Rp${totalA.toLocaleString('id-ID')}. Total Vendor B = ${qty} × Rp${altUnit.toLocaleString('id-ID')} = Rp${totalB.toLocaleString('id-ID')}. Lebih hemat ${cheaper} dengan total Rp${minTotal.toLocaleString('id-ID')} dan selisih Rp${diff.toLocaleString('id-ID')}.`,
+      pembahasan: `Selisih kenaikan pemakaian = ${growthB} - ${growthA} = ${growthB - growthA} kWh. Selisih kenaikan biaya = ${growthB - growthA} × Rp${tariff.toLocaleString('id-ID')} = Rp${extraBill.toLocaleString('id-ID')}.`,
     };
   }
 
   if (level === 2) {
-    const rateA = 6 + (seed % 3) * 2; // pages/hour or items/hour
-    const rateB = rateA + 4;
-    const totalTasks = (rateA + rateB) * 3 + rateA; // A works 4h, B works 3h (starts 1h later)
-    const unitProfit = 15000 + seed * 1000;
-    const bonusThreshold = totalTasks * unitProfit;
+    if (templateIdx === 0) {
+      const rateA = 6 + (seed % 5) * 2;
+      const rateB = rateA + 4;
+      const hoursTogether = 2 + (seed % 3); // 2, 3, or 4 hours
+      const totalTasks = (rateA + rateB) * hoursTogether + rateA; // A starts 1h earlier
+      const unitProfit = 14000 + (seed % 7) * 2000;
+      const bonusThreshold = totalTasks * unitProfit;
+      const finishHour = 9 + hoursTogether;
 
+      return {
+        id: `TKA-NUM-VAR-L2-${seed}`,
+        domain: 'NUMERASI',
+        level: 2,
+        cognitive: 'C5',
+        topik: meta.topik,
+        indikatorHots: meta.indikator,
+        stimulusTitle: `Kolaborasi Penyuntingan Modul Cetak Sesi #${seed}`,
+        stimulusPassage: [
+          `Editor A mampu menyunting rata-rata ${rateA} modul per jam, sedangkan Editor B mampu menyunting ${rateB} modul per jam. Editor A mulai bekerja pukul 08.00 WIB sendirian. Pada pukul 09.00 WIB, Editor B bergabung membantu secara paralel tanpa istirahat hingga total ${totalTasks} modul rampung.`,
+        ],
+        pertanyaan: `Pada pukul berapakah seluruh ${totalTasks} modul selesai disunting dan berapa nilai honorarium total jika tarifnya Rp${unitProfit.toLocaleString('id-ID')} per modul?`,
+        opsi: {
+          A: `Pukul ${String(finishHour - 1).padStart(2, '0')}.30 WIB dengan total honor Rp${(bonusThreshold - 20000).toLocaleString('id-ID')}.`,
+          B: `Pukul ${String(finishHour).padStart(2, '0')}.00 WIB dengan total honor Rp${bonusThreshold.toLocaleString('id-ID')}.`,
+          C: `Pukul ${String(finishHour).padStart(2, '0')}.30 WIB dengan total honor Rp${bonusThreshold.toLocaleString('id-ID')}.`,
+          D: `Pukul ${String(finishHour - 1).padStart(2, '0')}.00 WIB dengan total honor Rp${(bonusThreshold + 30000).toLocaleString('id-ID')}.`,
+          E: `Pukul ${String(finishHour + 1).padStart(2, '0')}.00 WIB dengan total honor Rp${bonusThreshold.toLocaleString('id-ID')}.`,
+        },
+        kunciJawaban: 'B',
+        pembahasan: `Pada pukul 08.00–09.00 (1 jam), A menyelesaikan ${rateA} modul. Sisa = ${totalTasks - rateA} modul dikerjakan bersama dengan laju gabungan ${rateA + rateB} modul/jam sehingga butuh ${hoursTogether} jam sejak 09.00, selesai pukul ${String(finishHour).padStart(2, '0')}.00 WIB. Total honor = ${totalTasks} × Rp${unitProfit.toLocaleString('id-ID')} = Rp${bonusThreshold.toLocaleString('id-ID')}.`,
+      };
+    }
+
+    if (templateIdx === 1) {
+      const n1 = 18 + (seed % 4) * 4;
+      const n2 = 6 + (seed % 3) * 2;
+      const mean1 = 72 + (seed % 5) * 2;
+      const mean2 = mean1 + 10;
+      const totalN = n1 + n2;
+      const combinedMean = (n1 * mean1 + n2 * mean2) / totalN;
+      const formattedMean = Number.isInteger(combinedMean)
+        ? `${combinedMean},0`
+        : combinedMean.toFixed(2).replace('.', ',');
+
+      return {
+        id: `TKA-NUM-VAR-L2-${seed}`,
+        domain: 'NUMERASI',
+        level: 2,
+        cognitive: 'C5',
+        topik: 'Statistika Rata-Rata Gabungan & Sifat Median',
+        indikatorHots: 'Menghitung rata-rata terbobot serta mengevaluasi determinasi median gabungan.',
+        stimulusTitle: `Rekap Nilai Ujian Utama dan Susulan #${seed}`,
+        stimulusPassage: [
+          `Gelombang utama diikuti ${n1} siswa dengan nilai rata-rata ${mean1}. Gelombang susulan diikuti ${n2} siswa dengan nilai rata-rata ${mean2}.`,
+        ],
+        pertanyaan:
+          'Berapakah nilai rata-rata gabungan seluruh peserta tersebut, dan apakah median gabungan pasti sama dengan rata-rata dua median kelompok?',
+        opsi: {
+          A: `Rata-rata gabungan ${formattedMean}; median gabungan TIDAK dapat ditentukan hanya dari median masing-masing kelompok.`,
+          B: `Rata-rata gabungan ${formattedMean}; median gabungan PASTI sama dengan rata-rata dua median kelompok.`,
+          C: `Rata-rata gabungan ${((mean1 + mean2) / 2).toFixed(1).replace('.', ',')}; median gabungan PASTI lebih besar dari ${mean2}.`,
+          D: `Rata-rata gabungan ${(combinedMean + 2).toFixed(2).replace('.', ',')}; median gabungan selalu sama dengan mean.`,
+          E: `Rata-rata gabungan ${formattedMean}; median gabungan PASTI tepat ${mean1}.`,
+        },
+        kunciJawaban: 'A',
+        pembahasan: `Rata-rata gabungan = ((${n1} × ${mean1}) + (${n2} × ${mean2})) / (${n1} + ${n2}) = ${(n1 * mean1 + n2 * mean2).toLocaleString('id-ID')} / ${totalN} = ${formattedMean}. Median gabungan bergantung pada urutan seluruh data individu, bukan rata-rata dua median.`,
+      };
+    }
+
+    const vP = 50 + (seed % 4) * 10;
+    const vQ = 70 + (seed % 3) * 10;
+    const tMeetAfter8 = 1 + (seed % 2) * 0.5; // 1 jam (09.00) atau 1.5 jam (09.30)
+    const distP = vP * (1 + tMeetAfter8);
+    const distQ = vQ * tMeetAfter8;
+    const totalDist = distP + distQ;
+    const meetTimeStr = tMeetAfter8 === 1 ? '09.00 WIB' : '09.30 WIB';
     return {
       id: `TKA-NUM-VAR-L2-${seed}`,
       domain: 'NUMERASI',
       level: 2,
-      cognitive: 'C5',
-      topik: meta.topik,
-      indikatorHots: meta.indikator,
-      stimulusTitle: `Kolaborasi Penyuntingan Modul Cetak Sesi #${seed}`,
+      cognitive: 'C4',
+      topik: 'Kinematika Jarak & Waktu Berpapasan',
+      indikatorHots: 'Menganalisis gerak dua kendaraan dengan selisih waktu keberangkatan.',
+      stimulusTitle: `Rute Pengiriman Paket Antar-Kota #${seed}`,
       stimulusPassage: [
-        `Editor A mampu menyunting rata-rata ${rateA} modul per jam, sedangkan Editor B mampu menyunting ${rateB} modul per jam. Editor A mulai bekerja pukul 08.00 WIB sendirian. Pada pukul 09.00 WIB, Editor B bergabung membantu secara paralel tanpa istirahat hingga total ${totalTasks} modul rampung.`,
+        `Kota A dan Kota B berjarak ${totalDist} km. Kendaraan P berangkat dari Kota A menuju Kota B pukul 07.00 WIB dengan kecepatan konstan ${vP} km/jam. Kendaraan Q berangkat dari Kota B menuju Kota A pukul 08.00 WIB melewati jalan yang sama dengan kecepatan konstan ${vQ} km/jam.`,
       ],
       pertanyaan:
-        `Pada pukul berapakah seluruh ${totalTasks} modul selesai disunting dan berapa nilai honorarium total jika tarifnya Rp${unitProfit.toLocaleString('id-ID')} per modul?`,
+        'Pada pukul berapakah kedua kendaraan berpapasan dan berapa jarak titik berpapasan tersebut dari Kota A?',
       opsi: {
-        A: `Pukul 11.00 WIB dengan total honor Rp${(bonusThreshold - 30000).toLocaleString('id-ID')}.`,
-        B: `Pukul 12.00 WIB dengan total honor Rp${bonusThreshold.toLocaleString('id-ID')}.`,
-        C: `Pukul 12.30 WIB dengan total honor Rp${bonusThreshold.toLocaleString('id-ID')}.`,
-        D: `Pukul 11.30 WIB dengan total honor Rp${(bonusThreshold + 45000).toLocaleString('id-ID')}.`,
-        E: `Pukul 13.00 WIB dengan total honor Rp${bonusThreshold.toLocaleString('id-ID')}.`,
+        A: `Pukul ${meetTimeStr} pada jarak ${distP} km dari Kota A.`,
+        B: `Pukul ${meetTimeStr} pada jarak ${distQ} km dari Kota A.`,
+        C: `Pukul 10.00 WIB pada jarak ${distP + 20} km dari Kota A.`,
+        D: `Pukul 08.45 WIB pada jarak ${Math.max(40, distP - 15)} km dari Kota A.`,
+        E: `Pukul 09.15 WIB pada jarak ${distP + 10} km dari Kota A.`,
       },
-      kunciJawaban: 'B',
-      pembahasan: `Pada pukul 08.00–09.00 (1 jam), A menyelesaikan ${rateA} modul. Sisa = ${totalTasks - rateA} modul dikerjakan bersama dengan laju gabungan ${rateA + rateB} modul/jam sehingga butuh (${totalTasks - rateA}) / (${rateA + rateB}) = 3 jam sejak 09.00, selesai pukul 12.00 WIB. Total honor = ${totalTasks} × Rp${unitProfit.toLocaleString('id-ID')} = Rp${bonusThreshold.toLocaleString('id-ID')}.`,
+      kunciJawaban: 'A',
+      pembahasan: `Pukul 07.00–08.00 kendaraan P sudah menempuh ${vP} km. Sisa jarak = ${totalDist - vP} km ditempuh bersama dengan kecepatan total ${vP + vQ} km/jam sehingga butuh (${totalDist - vP}) / (${vP + vQ}) = ${tMeetAfter8} jam setelah 08.00 WIB, yaitu pukul ${meetTimeStr}. Jarak dari Kota A = ${vP} × ${1 + tMeetAfter8} = ${distP} km.`,
     };
   }
 
   if (level === 3) {
-    const budget = 1000000 + seed * 200000;
-    const unitCost = 25000;
-    const sellPrice = 40000;
-    const bulkDiscountPrice = 36000;
-    const q = Math.floor(budget / unitCost);
-    const half = Math.floor(q / 2);
-    const rem = q - half;
-    const revenue = half * sellPrice + rem * bulkDiscountPrice;
-    const netProfit = revenue - q * unitCost;
+    if (templateIdx === 0) {
+      const budget = 1000000 + ((seed % 12) + 1) * 200000;
+      const unitCost = 25000;
+      const sellPrice = 40000;
+      const bulkDiscountPrice = 36000;
+      const q = Math.floor(budget / unitCost);
+      const half = Math.floor(q / 2);
+      const rem = q - half;
+      const revenue = half * sellPrice + rem * bulkDiscountPrice;
+      const netProfit = revenue - q * unitCost;
 
+      return {
+        id: `TKA-NUM-VAR-L3-${seed}`,
+        domain: 'NUMERASI',
+        level: 3,
+        cognitive: 'C5',
+        topik: meta.topik,
+        indikatorHots: meta.indikator,
+        stimulusTitle: `Strategi Penjualan Bertingkat Koperasi Siswa #${seed}`,
+        stimulusPassage: [
+          `Koperasi mengalokasikan modal tepat Rp${budget.toLocaleString('id-ID')} untuk membeli paket soal seharga Rp${unitCost.toLocaleString('id-ID')} per eksemplar. Separuh stok (${half} eksemplar) terjual di harga eceran Rp${sellPrice.toLocaleString('id-ID')}, sementara sisanya (${rem} eksemplar) dijual kolektif dengan harga Rp${bulkDiscountPrice.toLocaleString('id-ID')} per eksemplar.`,
+        ],
+        pertanyaan:
+          'Berapakah persentase margin laba bersih terhadap modal awal setelah seluruh stok habis terjual?',
+        opsi: {
+          A: '48,0%',
+          B: '52,0%',
+          C: '56,0%',
+          D: '60,0%',
+          E: '44,0%',
+        },
+        kunciJawaban: 'B',
+        pembahasan: `Total unit q = ${q}. Total pendapatan = (${half} × 40.000) + (${rem} × 36.000) = Rp${revenue.toLocaleString('id-ID')}. Laba bersih = Rp${netProfit.toLocaleString('id-ID')}. Rata-rata harga jual = Rp38.000 sehingga persentase laba = (38.000 - 25.000) / 25.000 = 52,0%.`,
+      };
+    }
+
+    if (templateIdx === 1) {
+      const l = 3 + (seed % 4);
+      const p = 2 * l;
+      const t = 4 + (seed % 3);
+      const areaTotal = p * l + 2 * (p + l) * t;
+      const vol = p * l * t;
+      return {
+        id: `TKA-NUM-VAR-L3-${seed}`,
+        domain: 'NUMERASI',
+        level: 3,
+        cognitive: 'C5',
+        topik: 'Optimasi Geometri Bangun Ruang Terbuka',
+        indikatorHots: 'Menentukan tinggi dan volume maksimum bak terbuka dalam batas luas bahan.',
+        stimulusTitle: `Desain Bak Penampung Air Hujan Terbuka #${seed}`,
+        stimulusPassage: [
+          `Sebuah bak penampung air berbentuk balok tanpa tutup memiliki panjang alas dua kali lebarnya (p = 2l). Jika lebar alas ditetapkan ${l} meter dan luas total pelapis dinding dalam serta dasar bak tepat ${areaTotal} m²,`,
+        ],
+        pertanyaan:
+          'Berapakah tinggi bak (t) serta kapasitas volume maksimum air yang dapat ditampung?',
+        opsi: {
+          A: `t = ${t} m dengan volume ${vol} m³`,
+          B: `t = ${t + 1} m dengan volume ${p * l * (t + 1)} m³`,
+          C: `t = ${Math.max(1, t - 1)} m dengan volume ${p * l * Math.max(1, t - 1)} m³`,
+          D: `t = ${t} m dengan volume ${vol + p * l} m³`,
+          E: `t = ${t + 0.5} m dengan volume ${Math.round(p * l * (t + 0.5))} m³`,
+        },
+        kunciJawaban: 'A',
+        pembahasan: `Dengan l = ${l} m maka p = ${p} m. Luas alas = ${p * l} m². Luas 4 dinding = 2(${p} + ${l})t = ${2 * (p + l)}t. Persamaan: ${p * l} + ${2 * (p + l)}t = ${areaTotal} -> t = ${t} m. Volume = ${p} × ${l} × ${t} = ${vol} m³.`,
+      };
+    }
+
+    const fixCost = 900000 + (seed % 5) * 300000;
+    const varCost = 20000;
+    const sell = 35000;
+    const margin = sell - varCost; // 15000
+    const targetProfit = 600000 + (seed % 3) * 150000;
+    const minUnits = Math.ceil((fixCost + targetProfit) / margin);
     return {
       id: `TKA-NUM-VAR-L3-${seed}`,
       domain: 'NUMERASI',
       level: 3,
       cognitive: 'C5',
-      topik: meta.topik,
-      indikatorHots: meta.indikator,
-      stimulusTitle: `Strategi Penjualan Bertingkat Koperasi Siswa #${seed}`,
+      topik: 'Analisis Titik Impas & Target Laba Bersih',
+      indikatorHots: 'Menganalisis fungsi biaya dan jumlah penjualan minimal untuk mencapai target laba.',
+      stimulusTitle: `Perencanaan Produksi Buku Modul OSIS #${seed}`,
       stimulusPassage: [
-        `Koperasi mengalokasikan modal tepat Rp${budget.toLocaleString('id-ID')} untuk membeli paket soal seharga Rp${unitCost.toLocaleString('id-ID')} per eksemplar. Separuh stok (${half} eksemplar) terjual di harga eceran Rp${sellPrice.toLocaleString('id-ID')}, sementara sisanya (${rem} eksemplar) dijual kolektif dengan harga Rp${bulkDiscountPrice.toLocaleString('id-ID')} per eksemplar.`,
+        `Panitia mencetak buku modul dengan biaya tetap Rp${fixCost.toLocaleString('id-ID')} dan biaya cetak variabel Rp${varCost.toLocaleString('id-ID')} per eksemplar. Harga jual ditetapkan Rp${sell.toLocaleString('id-ID')} per eksemplar.`,
       ],
-      pertanyaan:
-        'Berapakah persentase margin laba bersih terhadap modal awal setelah seluruh stok habis terjual?',
+      pertanyaan: `Berapa minimal eksemplar yang harus terjual agar panitia meraih keuntungan bersih tepat Rp${targetProfit.toLocaleString('id-ID')}?`,
       opsi: {
-        A: '48,0%',
-        B: '52,0%',
-        C: '56,0%',
-        D: '60,0%',
-        E: '44,0%',
+        A: `${minUnits} eksemplar`,
+        B: `${minUnits + 10} eksemplar`,
+        C: `${Math.max(10, minUnits - 10)} eksemplar`,
+        D: `${minUnits + 20} eksemplar`,
+        E: `${Math.max(10, minUnits - 20)} eksemplar`,
       },
-      kunciJawaban: 'B',
-      pembahasan: `Total unit q = ${q}. Total pendapatan = (${half} × 40.000) + (${rem} × 36.000) = Rp${revenue.toLocaleString('id-ID')}. Laba bersih = Rp${netProfit.toLocaleString('id-ID')}. Karena modal = Rp${(q * unitCost).toLocaleString('id-ID')}, rata-rata harga jual = (40.000 + 36.000)/2 = Rp38.000, sehingga persentase laba = (38.000 - 25.000) / 25.000 = 13/25 = 52,0%.`,
+      kunciJawaban: 'A',
+      pembahasan: `Margin kontribusi = ${sell.toLocaleString('id-ID')} - ${varCost.toLocaleString('id-ID')} = Rp${margin.toLocaleString('id-ID')}. Jumlah minimal = (${fixCost.toLocaleString('id-ID')} + ${targetProfit.toLocaleString('id-ID')}) / ${margin.toLocaleString('id-ID')} = ${minUnits} eksemplar.`,
     };
   }
 
-  // Level 4 parametric C6 optimization
-  const capPerNode = 15 + seed * 3;
-  const peakRequests = capPerNode * 4 + 12;
-  const minNodes = Math.ceil(peakRequests / capPerNode); // always 5
-  const costPerNode = 450000;
-  const totalBudget = minNodes * costPerNode;
+  // Level 4 parametric C6 optimization (3 distinct templates)
+  if (templateIdx === 0) {
+    const capPerNode = 15 + ((seed % 9) + 1) * 3;
+    const peakRequests = capPerNode * 4 + 12;
+    const minNodes = Math.ceil(peakRequests / capPerNode); // always 5
+    const costPerNode = 450000;
+    const totalBudget = minNodes * costPerNode;
 
+    return {
+      id: `TKA-NUM-VAR-L4-${seed}`,
+      domain: 'NUMERASI',
+      level: 4,
+      cognitive: 'C6',
+      topik: meta.topik,
+      indikatorHots: meta.indikator,
+      stimulusTitle: `Perancangan Klaster Server Ujian Serentak #${seed}`,
+      stimulusPassage: [
+        `Setiap simpul server cadangan mampu melayani maksimum ${capPerNode} peserta aktif per detik dengan biaya sewa Rp${costPerNode.toLocaleString('id-ID')} per sesi. Pada pukul 08.05 WIB, lonjakan permintaan mencapai ${peakRequests} peserta aktif sekaligus. Arsitek sistem wajib menjamin beban tiap simpul tidak melampaui 100% kapasitas dengan biaya sewa seminimal mungkin.`,
+      ],
+      pertanyaan:
+        'Berapa jumlah minimal simpul server yang harus diaktifkan beserta total biaya sewanya, dan berapa kapasitas cadangan (headroom) tersisa pada sistem tersebut?',
+      opsi: {
+        A: `4 simpul · Rp${(4 * costPerNode).toLocaleString('id-ID')} · headroom 0 peserta`,
+        B: `${minNodes} simpul · Rp${totalBudget.toLocaleString('id-ID')} · headroom ${minNodes * capPerNode - peakRequests} peserta`,
+        C: `${minNodes + 1} simpul · Rp${((minNodes + 1) * costPerNode).toLocaleString('id-ID')} · headroom ${capPerNode} peserta`,
+        D: `${minNodes} simpul · Rp${totalBudget.toLocaleString('id-ID')} · headroom 12 peserta`,
+        E: `4 simpul · Rp${totalBudget.toLocaleString('id-ID')} · headroom 8 peserta`,
+      },
+      kunciJawaban: 'B',
+      pembahasan: `Karena ${peakRequests} / ${capPerNode} = ${(peakRequests / capPerNode).toFixed(2)}, diperlukan pembulatan ke atas yaitu ${minNodes} simpul agar tidak melebihi kapasitas 100%. Total kapasitas = ${minNodes * capPerNode}, sehingga headroom = ${minNodes * capPerNode} - ${peakRequests} = ${minNodes * capPerNode - peakRequests} peserta dengan biaya Rp${totalBudget.toLocaleString('id-ID')}.`,
+    };
+  }
+
+  if (templateIdx === 1) {
+    // Program Linear C6
+    const xOpt = 4 + (seed % 3);
+    const yOpt = 3 + (seed % 2);
+    const maxTime = 2 * xOpt + 4 * yOpt;
+    const maxBudgetK = 300 * xOpt + 200 * yOpt;
+    const scoreX = 50;
+    const scoreY = 60;
+    const maxScore = scoreX * xOpt + scoreY * yOpt;
+    return {
+      id: `TKA-NUM-VAR-L4-${seed}`,
+      domain: 'NUMERASI',
+      level: 4,
+      cognitive: 'C6',
+      topik: 'Program Linear & Optimasi Kendala Ganda',
+      indikatorHots: 'Merancang kombinasi variabel bulat optimal dengan dua pertidaksamaan kendala.',
+      stimulusTitle: `Optimasi Produksi Purwarupa Tim Riset #${seed}`,
+      stimulusPassage: [
+        `Sebuah tim riset memiliki batas waktu maksimal ${maxTime} jam teknisi dan anggaran Rp${(maxBudgetK * 1000).toLocaleString('id-ID')}. Satu unit Sensor (x) memerlukan 2 jam dan biaya Rp300.000 bernilai ${scoreX} poin juri. Satu unit Aktuator (y) memerlukan 4 jam dan biaya Rp200.000 bernilai ${scoreY} poin juri.`,
+      ],
+      pertanyaan:
+        'Kombinasi (x, y) non-negatif manakah yang memenuhi seluruh kendala dan menghasilkan skor juri MAKSIMUM?',
+      opsi: {
+        A: `(x = ${xOpt}, y = ${yOpt}) dengan skor maksimum ${maxScore} poin`,
+        B: `(x = ${xOpt + 1}, y = ${Math.max(1, yOpt - 1)}) dengan skor ${scoreX * (xOpt + 1) + scoreY * Math.max(1, yOpt - 1)} poin`,
+        C: `(x = ${Math.max(1, xOpt - 2)}, y = ${yOpt + 1}) dengan skor ${scoreX * Math.max(1, xOpt - 2) + scoreY * (yOpt + 1)} poin`,
+        D: `(x = ${xOpt}, y = ${yOpt + 1}) dengan skor ${maxScore + scoreY} poin`,
+        E: `(x = 0, y = ${Math.floor(maxTime / 4)}) dengan skor ${scoreY * Math.floor(maxTime / 4)} poin`,
+      },
+      kunciJawaban: 'A',
+      pembahasan: `Titik potong kendala 2x + 4y = ${maxTime} dan 3x + 2y = ${maxBudgetK / 100} menghasilkan tepat x = ${xOpt}, y = ${yOpt}. Pada titik sudut layak tersebut, waktu = ${maxTime} jam, biaya = Rp${(maxBudgetK * 1000).toLocaleString('id-ID')}, dan skor maksimum = ${scoreX}(${xOpt}) + ${scoreY}(${yOpt}) = ${maxScore} poin.`,
+    };
+  }
+
+  // C6 Penalty expected-value calibration
+  const reward = 4 + (seed % 3); // 4, 5, or 6
+  const targetExpected = -(0.2 * (1 + (seed % 2))); // -0.2 or -0.4
+  const penalty = (0.2 * reward - targetExpected) / 0.8;
+  const penaltyStr = penalty.toFixed(2).replace('.', ',');
   return {
     id: `TKA-NUM-VAR-L4-${seed}`,
     domain: 'NUMERASI',
     level: 4,
     cognitive: 'C6',
-    topik: meta.topik,
-    indikatorHots: meta.indikator,
-    stimulusTitle: `Perancangan Klaster Server Ujian Serentak #${seed}`,
+    topik: 'Rekayasa Nilai Harapan (Expected Value)',
+    indikatorHots: 'Merancang parameter penalti objektif dalam sistem penilaian tes 5 opsi.',
+    stimulusTitle: `Kalibrasi Rubrik Penalti Tes Pilihan Ganda #${seed}`,
     stimulusPassage: [
-      `Setiap simpul server cadangan mampu melayani maksimum ${capPerNode} peserta aktif per detik dengan biaya sewa Rp${costPerNode.toLocaleString('id-ID')} per sesi. Pada pukul 08.05 WIB, lonjakan permintaan mencapai ${peakRequests} peserta aktif sekaligus. Arsitek sistem wajib menjamin beban tiap simpul tidak melampaui 100% kapasitas dengan biaya sewa seminimal mungkin.`,
+      `Pada tes objektif 5 pilihan (A–E), setiap jawaban benar memperoleh +${reward} poin dan jawaban kosong memperoleh 0 poin. Panitia ingin menetapkan pengurangan p poin untuk setiap jawaban salah agar tebakan acak murni memiliki nilai harapan (expected value) tepat ${targetExpected.toFixed(1).replace('.', ',')} poin per soal.`,
     ],
     pertanyaan:
-      'Berapa jumlah minimal simpul server yang harus diaktifkan beserta total biaya sewanya, dan berapa kapasitas cadangan (headroom) tersisa pada sistem tersebut?',
+      'Berapa besar penalti p yang harus ditetapkan agar target nilai harapan tersebut terpenuhi?',
     opsi: {
-      A: `4 simpul · Rp${(4 * costPerNode).toLocaleString('id-ID')} · headroom 0 peserta`,
-      B: `${minNodes} simpul · Rp${totalBudget.toLocaleString('id-ID')} · headroom ${minNodes * capPerNode - peakRequests} peserta`,
-      C: `${minNodes + 1} simpul · Rp${((minNodes + 1) * costPerNode).toLocaleString('id-ID')} · headroom ${capPerNode} peserta`,
-      D: `${minNodes} simpul · Rp${totalBudget.toLocaleString('id-ID')} · headroom 12 peserta`,
-      E: `4 simpul · Rp${totalBudget.toLocaleString('id-ID')} · headroom 8 peserta`,
+      A: `p = ${penaltyStr} poin`,
+      B: `p = ${(penalty + 0.25).toFixed(2).replace('.', ',')} poin`,
+      C: `p = ${Math.max(0.25, penalty - 0.25).toFixed(2).replace('.', ',')} poin`,
+      D: `p = ${(penalty + 0.5).toFixed(2).replace('.', ',')} poin`,
+      E: `p = ${(penalty * 0.8).toFixed(2).replace('.', ',')} poin`,
     },
-    kunciJawaban: 'B',
-    pembahasan: `Karena ${peakRequests} / ${capPerNode} = ${(peakRequests / capPerNode).toFixed(2)}, diperlukan pembulatan ke atas yaitu ${minNodes} simpul agar tidak melebihi kapasitas 100%. Total kapasitas = ${minNodes * capPerNode}, sehingga headroom = ${minNodes * capPerNode} - ${peakRequests} = ${minNodes * capPerNode - peakRequests} peserta dengan biaya Rp${totalBudget.toLocaleString('id-ID')}.`,
+    kunciJawaban: 'A',
+    pembahasan: `Untuk 5 pilihan acak, P(benar) = 0,2 dan P(salah) = 0,8. Persamaan nilai harapan: 0,2(${reward}) + 0,8(-p) = ${targetExpected.toFixed(1)} -> ${(0.2 * reward).toFixed(1)} - 0,8p = ${targetExpected.toFixed(1)} -> p = ${penaltyStr} poin.`,
   };
 }
 
-function buildParametricLiterasiQuestion(variantIndex: number, level: TkaDifficultyLevel): TkaBankQuestion {
-  const cs = LITERACY_VARIANT_CASE_STUDIES[variantIndex % LITERACY_VARIANT_CASE_STUDIES.length];
+function buildParametricLiterasiQuestion(
+  variantIndex: number,
+  level: TkaDifficultyLevel,
+  randomInt: (maxExclusive: number) => number = createDefaultRandomInt()
+): { question: TkaBankQuestion; baseKey: string } {
+  const csIdx = Math.abs(variantIndex) % LITERACY_VARIANT_CASE_STUDIES.length;
+  const cs = LITERACY_VARIANT_CASE_STUDIES[csIdx];
   const cog: TkaCognitiveLevel = level <= 2 ? 'C4' : level === 3 ? 'C5' : 'C6';
-  const rotatedIndex = variantIndex % 5;
   const keys: TkaOptionKey[] = ['A', 'B', 'C', 'D', 'E'];
-  const correctKey = keys[rotatedIndex];
 
   const pool = [...cs.distractors];
-  const opsiObj = {} as Record<TkaOptionKey, string>;
-  let dIdx = 0;
-  for (const k of keys) {
-    if (k === correctKey) {
-      opsiObj[k] = cs.correct;
-    } else {
-      opsiObj[k] = pool[dIdx++];
-    }
-  }
+  const rawOpsi: Record<TkaOptionKey, string> = {
+    A: cs.correct,
+    B: pool[0],
+    C: pool[1],
+    D: pool[2],
+    E: pool[3],
+  };
+  void keys;
 
-  return {
+  const baseQuestion: TkaBankQuestion = {
     id: `TKA-LIT-VAR-L${level}-${variantIndex + 1}`,
     domain: 'LITERASI',
     level,
     cognitive: cog,
     topik: 'Evaluasi Teks Kebijakan & Bukti Empiris',
     indikatorHots: `Menganalisis dan menyintesis bukti argumen pada tingkat kesulitan Level ${level} (${cog}).`,
-    stimulusTitle: `${cs.title} (Studi Kasus #${variantIndex + 1})`,
+    stimulusTitle: `${cs.title} (Paket #${variantIndex + 1})`,
     stimulusPassage: [cs.context],
     pertanyaan: cs.question,
-    opsi: opsiObj,
-    kunciJawaban: correctKey,
+    opsi: rawOpsi,
+    kunciJawaban: 'A',
     pembahasan: cs.pembahasan,
+  };
+
+  return {
+    question: shuffleTkaQuestionOptions(baseQuestion, randomInt),
+    baseKey: `LIT-CASE-${csIdx}`,
   };
 }
 
 /**
- * Mengambil soal HOTS unik berdasarkan domain & tingkat kesulitan target.
- * Jika stok bank statis pada (domain, level) sudah terpakai semua dalam sesi yang sama,
- * otomatis membangkitkan soal varian parametrik yang belum pernah muncul agar 40 soal tetap 100% unik.
+ * Mengambil soal HOTS secara ACAK (randomized) yang unik berdasarkan domain & tingkat kesulitan target.
+ * - Tidak pernah mengembalikan ID yang sudah ada di `usedQuestionIds` (gabungan sesi aktif, riwayat peserta keluar-masuk, & soal milik teman di ruang yang sama).
+ * - Mengutamakan variasi topik/studi kasus yang belum dipakai di `excludedBaseKeys` agar teman sekamar dan peserta yang keluar-masuk tidak mendapat teks/angka yang sama.
+ * - Mengacak urutan opsi jawaban A–E untuk setiap soal yang diterbitkan.
  */
 export function selectUniqueTkaQuestion(params: {
   domain: TkaDomain;
   targetLevel: TkaDifficultyLevel;
   usedQuestionIds: Set<string>;
   variantCounter: number;
+  excludedBaseKeys?: Set<string>;
+  randomInt?: (maxExclusive: number) => number;
 }): TkaBankQuestion {
+  const randomInt = params.randomInt ?? createDefaultRandomInt();
+
+  // 1. Cari soal terkurasi pada (domain, targetLevel) yang belum pernah dipakai di sesi / riwayat / ruang teman
   const exactPool = TKA_QUESTION_BANK.filter(
-    (q) => q.domain === params.domain && q.level === params.targetLevel && !params.usedQuestionIds.has(q.id)
+    (q) =>
+      q.domain === params.domain &&
+      q.level === params.targetLevel &&
+      !params.usedQuestionIds.has(q.id)
   );
   if (exactPool.length > 0) {
-    return exactPool[0];
+    const picked = exactPool[randomInt(exactPool.length)];
+    return shuffleTkaQuestionOptions(picked, randomInt);
   }
 
-  // Try deterministic parametric variant at exact target level + domain
-  for (let offset = 0; offset < 32; offset++) {
-    const candidate =
-      params.domain === 'NUMERASI'
-        ? buildParametricNumerasiQuestion(params.variantCounter + offset, params.targetLevel)
-        : buildParametricLiterasiQuestion(params.variantCounter + offset, params.targetLevel);
-    if (!params.usedQuestionIds.has(candidate.id)) {
-      return candidate;
+  // 2. Bangkitkan soal varian parametrik ACAK pada tepat targetLevel & domain
+  // Untuk Literasi, utamakan studi kasus yang belum pernah muncul di `excludedBaseKeys` terlebih dahulu.
+  if (params.domain === 'LITERASI') {
+    const totalCases = LITERACY_VARIANT_CASE_STUDIES.length;
+    const allCaseIndices = Array.from({ length: totalCases }, (_, i) => i);
+    const unseenCaseIndices = params.excludedBaseKeys
+      ? allCaseIndices.filter((idx) => !params.excludedBaseKeys!.has(`LIT-CASE-${idx}`))
+      : allCaseIndices;
+    const preferredIndices = unseenCaseIndices.length > 0 ? unseenCaseIndices : allCaseIndices;
+
+    // Pilih acak indeks studi kasus yang diprioritaskan lalu geser siklusnya dengan seed acak agar ID unik
+    const pickedCaseIdx = preferredIndices[randomInt(preferredIndices.length)];
+    const randomCycle = randomInt(500);
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const candidateSeed = (params.variantCounter + randomCycle + attempt) * totalCases + pickedCaseIdx;
+      const built = buildParametricLiterasiQuestion(candidateSeed, params.targetLevel, randomInt);
+      if (!params.usedQuestionIds.has(built.question.id)) {
+        return built.question;
+      }
+    }
+  } else {
+    // Numerasi: pilih template acak (0..2) dan seed acak untuk memastikan angka & konteks berbeda dari teman maupun sesi lama
+    const randomOffset = randomInt(9000) + 1;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const candidateSeed = params.variantCounter + randomOffset + attempt;
+      const candidate = buildParametricNumerasiQuestion(candidateSeed, params.targetLevel);
+      if (!params.usedQuestionIds.has(candidate.id)) {
+        return shuffleTkaQuestionOptions(candidate, randomInt);
+      }
     }
   }
 
-  // Fallback nearest level in same domain from curated bank
-  const nearest = TKA_QUESTION_BANK.filter(
-    (q) => q.domain === params.domain && !params.usedQuestionIds.has(q.id)
-  ).sort((a, b) => Math.abs(a.level - params.targetLevel) - Math.abs(b.level - params.targetLevel));
+  // 3. Fallback acak dijamin unik pada level & domain target
+  const fallbackSeed =
+    params.variantCounter + 10000 + randomInt(50000);
+  const finalCandidate =
+    params.domain === 'NUMERASI'
+      ? buildParametricNumerasiQuestion(fallbackSeed, params.targetLevel)
+      : buildParametricLiterasiQuestion(fallbackSeed, params.targetLevel, randomInt).question;
 
-  if (nearest.length > 0) {
-    return nearest[0];
-  }
+  return shuffleTkaQuestionOptions(finalCandidate, randomInt);
+}
 
-  // Guaranteed unique parametric fallback
-  return params.domain === 'NUMERASI'
-    ? buildParametricNumerasiQuestion(params.variantCounter + 100, params.targetLevel)
-    : buildParametricLiterasiQuestion(params.variantCounter + 100, params.targetLevel);
+export function extractTkaBaseKey(questionId: string): string | null {
+  const match = /^TKA-LIT-VAR-L\d+-(\d+)$/i.exec(String(questionId ?? '').trim());
+  if (!match) return null;
+  const seedPlusOne = Number(match[1]);
+  if (!Number.isFinite(seedPlusOne) || seedPlusOne < 1) return null;
+  const idx = (seedPlusOne - 1) % LITERACY_VARIANT_CASE_STUDIES.length;
+  return `LIT-CASE-${idx}`;
 }
 
 export function stripTkaAnswerKeys(question: TkaBankQuestion, nomorSoal: number): TkaClientQuestion {

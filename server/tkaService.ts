@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  extractTkaBaseKey,
   selectUniqueTkaQuestion,
   stripTkaAnswerKeys,
   TKA_DURATION_SECONDS,
@@ -53,6 +54,8 @@ export interface TkaExamSessionState {
   terminatedByViolation: boolean;
   terminatedByExaminer: boolean;
   terminationReason?: string;
+  deviceId?: string;
+  clientExcludedIds?: string[];
 }
 
 export interface TkaDomainPerformance {
@@ -195,9 +198,175 @@ export interface TkaRoomParticipantMonitorEntry {
 const MEMORY_TKA_SESSIONS = new Map<string, TkaExamSessionState>();
 const MEMORY_TKA_ROOMS = new Map<string, TkaExaminerRoomStored>();
 const MEMORY_TKA_ROOM_MONITORS = new Map<string, Record<string, TkaRoomParticipantMonitorEntry>>();
+const MEMORY_TKA_ROOM_USED_QUESTIONS = new Map<string, Record<string, number>>();
+const MEMORY_TKA_PARTICIPANT_HISTORY = new Map<string, Record<string, number>>();
 const MAX_TKA_VIOLATIONS = 3;
 const DEFAULT_ROOM_CODE = 'UMUM';
 const EXAMINER_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const ROOM_USED_TTL_MS = 24 * 60 * 60 * 1000;
+const PARTICIPANT_HISTORY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function serverRandomInt(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  return crypto.randomInt(0, maxExclusive);
+}
+
+function normalizeNisnKey(nisn: string): string {
+  return nisn
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '');
+}
+
+function normalizeDeviceIdKey(raw: unknown): string {
+  return String(raw ?? '')
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, '')
+    .slice(0, 64);
+}
+
+function sanitizeClientExcludeIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const cleaned: string[] = [];
+  for (const item of raw) {
+    const s = String(item ?? '').trim();
+    if (/^TKA-[A-Z0-9-]+$/i.test(s) && s.length <= 64) {
+      cleaned.push(s);
+    }
+    if (cleaned.length >= 250) break;
+  }
+  return cleaned;
+}
+
+function pruneTimestampMap(
+  record: Record<string, number>,
+  nowMs: number,
+  ttlMs: number,
+  maxEntries: number
+): Record<string, number> {
+  const entries = Object.entries(record).filter(
+    ([id, ts]) => Boolean(id) && typeof ts === 'number' && nowMs - ts <= ttlMs
+  );
+  if (entries.length > maxEntries) {
+    entries.sort((a, b) => b[1] - a[1]);
+    entries.length = maxEntries;
+  }
+  return Object.fromEntries(entries);
+}
+
+async function loadRoomUsedQuestionMap(
+  roomCode: string,
+  env: NodeJS.ProcessEnv,
+  nowMs = Date.now()
+): Promise<Record<string, number>> {
+  let map = MEMORY_TKA_ROOM_USED_QUESTIONS.get(roomCode);
+  if (!map) {
+    const fromKv = (await kvGetJson(`tka_room_used_q:${roomCode}`, env).catch(() => null)) as
+      | Record<string, number>
+      | null;
+    map = fromKv && typeof fromKv === 'object' ? { ...fromKv } : {};
+  }
+  const pruned = pruneTimestampMap(map, nowMs, ROOM_USED_TTL_MS, 2000);
+  MEMORY_TKA_ROOM_USED_QUESTIONS.set(roomCode, pruned);
+  return pruned;
+}
+
+async function loadParticipantHistoryMap(
+  historyKey: string,
+  env: NodeJS.ProcessEnv,
+  nowMs = Date.now()
+): Promise<Record<string, number>> {
+  if (!historyKey) return {};
+  let map = MEMORY_TKA_PARTICIPANT_HISTORY.get(historyKey);
+  if (!map) {
+    const fromKv = (await kvGetJson(`tka_user_qhist:${historyKey}`, env).catch(() => null)) as
+      | Record<string, number>
+      | null;
+    map = fromKv && typeof fromKv === 'object' ? { ...fromKv } : {};
+  }
+  const pruned = pruneTimestampMap(map, nowMs, PARTICIPANT_HISTORY_TTL_MS, 500);
+  MEMORY_TKA_PARTICIPANT_HISTORY.set(historyKey, pruned);
+  return pruned;
+}
+
+async function collectTkaExclusionContext(params: {
+  roomCode: string;
+  nisn: string;
+  deviceId?: string;
+  sessionQuestions?: TkaSessionStoredQuestion[];
+  clientExcludedIds?: string[];
+  env: NodeJS.ProcessEnv;
+  nowMs?: number;
+}): Promise<{ usedQuestionIds: Set<string>; excludedBaseKeys: Set<string> }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const nisnKey = normalizeNisnKey(params.nisn);
+  const devKey = normalizeDeviceIdKey(params.deviceId);
+
+  const [roomMap, nisnMap, devMap] = await Promise.all([
+    loadRoomUsedQuestionMap(params.roomCode, params.env, nowMs),
+    nisnKey ? loadParticipantHistoryMap(`nisn:${nisnKey}`, params.env, nowMs) : Promise.resolve({}),
+    devKey ? loadParticipantHistoryMap(`dev:${devKey}`, params.env, nowMs) : Promise.resolve({}),
+  ]);
+
+  const usedQuestionIds = new Set<string>();
+  const excludedBaseKeys = new Set<string>();
+
+  const register = (id: string) => {
+    if (!id) return;
+    usedQuestionIds.add(id);
+    const baseKey = extractTkaBaseKey(id);
+    if (baseKey) excludedBaseKeys.add(baseKey);
+  };
+
+  for (const id of Object.keys(roomMap)) register(id);
+  for (const id of Object.keys(nisnMap)) register(id);
+  for (const id of Object.keys(devMap)) register(id);
+  for (const id of params.clientExcludedIds ?? []) register(id);
+  for (const q of params.sessionQuestions ?? []) register(q.id);
+
+  return { usedQuestionIds, excludedBaseKeys };
+}
+
+async function recordServedTkaQuestion(params: {
+  roomCode: string;
+  nisn: string;
+  deviceId?: string;
+  questionId: string;
+  env: NodeJS.ProcessEnv;
+  nowMs?: number;
+}): Promise<void> {
+  const nowMs = params.nowMs ?? Date.now();
+  const roomMap = await loadRoomUsedQuestionMap(params.roomCode, params.env, nowMs);
+  roomMap[params.questionId] = nowMs;
+  const prunedRoom = pruneTimestampMap(roomMap, nowMs, ROOM_USED_TTL_MS, 2000);
+  MEMORY_TKA_ROOM_USED_QUESTIONS.set(params.roomCode, prunedRoom);
+
+  const writes: Array<Promise<unknown>> = [
+    kvSetJson(`tka_room_used_q:${params.roomCode}`, prunedRoom).catch(() => {}),
+  ];
+
+  const nisnKey = normalizeNisnKey(params.nisn);
+  if (nisnKey) {
+    const key = `nisn:${nisnKey}`;
+    const uMap = await loadParticipantHistoryMap(key, params.env, nowMs);
+    uMap[params.questionId] = nowMs;
+    const prunedUser = pruneTimestampMap(uMap, nowMs, PARTICIPANT_HISTORY_TTL_MS, 500);
+    MEMORY_TKA_PARTICIPANT_HISTORY.set(key, prunedUser);
+    writes.push(kvSetJson(`tka_user_qhist:${key}`, prunedUser).catch(() => {}));
+  }
+
+  const devKey = normalizeDeviceIdKey(params.deviceId);
+  if (devKey) {
+    const key = `dev:${devKey}`;
+    const dMap = await loadParticipantHistoryMap(key, params.env, nowMs);
+    dMap[params.questionId] = nowMs;
+    const prunedDev = pruneTimestampMap(dMap, nowMs, PARTICIPANT_HISTORY_TTL_MS, 500);
+    MEMORY_TKA_PARTICIPANT_HISTORY.set(key, prunedDev);
+    writes.push(kvSetJson(`tka_user_qhist:${key}`, prunedDev).catch(() => {}));
+  }
+
+  await Promise.all(writes);
+}
 
 function getTkaSigningSecret(env: NodeJS.ProcessEnv): string {
   const raw =
@@ -470,6 +639,8 @@ export async function startTkaExamSession(
   const asalSekolah = String(input.asalSekolah ?? '').trim() || 'Sekolah Peserta SIPADU';
   const jenjang = normalizeJenjang(input.jenjang);
   const roomCode = normalizeRoomCode(input.roomCode ?? input.kodeRuang, true);
+  const deviceId = normalizeDeviceIdKey(input.deviceId);
+  const clientExcludedIds = sanitizeClientExcludeIds(input.excludeQuestionIds);
 
   if (namaMurid.length < 2) {
     throw new FriendlyApiError(
@@ -494,19 +665,40 @@ export async function startTkaExamSession(
     .toString('hex')
     .toUpperCase()}`;
 
-  // Ujian TKA Adaptif selalu dimulai dari Level 2 (Menengah C4-C5)
+  // Kumpulkan seluruh soal milik teman sekamar + soal yang pernah dilihat peserta ini (bila keluar-masuk)
+  const { usedQuestionIds, excludedBaseKeys } = await collectTkaExclusionContext({
+    roomCode,
+    nisn,
+    deviceId,
+    clientExcludedIds,
+    env,
+    nowMs,
+  });
+
+  // Ujian TKA Adaptif selalu dimulai dari Level 2 (Menengah C4-C5), namun soal & opsi dipilih ACAK unik
   const initialLevel: TkaDifficultyLevel = 2;
   const firstQuestion = selectUniqueTkaQuestion({
     domain: domainForSlot(1),
     targetLevel: initialLevel,
-    usedQuestionIds: new Set<string>(),
-    variantCounter: 0,
+    usedQuestionIds,
+    excludedBaseKeys,
+    variantCounter: serverRandomInt(500),
+    randomInt: serverRandomInt,
   });
 
   const storedQ1: TkaSessionStoredQuestion = {
     ...firstQuestion,
     nomorSoal: 1,
   };
+
+  await recordServedTkaQuestion({
+    roomCode,
+    nisn,
+    deviceId,
+    questionId: firstQuestion.id,
+    env,
+    nowMs,
+  });
 
   const nowIso = new Date(nowMs).toISOString();
   const session: TkaExamSessionState = {
@@ -531,6 +723,8 @@ export async function startTkaExamSession(
     violationLogs: [],
     terminatedByViolation: false,
     terminatedByExaminer: false,
+    deviceId: deviceId || undefined,
+    clientExcludedIds: clientExcludedIds.length > 0 ? clientExcludedIds : undefined,
   };
 
   const snapshotToken = await saveTkaSessionState(session, env);
@@ -665,15 +859,32 @@ export async function submitTkaAnswerAndAdvance(
       session.highestLevelReached = nextLevel;
     }
 
-    const usedIds = new Set(session.questions.map((q) => q.id));
+    const { usedQuestionIds, excludedBaseKeys } = await collectTkaExclusionContext({
+      roomCode: session.roomCode,
+      nisn: session.nisn,
+      deviceId: session.deviceId,
+      sessionQuestions: session.questions,
+      clientExcludedIds: session.clientExcludedIds,
+      env,
+    });
     const nextNomor = frontierNomor + 1;
     const nextBankQ = selectUniqueTkaQuestion({
       domain: domainForSlot(nextNomor),
       targetLevel: nextLevel,
-      usedQuestionIds: usedIds,
-      variantCounter: session.variantCounter,
+      usedQuestionIds,
+      excludedBaseKeys,
+      variantCounter: session.variantCounter + serverRandomInt(100),
+      randomInt: serverRandomInt,
     });
     session.variantCounter += 1;
+
+    await recordServedTkaQuestion({
+      roomCode: session.roomCode,
+      nisn: session.nisn,
+      deviceId: session.deviceId,
+      questionId: nextBankQ.id,
+      env,
+    });
 
     session.questions.push({
       ...nextBankQ,
@@ -1053,7 +1264,7 @@ export async function finishTkaExamSession(
     session.status = 'COMPLETED';
   }
 
-  // Lengkapi slot 40 soal untuk konsistensi perhitungan bobot maksimal ujian (tetapi TIDAK membocorkan kunci/pembahasan soal yang tak terjawab)
+  // Lengkapi slot 40 soal untuk konsistensi perhitungan bobot maksimal ujian (tetapi TIDAK membocorkan kunci/pembahasan soal yang tak terjawab, dan tidak mengotori histori soal yang belum pernah dilihat)
   const usedIds = new Set(session.questions.map((q) => q.id));
   while (session.questions.length < TKA_TOTAL_QUESTIONS) {
     const nextNomor = session.questions.length + 1;
@@ -1062,6 +1273,7 @@ export async function finishTkaExamSession(
       targetLevel: session.currentLevel,
       usedQuestionIds: usedIds,
       variantCounter: session.variantCounter,
+      randomInt: serverRandomInt,
     });
     usedIds.add(filler.id);
     session.variantCounter += 1;

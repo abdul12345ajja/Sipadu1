@@ -59,6 +59,55 @@ function formatCountdown(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const TKA_DEVICE_ID_STORAGE_KEY = 'sipadu_tka_device_id_v1';
+const TKA_SEEN_QIDS_STORAGE_KEY = 'sipadu_tka_seen_qids_v1';
+
+function getOrCreateTkaDeviceId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const existing = window.localStorage.getItem(TKA_DEVICE_ID_STORAGE_KEY);
+    if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) {
+      return existing;
+    }
+    const generated = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(TKA_DEVICE_ID_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return '';
+  }
+}
+
+function loadSeenTkaQuestionIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(TKA_SEEN_QIDS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((x) => String(x ?? '').trim())
+      .filter((x) => x.length > 0)
+      .slice(-250);
+  } catch {
+    return [];
+  }
+}
+
+function recordSeenTkaQuestionIds(questions: TkaClientQuestion[]): void {
+  if (typeof window === 'undefined' || !Array.isArray(questions) || questions.length === 0) return;
+  try {
+    const current = loadSeenTkaQuestionIds();
+    const merged = new Set<string>(current);
+    for (const q of questions) {
+      if (q?.id) merged.add(q.id);
+    }
+    const bounded = Array.from(merged).slice(-250);
+    window.localStorage.setItem(TKA_SEEN_QIDS_STORAGE_KEY, JSON.stringify(bounded));
+  } catch {
+    // Ignore localStorage quota/private mode errors
+  }
+}
+
 export const TkaExamView: React.FC<TkaExamViewProps> = ({
   onBackToPortal,
   onOpenExaminerRoom,
@@ -265,6 +314,8 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           roomCode: roomCode.trim() || undefined,
           jenjang,
           asalSekolah: asalSekolah.trim() || 'Sekolah Peserta SIPADU',
+          deviceId: getOrCreateTkaDeviceId() || undefined,
+          excludeQuestionIds: loadSeenTkaQuestionIds(),
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -285,6 +336,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
         throw new Error(json.error || 'Gagal memulai sesi Ujian TKA.');
       }
 
+      recordSeenTkaQuestionIds(json.data.questions);
       setSessionId(json.data.sessionId);
       setSnapshotToken(json.data.snapshotToken);
       setActiveRoomCode(json.data.roomCode || 'UMUM');
@@ -374,6 +426,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
         return;
       }
 
+      recordSeenTkaQuestionIds(json.data.questions);
       setSnapshotToken(json.data.snapshotToken);
       setQuestions(json.data.questions);
       setAnswers(json.data.answers);
@@ -582,6 +635,8 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                   <span>Standar Pengawasan Exam Browser (Anti-Kecurangan)</span>
                 </p>
                 <ul className="space-y-1.5 text-slate-200 leading-relaxed">
+                  <li>· Sistem acak per peserta: soal &amp; posisi opsi A–E diacak sehingga berbeda dari teman sekamar.</li>
+                  <li>· Otomatis anti-ulang: jika keluar lalu masuk kembali, sistem langsung memberi paket soal baru.</li>
                   <li>· Wajib mode Layar Penuh (ESC mengunci layar dan mencatat pelanggaran).</li>
                   <li>· Deteksi pindah tab, Alt+Tab, dan split-screen (batas toleransi 3 kali).</li>
                   <li>· Blokir klik kanan, seleksi teks, F12/Inspect Element, serta PrintScreen.</li>
