@@ -45,6 +45,8 @@ import {
 } from './components/SampleDocumentPreviewModal.tsx';
 import { SiteFooter, type FooterTargetPath } from './components/SiteFooter.tsx';
 import { SkbCatSimulatorView } from './components/SkbCatSimulatorView.tsx';
+import { TkaExamView } from './components/TkaExamView.tsx';
+import { TkaExaminerRoomView } from './components/TkaExaminerRoomView.tsx';
 import { TokenValidationModal } from './components/TokenValidationModal.tsx';
 import { ArrowLeft } from 'lucide-react';
 import {
@@ -148,6 +150,8 @@ export default function App() {
     | 'sipadu'
     | 'cpns'
     | 'skb'
+    | 'tka'
+    | 'tka-penguji'
     | 'admin-token'
     | 'ruang-admin'
     | 'paket'
@@ -168,6 +172,8 @@ export default function App() {
 
     if (pathname.startsWith('/ruang-admin')) return { route: 'ruang-admin' };
     if (pathname.startsWith('/admin-token')) return { route: 'admin-token' };
+    if (pathname.startsWith('/tka/penguji')) return { route: 'tka-penguji' };
+    if (pathname.startsWith('/tka')) return { route: 'tka' };
     if (pathname.startsWith('/skb')) return { route: 'skb' };
     if (pathname.startsWith('/cpns')) return { route: 'cpns' };
     if (pathname.startsWith('/invoice/')) {
@@ -262,10 +268,14 @@ export default function App() {
             ? '/ruang-admin'
             : nextRoute === 'admin-token'
               ? '/admin-token'
-              : nextRoute === 'skb'
-                ? '/skb'
-                : nextRoute === 'cpns'
-                  ? '/cpns'
+              : nextRoute === 'tka-penguji'
+                ? '/tka/penguji'
+                : nextRoute === 'tka'
+                  ? '/tka'
+                  : nextRoute === 'skb'
+                    ? '/skb'
+                    : nextRoute === 'cpns'
+                      ? '/cpns'
                   : nextRoute === 'paket'
                     ? '/paket'
                     : nextRoute === 'checkout'
@@ -830,6 +840,23 @@ export default function App() {
         />
       ) : portalRoute === 'admin-token' ? (
         <AdminTokenPage onBackToPortal={() => navigatePortal('portal')} />
+      ) : portalRoute === 'tka-penguji' ? (
+        <TkaExaminerRoomView
+          onBackToPortal={() => navigatePortal('portal')}
+          onOpenParticipantRoom={(code) => {
+            navigatePortal(
+              'tka',
+              code ? { targetPath: `/tka?ruang=${encodeURIComponent(code)}` } : undefined
+            );
+          }}
+          onNavigatePath={handleNavigateFooterPath}
+        />
+      ) : portalRoute === 'tka' ? (
+        <TkaExamView
+          onBackToPortal={() => navigatePortal('portal')}
+          onOpenExaminerRoom={() => navigatePortal('tka-penguji')}
+          onNavigatePath={handleNavigateFooterPath}
+        />
       ) : portalRoute === 'skb' ? (
         <SkbCatSimulatorView
           onBackToPortal={() => navigatePortal('portal')}
@@ -936,6 +963,8 @@ export default function App() {
           }}
           onOpenCpns={() => navigatePortal('cpns')}
           onOpenSkb={() => navigatePortal('skb')}
+          onOpenTka={() => navigatePortal('tka')}
+          onOpenTkaExaminer={() => navigatePortal('tka-penguji')}
           onOpenCatalog={() => navigatePortal('paket')}
           onNavigatePath={handleNavigateFooterPath}
           onOpenTokenValidation={() => setTokenValidationOpen(true)}

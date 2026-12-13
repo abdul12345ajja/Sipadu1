@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   ArrowRight,
+  BarChart3,
   BookOpenCheck,
   Building2,
   CheckCircle2,
   Eye,
   GraduationCap,
   KeyRound,
+  ShieldCheck,
   Target,
 } from 'lucide-react';
 import {
@@ -24,6 +26,8 @@ interface PublicLandingPageProps {
   onOpenAuth: (mode: 'register' | 'login') => void;
   onOpenCpns: () => void;
   onOpenSkb?: () => void;
+  onOpenTka?: () => void;
+  onOpenTkaExaminer?: () => void;
   onOpenCatalog?: () => void;
   onNavigatePath?: (path: FooterTargetPath, hash?: string) => void;
   onOpenTokenValidation: () => void;
@@ -38,6 +42,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onOpenAuth,
   onOpenCpns,
   onOpenSkb,
+  onOpenTka,
+  onOpenTkaExaminer,
   onOpenCatalog,
   onNavigatePath,
   onOpenTokenValidation,
@@ -67,7 +73,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
           <nav
             aria-label="Navigasi cepat portal terpadu SIPADU"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-4 lg:gap-5 text-xs lg:text-sm font-medium text-slate-600"
           >
             <button
               type="button"
@@ -81,21 +87,30 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               onClick={onEnterSipadu}
               className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Perangkat Ajar &amp; Sekolah
+              Perangkat Ajar
             </button>
             <button
               type="button"
               onClick={onOpenCpns}
               className="hover:text-[#059669] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Try Out CAT CPNS
+              CAT CPNS
             </button>
+            {onOpenTka && (
+              <button
+                type="button"
+                onClick={onOpenTka}
+                className="font-bold text-[#1D4ED8] hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                Ujian TKA
+              </button>
+            )}
             <button
               type="button"
               onClick={handleGoCatalog}
               className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Katalog Paket &amp; Harga
+              Paket &amp; Harga
             </button>
             <button
               type="button"
@@ -153,6 +168,16 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
           {/* Mobile Quick Switch Bar */}
           <div className="flex md:hidden flex-wrap items-center gap-2">
+            {onOpenTka && (
+              <button
+                type="button"
+                onClick={onOpenTka}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-[#1D4ED8] rounded-lg"
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Ujian TKA (/tka)</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleGoCatalog}
@@ -318,7 +343,16 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>Akses Simulasi SKD + SKB Adaptif</span>
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {onOpenTka && (
+                      <button
+                        type="button"
+                        onClick={onOpenTka}
+                        className="font-bold text-[#0B192C] hover:underline"
+                      >
+                        Ujian TKA Adaptif (/tka) →
+                      </button>
+                    )}
                     {onOpenSkb && (
                       <button
                         type="button"
@@ -340,6 +374,66 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </div>
             </article>
           </div>
+
+          {/* FEATURED MODULE CARD: UJIAN TKA ADAPTIF (TES KEMAMPUAN AKADEMIK) */}
+          {onOpenTka && (
+            <article className="rounded-2xl bg-white text-slate-900 border-2 border-[#1D4ED8]/35 p-6 sm:p-7 shadow-[0_18px_42px_-20px_rgba(29,78,216,0.22)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-3 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center shrink-0">
+                    <BarChart3 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+                      Modul Baru · SD/MI, SMP/MTs, SMA/SMK/MA
+                    </p>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0B192C]">
+                      UJIAN TKA ADAPTIF — TES KEMAMPUAN AKADEMIK (40 SOAL HOTS)
+                    </h2>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Simulasi asesmen <strong>Numerasi &amp; Literasi</strong> berbasis level kognitif{' '}
+                  <strong>C4–C6 (HOTS)</strong> dengan mesin adaptif otomatis (mulai Level 2, naik
+                  jika benar hingga Level 4, turun jika salah), pengawasan layar penuh ketat
+                  anti-tab-switch &amp; anti-screenshot, serta rapor skor berbobot murid.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-700 font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
+                    <span>40 Soal HOTS Adaptif (60 Menit)</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    <span>Wajib Fullscreen + Watermark + Deteksi 3 Pelanggaran</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onOpenTka}
+                  className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-blue-800 rounded-xl shadow-[0_10px_26px_-10px_rgba(29,78,216,0.45)] transition-colors whitespace-nowrap"
+                >
+                  <span>Ruang Peserta (/tka)</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+                {onOpenTkaExaminer && (
+                  <button
+                    type="button"
+                    onClick={onOpenTkaExaminer}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-extrabold text-[#0B192C] bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors whitespace-nowrap"
+                  >
+                    <span>Ruang Penguji (/tka/penguji)</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                )}
+              </div>
+            </article>
+          )}
         </section>
       </main>
 

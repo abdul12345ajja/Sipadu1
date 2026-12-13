@@ -235,6 +235,35 @@
   -webkit-user-select: none;
 }
 
+.tka-proctoring-surface {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@keyframes tkaWatermarkDrift {
+  0% {
+    transform: rotate(-22deg) translate3d(-2%, -2%, 0) scale(1.22);
+  }
+  50% {
+    transform: rotate(-22deg) translate3d(2%, 2%, 0) scale(1.22);
+  }
+  100% {
+    transform: rotate(-22deg) translate3d(-2%, -2%, 0) scale(1.22);
+  }
+}
+
+.tka-watermark-drift {
+  animation: tkaWatermarkDrift 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tka-watermark-drift {
+    animation: none;
+    transform: rotate(-22deg) scale(1.2);
+  }
+}
+
 .a4-sheet,
 .a4-sheet *,
 input,

@@ -85,6 +85,19 @@ import {
   resolveAndCheckStoreInvoice,
   submitContactSupportTicket,
 } from '../server/storeService.ts';
+import {
+  createTkaExaminerRoom,
+  finishTkaExamSession,
+  getTkaBankSummary,
+  getTkaExaminerParticipantDetail,
+  getTkaExaminerRoomDashboard,
+  getTkaParticipantLiveStatus,
+  loginTkaExaminerRoom,
+  recordTkaViolation,
+  startTkaExamSession,
+  submitTkaAnswerAndAdvance,
+  terminateTkaParticipantByExaminer,
+} from '../server/tkaService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
 
@@ -1047,6 +1060,115 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       }
       const data = await processDuitkuCallback(body, {
         db: defaultCpnsDb,
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    // ==================== UJIAN TKA (TES KEMAMPUAN AKADEMIK) ADAPTIF ====================
+    if (route === 'tka/bank-summary' && method === 'GET') {
+      sendJson(res, 200, { ok: true, data: getTkaBankSummary() });
+      return;
+    }
+
+    if (route === 'tka/exam/start' && method === 'POST') {
+      const data = await startTkaExamSession(body, {
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/exam/answer' && method === 'POST') {
+      const data = await submitTkaAnswerAndAdvance(
+        {
+          sessionId: body.sessionId,
+          snapshotToken: body.snapshotToken,
+          currentNomorSoal: body.currentNomorSoal,
+          selectedOption: body.selectedOption,
+          editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+          flagged: body.flagged,
+        },
+        { env: process.env }
+      );
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/exam/violation' && method === 'POST') {
+      const data = await recordTkaViolation(
+        {
+          sessionId: body.sessionId,
+          snapshotToken: body.snapshotToken,
+          violationType: body.violationType,
+          violationDetail: body.violationDetail,
+          timestamp: body.timestamp,
+          editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+        },
+        { env: process.env }
+      );
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/exam/status' && method === 'POST') {
+      const data = await getTkaParticipantLiveStatus(
+        body.sessionId,
+        body.snapshotToken,
+        { env: process.env }
+      );
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/exam/finish' && method === 'POST') {
+      const data = await finishTkaExamSession(
+        {
+          sessionId: body.sessionId,
+          snapshotToken: body.snapshotToken,
+          editedAnswers: body.editedAnswers as Record<string, unknown> | undefined,
+          terminatedByViolation: body.terminatedByViolation,
+          violationCount: body.violationCount,
+          violationLogs: body.violationLogs,
+          terminationReason: body.terminationReason,
+        },
+        { env: process.env }
+      );
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    // ==================== RUANG PENGUJI TKA (TERPISAH DARI PENGEMBANG) ====================
+    if (route === 'tka/penguji/create-room' && method === 'POST') {
+      const data = await createTkaExaminerRoom(body, { env: process.env });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/penguji/login' && method === 'POST') {
+      const data = await loginTkaExaminerRoom(body, { env: process.env });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/penguji/dashboard' && method === 'GET') {
+      const data = await getTkaExaminerRoomDashboard(authHeader, { env: process.env });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/penguji/participant' && method === 'GET') {
+      const sessionId = getQueryParam(req, 'sessionId');
+      const data = await getTkaExaminerParticipantDetail(authHeader, sessionId, {
+        env: process.env,
+      });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'tka/penguji/terminate' && method === 'POST') {
+      const data = await terminateTkaParticipantByExaminer(authHeader, body, {
         env: process.env,
       });
       sendJson(res, 200, { ok: true, data });

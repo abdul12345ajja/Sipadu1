@@ -92,6 +92,19 @@ import {
   processDuitkuCallback,
   resolveDuitkuConfig,
 } from './server/duitkuService.ts';
+import {
+  createTkaExaminerRoom,
+  finishTkaExamSession,
+  getTkaBankSummary,
+  getTkaExaminerParticipantDetail,
+  getTkaExaminerRoomDashboard,
+  getTkaParticipantLiveStatus,
+  loginTkaExaminerRoom,
+  recordTkaViolation,
+  startTkaExamSession,
+  submitTkaAnswerAndAdvance,
+  terminateTkaParticipantByExaminer,
+} from './server/tkaService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1005,6 +1018,123 @@ async function startServer() {
         db: defaultCpnsDb,
         env: process.env,
       })
+    )
+  );
+
+  // ======================== UJIAN TKA (TES KEMAMPUAN AKADEMIK) ADAPTIF ========================
+  app.get('/api/tka/bank-summary', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true, data: getTkaBankSummary() });
+  });
+
+  app.post(
+    '/api/tka/exam/start',
+    handleJsonRoute(async (req) =>
+      startTkaExamSession(req.body ?? {}, {
+        env: process.env,
+      })
+    )
+  );
+
+  app.post(
+    '/api/tka/exam/answer',
+    handleJsonRoute(async (req) =>
+      submitTkaAnswerAndAdvance(
+        {
+          sessionId: req.body?.sessionId,
+          snapshotToken: req.body?.snapshotToken,
+          currentNomorSoal: req.body?.currentNomorSoal,
+          selectedOption: req.body?.selectedOption,
+          editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+          flagged: req.body?.flagged,
+        },
+        { env: process.env }
+      )
+    )
+  );
+
+  app.post(
+    '/api/tka/exam/violation',
+    handleJsonRoute(async (req) =>
+      recordTkaViolation(
+        {
+          sessionId: req.body?.sessionId,
+          snapshotToken: req.body?.snapshotToken,
+          violationType: req.body?.violationType,
+          violationDetail: req.body?.violationDetail,
+          timestamp: req.body?.timestamp,
+          editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+        },
+        { env: process.env }
+      )
+    )
+  );
+
+  app.post(
+    '/api/tka/exam/status',
+    handleJsonRoute(async (req) =>
+      getTkaParticipantLiveStatus(req.body?.sessionId, req.body?.snapshotToken, {
+        env: process.env,
+      })
+    )
+  );
+
+  app.post(
+    '/api/tka/exam/finish',
+    handleJsonRoute(async (req) =>
+      finishTkaExamSession(
+        {
+          sessionId: req.body?.sessionId,
+          snapshotToken: req.body?.snapshotToken,
+          editedAnswers: req.body?.editedAnswers as Record<string, unknown> | undefined,
+          terminatedByViolation: req.body?.terminatedByViolation,
+          violationCount: req.body?.violationCount,
+          violationLogs: req.body?.violationLogs,
+          terminationReason: req.body?.terminationReason,
+        },
+        { env: process.env }
+      )
+    )
+  );
+
+  // ======================== RUANG PENGUJI TKA (TERPISAH DARI PENGEMBANG) ========================
+  app.post(
+    '/api/tka/penguji/create-room',
+    handleJsonRoute(async (req) => createTkaExaminerRoom(req.body ?? {}, { env: process.env }))
+  );
+
+  app.post(
+    '/api/tka/penguji/login',
+    handleJsonRoute(async (req) => loginTkaExaminerRoom(req.body ?? {}, { env: process.env }))
+  );
+
+  app.get(
+    '/api/tka/penguji/dashboard',
+    handleJsonRoute(async (req) =>
+      getTkaExaminerRoomDashboard(String(req.headers.authorization ?? ''), {
+        env: process.env,
+      })
+    )
+  );
+
+  app.get(
+    '/api/tka/penguji/participant',
+    handleJsonRoute(async (req) =>
+      getTkaExaminerParticipantDetail(
+        String(req.headers.authorization ?? ''),
+        req.query?.sessionId,
+        { env: process.env }
+      )
+    )
+  );
+
+  app.post(
+    '/api/tka/penguji/terminate',
+    handleJsonRoute(async (req) =>
+      terminateTkaParticipantByExaminer(
+        String(req.headers.authorization ?? ''),
+        req.body ?? {},
+        { env: process.env }
+      )
     )
   );
 
