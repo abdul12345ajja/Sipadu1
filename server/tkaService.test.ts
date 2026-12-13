@@ -13,6 +13,7 @@ import { signAdminMasterBypassToken } from './_qrisShared.js';
 import { unsealSkbSessionSnapshot } from './skbToken.ts';
 import {
   computeNextAdaptiveLevel,
+  computeTkaKategoriCapaian,
   finishTkaExamSession,
   getTkaBankSummary,
   recordTkaViolation,
@@ -88,6 +89,18 @@ test('TKA question bank contains >= 20 curated HOTS questions across Levels 1-4 
     seenIds.add(q.id);
     assert.ok(['C4', 'C5', 'C6'].includes(q.cognitive), `Question ${q.id} must be HOTS C4/C5/C6`);
     assert.ok([1, 2, 3, 4].includes(q.level), `Invalid difficulty level on ${q.id}`);
+    if (q.domain === 'LITERASI') {
+      assert.equal(q.mataUji, 'TKA Bahasa Indonesia (Literasi)');
+      const hasStimulusText = Array.isArray(q.stimulus_text) && q.stimulus_text.length >= 2;
+      const hasStimulusTable = Boolean(q.stimulus_table && q.stimulus_table.rows.length > 0);
+      assert.ok(
+        hasStimulusText || hasStimulusTable,
+        `Literasi question ${q.id} must have stimulus_text (>= 2 paragraphs) or stimulus_table`
+      );
+    } else {
+      assert.equal(q.mataUji, 'TKA Matematika (Numerasi)');
+      assert.ok(q.stimulus_data, `Numerasi question ${q.id} must have stimulus_data`);
+    }
     for (const opt of ['A', 'B', 'C', 'D', 'E'] as TkaOptionKey[]) {
       assert.ok(typeof q.opsi[opt] === 'string' && q.opsi[opt].trim().length > 0, `Missing option ${opt} on ${q.id}`);
     }
@@ -219,6 +232,23 @@ test('Full 40-question adaptive TKA session: starts at Level 2, adapts up/down, 
   assert.equal(report.rawWeightedPoints, expectedEarned);
   assert.equal(report.maxPossibleWeightedPoints, expectedMax);
   assert.equal(report.skorAkhir, Math.round((expectedEarned / expectedMax) * 1000));
+
+  // Verify SHTKA Certificate fields
+  assert.match(report.nomorSertifikat, /^SHTKA-2026-SIPADU-[A-F0-9]{4}$/);
+  assert.ok(report.nilaiLiterasiSkala100 >= 0 && report.nilaiLiterasiSkala100 <= 100);
+  assert.ok(report.nilaiNumerasiSkala100 >= 0 && report.nilaiNumerasiSkala100 <= 100);
+  assert.equal(report.kategoriLiterasi, computeTkaKategoriCapaian(report.nilaiLiterasiSkala100));
+  assert.equal(report.kategoriNumerasi, computeTkaKategoriCapaian(report.nilaiNumerasiSkala100));
+  assert.equal(report.statusIntegritas, 'Bersih / 0 Pelanggaran');
+  assert.ok(report.qrVerificationUrl.includes(report.nomorSertifikat));
+});
+
+test('computeTkaKategoriCapaian maps 0-100 scale to official Kemendikdasmen bands', () => {
+  assert.equal(computeTkaKategoriCapaian(92), 'Mahir');
+  assert.equal(computeTkaKategoriCapaian(85), 'Mahir');
+  assert.equal(computeTkaKategoriCapaian(75), 'Cakap');
+  assert.equal(computeTkaKategoriCapaian(55), 'Dasar');
+  assert.equal(computeTkaKategoriCapaian(30), 'Perlu Intervensi');
 });
 
 test('TKA proctoring logs strikes 1-2, auto-terminates on 3rd strike, and restricts reviewItems strictly to answered questions', async () => {

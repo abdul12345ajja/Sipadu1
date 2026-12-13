@@ -99,6 +99,8 @@ export interface TkaReviewItem {
   pembahasan: string;
 }
 
+export type TkaKategoriCapaian = 'Perlu Intervensi' | 'Dasar' | 'Cakap' | 'Mahir';
+
 export interface TkaExamResultReport {
   sessionId: string;
   roomCode: string;
@@ -120,6 +122,14 @@ export interface TkaExamResultReport {
   highestLevelReached: TkaDifficultyLevel;
   numerasi: TkaDomainPerformance;
   literasi: TkaDomainPerformance;
+  // Data Resmi Sertifikat Hasil Simulasi TKA (SHTKA)
+  nomorSertifikat: string;
+  nilaiLiterasiSkala100: number;
+  kategoriLiterasi: TkaKategoriCapaian;
+  nilaiNumerasiSkala100: number;
+  kategoriNumerasi: TkaKategoriCapaian;
+  statusIntegritas: string;
+  qrVerificationUrl: string;
   levelStats: Array<{
     level: TkaDifficultyLevel;
     label: string;
@@ -1099,7 +1109,33 @@ function resolveTkaPredikat(
   return 'Perlu Penguatan Penalaran HOTS';
 }
 
-function compileExamResultReport(session: TkaExamSessionState): TkaExamResultReport {
+export function computeTkaKategoriCapaian(score100: number): TkaKategoriCapaian {
+  if (score100 >= 85) return 'Mahir';
+  if (score100 >= 70) return 'Cakap';
+  if (score100 >= 50) return 'Dasar';
+  return 'Perlu Intervensi';
+}
+
+function generateShtkaCertificateNumber(
+  sessionId: string,
+  finishedAtIso: string,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const parsedDate = new Date(finishedAtIso);
+  const year = Number.isNaN(parsedDate.getTime()) ? 2026 : parsedDate.getUTCFullYear();
+  const suffix = crypto
+    .createHmac('sha256', `${getTkaSigningSecret(env)}:shtka_cert_v1`)
+    .update(sessionId)
+    .digest('hex')
+    .slice(0, 4)
+    .toUpperCase();
+  return `SHTKA-${year}-SIPADU-${suffix}`;
+}
+
+function compileExamResultReport(
+  session: TkaExamSessionState,
+  env: NodeJS.ProcessEnv = process.env
+): TkaExamResultReport {
   const numerasi = buildDomainPerformance('NUMERASI', session.questions, session.answers);
   const literasi = buildDomainPerformance('LITERASI', session.questions, session.answers);
 
@@ -1113,6 +1149,29 @@ function compileExamResultReport(session: TkaExamSessionState): TkaExamResultRep
     maxPossibleWeightedPoints > 0
       ? Math.round((rawWeightedPoints / maxPossibleWeightedPoints) * 1000)
       : 0;
+
+  const nilaiLiterasiSkala100 =
+    literasi.maxWeightedPoints > 0
+      ? Math.round((literasi.weightedPoints / literasi.maxWeightedPoints) * 100)
+      : literasi.accuracyPercent;
+  const nilaiNumerasiSkala100 =
+    numerasi.maxWeightedPoints > 0
+      ? Math.round((numerasi.weightedPoints / numerasi.maxWeightedPoints) * 100)
+      : numerasi.accuracyPercent;
+  const kategoriLiterasi = computeTkaKategoriCapaian(nilaiLiterasiSkala100);
+  const kategoriNumerasi = computeTkaKategoriCapaian(nilaiNumerasiSkala100);
+
+  const finishedAt = session.finishedAt || session.lastActivityAt;
+  const nomorSertifikat = generateShtkaCertificateNumber(session.sessionId, finishedAt, env);
+  const statusIntegritas =
+    session.violationCount === 0 && !session.terminatedByViolation && !session.terminatedByExaminer
+      ? 'Bersih / 0 Pelanggaran'
+      : session.terminatedByExaminer
+        ? `Dihentikan Penguji (${session.violationCount} Pelanggaran)`
+        : session.terminatedByViolation
+          ? `Terdiskualifikasi (${session.violationCount} Pelanggaran)`
+          : `Tercatat ${session.violationCount} Pelanggaran`;
+  const qrVerificationUrl = `https://sipadu.my.id/tka?verifikasi=${encodeURIComponent(nomorSertifikat)}&sesi=${encodeURIComponent(session.sessionId)}`;
 
   let answeredCount = 0;
   let correctCount = 0;
@@ -1185,7 +1244,7 @@ function compileExamResultReport(session: TkaExamSessionState): TkaExamResultRep
         ? 'TERMINATED_VIOLATION'
         : 'COMPLETED',
     startedAt: session.startedAt,
-    finishedAt: session.finishedAt || session.lastActivityAt,
+    finishedAt,
     totalQuestions: TKA_TOTAL_QUESTIONS,
     answeredCount,
     correctCount,
@@ -1201,6 +1260,13 @@ function compileExamResultReport(session: TkaExamSessionState): TkaExamResultRep
     highestLevelReached: session.highestLevelReached,
     numerasi,
     literasi,
+    nomorSertifikat,
+    nilaiLiterasiSkala100,
+    kategoriLiterasi,
+    nilaiNumerasiSkala100,
+    kategoriNumerasi,
+    statusIntegritas,
+    qrVerificationUrl,
     levelStats,
     trajectory,
     violationCount: session.violationCount,
@@ -1284,7 +1350,7 @@ export async function finishTkaExamSession(
   session.lastActivityAt = nowIso;
   await saveTkaSessionState(session, env);
 
-  return compileExamResultReport(session);
+  return compileExamResultReport(session, env);
 }
 
 // ==================== RUANG PENGUJI (TERPISAH & BEBAS PENGEMBANG) ====================
@@ -1601,7 +1667,7 @@ export async function getTkaExaminerParticipantDetail(
     );
   }
 
-  const report = compileExamResultReport(session);
+  const report = compileExamResultReport(session, env);
   return {
     ...report,
     liveMonitor: buildMonitorEntryFromSession(session),

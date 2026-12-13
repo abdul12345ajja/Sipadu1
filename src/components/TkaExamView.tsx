@@ -34,6 +34,7 @@ import {
 } from '../../shared/tkaQuestionBank.ts';
 import type { TkaExamResultReport, TkaJenjang } from '../../server/tkaService.ts';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
+import { TkaCertificateShtka } from './TkaCertificateShtka.tsx';
 import { TkaStimulusChartSvg, TkaTrajectoryChartSvg } from './TkaChartVisual.tsx';
 import {
   exitTkaFullscreen,
@@ -592,15 +593,15 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-[#0284C7]">
-                  Tes Kemampuan Akademik · 40 Soal HOTS Adaptif (C4–C6)
+                  Standar Evaluasi Kemendikdasmen · 40 Soal HOTS Adaptif (C4–C6)
                 </p>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C] leading-tight text-balance">
-                  Ujian TKA Numerasi &amp; Literasi Berbasis Mesin Adaptif Ketat
+                  Ujian TKA Bahasa Indonesia (Literasi) &amp; Matematika (Numerasi)
                 </h1>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  Sistem mengevaluasi kemampuan berpikir tingkat tinggi secara real-time. Setiap sesi
-                  dimulai pada Level 2 (Menengah C4–C5), naik hingga Level 4 (C6) saat jawaban benar,
-                  dan menyesuaikan diri secara objektif ketika jawaban keliru.
+                  Menggabungkan 20 soal TKA Bahasa Indonesia berbasis bacaan/tabel dan 20 soal TKA
+                  Matematika berbasis data/grafik dalam tampilan Dual-Panel. Selesai ujian, peserta
+                  langsung memperoleh Sertifikat Hasil Simulasi TKA (SHTKA) PDF otomatis.
                 </p>
               </div>
 
@@ -788,11 +789,27 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
     const isFrontier = currentNomor === questions.length;
     const isLastOfAll = currentNomor >= TKA_TOTAL_QUESTIONS && questions.length >= TKA_TOTAL_QUESTIONS;
 
+    const stimulusText = currentQuestion.stimulus_text ?? currentQuestion.stimulusPassage;
+    const stimulusTable =
+      currentQuestion.stimulus_table ??
+      (currentQuestion.stimulus_data?.kind === 'table'
+        ? currentQuestion.stimulus_data.table
+        : currentQuestion.stimulusTable);
+    const stimulusChart =
+      currentQuestion.stimulus_data?.kind === 'chart'
+        ? currentQuestion.stimulus_data.chart
+        : currentQuestion.stimulusChart;
+    const mataUjiLabel =
+      currentQuestion.mataUji ??
+      (currentQuestion.domain === 'NUMERASI'
+        ? 'TKA Matematika (Numerasi)'
+        : 'TKA Bahasa Indonesia (Literasi)');
+
     return (
       <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
         {/* Clean Single-Row Top Bar */}
         <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <span className="text-base font-extrabold tracking-tight text-[#0B192C] whitespace-nowrap shrink-0">
                 Ujian TKA Adaptif
@@ -830,7 +847,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
           <TkaProctoringGuard
             active={stage === 'EXAM'}
             namaMurid={namaMurid}
@@ -849,169 +866,256 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Zone: Interactive HOTS Question Canvas (8 cols) */}
-              <section className="lg:col-span-8 rounded-2xl bg-white border border-slate-200 p-5 sm:p-7 space-y-6">
-                {/* Unboxed typographic metadata header (Zero-Pill Discipline) */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            {/* Dual-Panel Exam Workspace: Left Stimulus (6 cols), Right Question & Controls (6 cols) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              {/* PANEL KIRI: STIMULUS (Scroll Independen) */}
+              <section
+                aria-label="Panel Stimulus Bacaan dan Data"
+                className="lg:col-span-6 rounded-2xl bg-white border border-slate-200 flex flex-col lg:h-[calc(100vh-7.5rem)] overflow-hidden"
+              >
+                <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold text-[#0B192C] tabular-nums">
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-extrabold ${
+                        currentQuestion.domain === 'NUMERASI' ? 'text-[#0284C7]' : 'text-[#059669]'
+                      }`}
+                    >
+                      {currentQuestion.domain === 'NUMERASI' ? (
+                        <Calculator className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{mataUjiLabel}</span>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span className="text-slate-600 font-medium">{currentQuestion.topik}</span>
+                  </div>
+
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    Stimulus Soal {currentQuestion.nomorSoal}
+                  </span>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Kompetensi HOTS: {currentQuestion.indikatorHots}
+                    </p>
+                    {currentQuestion.stimulusTitle && (
+                      <h2 className="text-base sm:text-lg font-extrabold text-[#0B192C] leading-snug">
+                        {currentQuestion.stimulusTitle}
+                      </h2>
+                    )}
+                  </div>
+
+                  {stimulusText && stimulusText.length > 0 && (
+                    <div className="space-y-3.5 font-serif text-[15px] leading-[1.75] text-slate-800">
+                      {stimulusText.map((para, idx) => (
+                        <p key={idx}>{para}</p>
+                      ))}
+                    </div>
+                  )}
+
+                  {stimulusTable && (
+                    <div className="space-y-2 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                      <p className="text-xs font-bold text-[#0B192C]">
+                        {stimulusTable.title}
+                      </p>
+                      <table className="w-full text-xs border-collapse border border-slate-300 bg-white">
+                        <thead>
+                          <tr className="bg-slate-100 text-[#0B192C]">
+                            {stimulusTable.headers.map((h) => (
+                              <th
+                                key={h}
+                                className="border border-slate-300 px-3 py-2 text-left font-bold"
+                              >
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stimulusTable.rows.map((row, rIdx) => (
+                            <tr key={rIdx}>
+                              {row.map((cell, cIdx) => (
+                                <td
+                                  key={cIdx}
+                                  className="border border-slate-300 px-3 py-2 text-slate-700 tabular-nums"
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {stimulusChart && <TkaStimulusChartSvg chart={stimulusChart} />}
+                </div>
+              </section>
+
+              {/* PANEL KANAN: SOAL, PILIHAN A-E, INDIKATOR 1-40, & NAVIGASI */}
+              <section
+                aria-label="Panel Soal dan Pilihan Jawaban"
+                className="lg:col-span-6 rounded-2xl bg-white border border-slate-200 flex flex-col lg:h-[calc(100vh-7.5rem)] overflow-hidden"
+              >
+                {/* Header Soal & Indikator Progres */}
+                <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-extrabold text-[#0B192C] tabular-nums">
                       Soal Nomor {currentQuestion.nomorSoal} dari {TKA_TOTAL_QUESTIONS}
                     </span>
                     <span aria-hidden="true" className="text-slate-300">
                       ·
                     </span>
-                    <span
-                      className={`inline-flex items-center gap-1 font-bold ${
-                        currentQuestion.domain === 'NUMERASI' ? 'text-[#0284C7]' : 'text-[#059669]'
-                      }`}
-                    >
-                      {currentQuestion.domain === 'NUMERASI' ? (
-                        <Calculator className="w-3.5 h-3.5" />
-                      ) : (
-                        <BookOpen className="w-3.5 h-3.5" />
-                      )}
-                      <span>
-                        {currentQuestion.domain === 'NUMERASI' ? 'Numerasi HOTS' : 'Literasi HOTS'}
-                      </span>
+                    <span className="font-mono font-bold text-[#059669] tabular-nums">
+                      {answeredCount}/{TKA_TOTAL_QUESTIONS} Terjawab
                     </span>
-                    <span aria-hidden="true" className="text-slate-300">
-                      ·
-                    </span>
-                    <span className="text-slate-600">{currentQuestion.topik}</span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setShowSystemLevelIndicator((v) => !v)}
-                      className="inline-flex items-center gap-1 text-slate-500 hover:text-[#0B192C] font-medium"
-                      title="Indikator level kesulitan dicatat sistem dan opsional ditampilkan"
-                    >
-                      {showSystemLevelIndicator ? (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" />
-                          <span className="font-mono font-bold text-[#0B192C]">
-                            Level {currentQuestion.level} ({currentQuestion.cognitive})
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Status Adaptif Tercatat</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowSystemLevelIndicator((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#0B192C] font-medium whitespace-nowrap"
+                    title="Indikator level kesulitan dicatat sistem dan opsional ditampilkan"
+                  >
+                    {showSystemLevelIndicator ? (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5" />
+                        <span className="font-mono font-bold text-[#0B192C]">
+                          Level {currentQuestion.level} ({currentQuestion.cognitive})
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Status Adaptif Tercatat</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                {/* Stimulus Content: Passage / Table / SVG Chart */}
-                {(currentQuestion.stimulusTitle ||
-                  currentQuestion.stimulusPassage ||
-                  currentQuestion.stimulusTable ||
-                  currentQuestion.stimulusChart) && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-4">
-                    {currentQuestion.stimulusTitle && (
-                      <h2 className="text-sm font-bold text-[#0B192C]">
-                        {currentQuestion.stimulusTitle}
-                      </h2>
-                    )}
+                {/* Body Panel Kanan: Soal + Opsi A-E + Peta Indikator 1-40 */}
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                  <p className="text-[15px] sm:text-base font-semibold text-[#0B192C] leading-relaxed">
+                    {currentQuestion.pertanyaan}
+                  </p>
 
-                    {currentQuestion.stimulusPassage && (
-                      <div className="space-y-3 font-serif text-[15px] leading-relaxed text-slate-800">
-                        {currentQuestion.stimulusPassage.map((para, idx) => (
-                          <p key={idx}>{para}</p>
-                        ))}
-                      </div>
-                    )}
-
-                    {currentQuestion.stimulusTable && (
-                      <div className="space-y-2 overflow-x-auto">
-                        <p className="text-xs font-semibold text-slate-700">
-                          {currentQuestion.stimulusTable.title}
-                        </p>
-                        <table className="w-full text-xs border-collapse border border-slate-300 bg-white">
-                          <thead>
-                            <tr className="bg-slate-100 text-[#0B192C]">
-                              {currentQuestion.stimulusTable.headers.map((h) => (
-                                <th
-                                  key={h}
-                                  className="border border-slate-300 px-3 py-2 text-left font-bold"
-                                >
-                                  {h}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {currentQuestion.stimulusTable.rows.map((row, rIdx) => (
-                              <tr key={rIdx}>
-                                {row.map((cell, cIdx) => (
-                                  <td
-                                    key={cIdx}
-                                    className="border border-slate-300 px-3 py-2 text-slate-700 tabular-nums"
-                                  >
-                                    {cell}
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    {currentQuestion.stimulusChart && (
-                      <TkaStimulusChartSvg chart={currentQuestion.stimulusChart} />
-                    )}
-                  </div>
-                )}
-
-                {/* Question Prompt */}
-                <p className="text-[15px] sm:text-base font-semibold text-[#0B192C] leading-relaxed">
-                  {currentQuestion.pertanyaan}
-                </p>
-
-                {/* Options A-E */}
-                <div className="space-y-2.5" role="radiogroup" aria-label="Pilihan jawaban soal">
-                  {(['A', 'B', 'C', 'D', 'E'] as TkaOptionKey[]).map((optKey) => {
-                    const selected = answers[currentQuestion.nomorSoal] === optKey;
-                    return (
-                      <button
-                        key={optKey}
-                        type="button"
-                        onClick={() => handleSelectOption(currentQuestion.nomorSoal, optKey)}
-                        className={`w-full min-h-[48px] text-left rounded-xl border px-4 py-3 flex items-start gap-3 transition-colors ${
-                          selected
-                            ? 'border-[#0B192C] bg-[#0B192C]/[0.04] text-[#0B192C]'
-                            : 'border-slate-200 bg-white hover:border-slate-300 text-slate-800'
-                        }`}
-                      >
-                        <span
-                          className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${
+                  {/* Options A-E */}
+                  <div className="space-y-2.5" role="radiogroup" aria-label="Pilihan jawaban soal">
+                    {(['A', 'B', 'C', 'D', 'E'] as TkaOptionKey[]).map((optKey) => {
+                      const selected = answers[currentQuestion.nomorSoal] === optKey;
+                      return (
+                        <button
+                          key={optKey}
+                          type="button"
+                          onClick={() => handleSelectOption(currentQuestion.nomorSoal, optKey)}
+                          className={`w-full min-h-[46px] text-left rounded-xl border px-4 py-2.5 flex items-start gap-3 transition-colors ${
                             selected
-                              ? 'bg-[#0B192C] text-white'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'border-[#0B192C] bg-[#0B192C]/[0.05] text-[#0B192C]'
+                              : 'border-slate-200 bg-white hover:border-slate-300 text-slate-800'
                           }`}
                         >
-                          {optKey}
-                        </span>
-                        <span className="text-xs sm:text-sm leading-relaxed pt-0.5">
-                          {currentQuestion.opsi[optKey]}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span
+                            className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${
+                              selected
+                                ? 'bg-[#0B192C] text-white'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {optKey}
+                          </span>
+                          <span className="text-xs sm:text-sm leading-relaxed pt-0.5">
+                            {currentQuestion.opsi[optKey]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Indikator Nomor Soal 1-40 */}
+                  <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span className="font-bold text-[#0B192C]">Indikator Nomor Soal (1–40)</span>
+                      <span className="tabular-nums">
+                        Ganjil: Numerasi · Genap: Literasi · Level aktif: {currentLevel}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-8 sm:grid-cols-10 gap-1.5">
+                      {Array.from({ length: TKA_TOTAL_QUESTIONS }).map((_, idx) => {
+                        const num = idx + 1;
+                        const unlocked = num <= questions.length;
+                        const isCurrent = num === currentNomor;
+                        const isAnswered = Boolean(answers[num]);
+                        const isFlagged = flagged.includes(num);
+
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            disabled={!unlocked}
+                            onClick={() => unlocked && setCurrentNomor(num)}
+                            title={
+                              unlocked
+                                ? `Soal ${num} (${
+                                    num % 2 === 1
+                                      ? 'TKA Matematika / Numerasi'
+                                      : 'TKA Bahasa Indonesia / Literasi'
+                                  })`
+                                : `Soal ${num} terbuka secara adaptif setelah soal sebelumnya`
+                            }
+                            className={`h-8 rounded-md font-mono text-[11px] font-bold tabular-nums border flex items-center justify-center transition-colors ${
+                              isCurrent
+                                ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                                : !unlocked
+                                  ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
+                                  : isFlagged
+                                    ? 'bg-amber-50 text-amber-900 border-amber-400'
+                                    : isAnswered
+                                      ? 'bg-emerald-50 text-emerald-900 border-emerald-400'
+                                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#0B192C]'
+                            }`}
+                          >
+                            {unlocked ? num : <Lock className="w-2.5 h-2.5 text-slate-300" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-500">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-[#0B192C] inline-block" />
+                        <span>Dibuka</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-emerald-400 inline-block" />
+                        <span>Terjawab</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-100 border border-amber-400 inline-block" />
+                        <span>Ragu-ragu</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-100 border border-slate-200 inline-block" />
+                        <span>Adaptif Terkunci</span>
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Bottom Action Controls */}
-                <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                {/* Footer Kontrol Navigasi (Sebelumnya, Ragu-ragu, Selanjutnya) */}
+                <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={currentNomor <= 1}
                       onClick={() => setCurrentNomor((n) => Math.max(1, n - 1))}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0B192C] disabled:opacity-40 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0B192C] disabled:opacity-40 whitespace-nowrap"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Sebelumnya</span>
@@ -1020,7 +1124,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleFlag(currentQuestion.nomorSoal)}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${
                         flagged.includes(currentQuestion.nomorSoal)
                           ? 'border-amber-400 bg-amber-50 text-amber-950'
                           : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
@@ -1028,7 +1132,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                     >
                       <Flag className="w-3.5 h-3.5" />
                       <span>
-                        {flagged.includes(currentQuestion.nomorSoal) ? 'Ditandai Ragu' : 'Tandai Ragu'}
+                        {flagged.includes(currentQuestion.nomorSoal) ? 'Ditandai Ragu' : 'Ragu-ragu'}
                       </span>
                     </button>
                   </div>
@@ -1037,7 +1141,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                     type="button"
                     onClick={() => void handleSaveAndNext()}
                     disabled={advancing}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#162D4D] text-white text-xs sm:text-sm font-bold whitespace-nowrap disabled:opacity-60"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#162D4D] text-white text-xs sm:text-sm font-bold whitespace-nowrap disabled:opacity-60"
                   >
                     {advancing ? (
                       <>
@@ -1051,111 +1155,18 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                       </>
                     ) : isFrontier ? (
                       <>
-                        <span>Simpan &amp; Soal Berikutnya</span>
+                        <span>Simpan &amp; Selanjutnya</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     ) : (
                       <>
-                        <span>Soal Berikutnya</span>
+                        <span>Selanjutnya</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
                   </button>
                 </div>
               </section>
-
-              {/* Right Sidebar: 40-Question Navigation Matrix & Progress (4 cols) */}
-              <aside className="lg:col-span-4 rounded-2xl bg-white border border-slate-200 p-5 space-y-5">
-                <div className="space-y-1 border-b border-slate-100 pb-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#0B192C]">Navigasi 40 Soal TKA</span>
-                    <span className="font-mono font-bold text-[#059669] tabular-nums">
-                      {answeredCount} / {TKA_TOTAL_QUESTIONS} Terjawab
-                    </span>
-                  </div>
-                  <svg
-                    viewBox="0 0 100 4"
-                    preserveAspectRatio="none"
-                    className="w-full h-2 rounded-full bg-slate-100 overflow-hidden"
-                    role="progressbar"
-                    aria-valuenow={answeredCount}
-                    aria-valuemin={0}
-                    aria-valuemax={TKA_TOTAL_QUESTIONS}
-                  >
-                    <rect x="0" y="0" width="100" height="4" fill="#F1F5F9" />
-                    <rect
-                      x="0"
-                      y="0"
-                      width={Math.min(100, Math.round((answeredCount / TKA_TOTAL_QUESTIONS) * 100))}
-                      height="4"
-                      fill="#059669"
-                    />
-                  </svg>
-                </div>
-
-                <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-2">
-                  {Array.from({ length: TKA_TOTAL_QUESTIONS }).map((_, idx) => {
-                    const num = idx + 1;
-                    const unlocked = num <= questions.length;
-                    const isCurrent = num === currentNomor;
-                    const isAnswered = Boolean(answers[num]);
-                    const isFlagged = flagged.includes(num);
-
-                    return (
-                      <button
-                        key={num}
-                        type="button"
-                        disabled={!unlocked}
-                        onClick={() => unlocked && setCurrentNomor(num)}
-                        title={
-                          unlocked
-                            ? `Soal ${num} (${num % 2 === 1 ? 'Numerasi' : 'Literasi'})`
-                            : `Soal ${num} akan dibuka secara adaptif setelah soal sebelumnya dikerjakan`
-                        }
-                        className={`h-10 rounded-lg font-mono text-xs font-bold tabular-nums border flex items-center justify-center transition-colors ${
-                          isCurrent
-                            ? 'bg-[#0B192C] text-white border-[#0B192C]'
-                            : !unlocked
-                              ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
-                              : isFlagged
-                                ? 'bg-amber-50 text-amber-900 border-amber-400'
-                                : isAnswered
-                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-400'
-                                  : 'bg-white text-slate-700 border-slate-300 hover:border-[#0B192C]'
-                        }`}
-                      >
-                        {unlocked ? num : <Lock className="w-3 h-3 text-slate-300" />}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 space-y-2 text-[11px] text-slate-600">
-                  <div className="grid grid-cols-2 gap-2">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-xs bg-[#0B192C] inline-block" />
-                      <span>Sedang Dibuka</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-xs bg-emerald-100 border border-emerald-400 inline-block" />
-                      <span>Sudah Dijawab</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-xs bg-amber-100 border border-amber-400 inline-block" />
-                      <span>Ragu-Ragu</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-xs bg-slate-100 border border-slate-200 inline-block" />
-                      <span>Adaptif Terkunci</span>
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
-                    Soal nomor ganjil menguji domain <strong>Numerasi</strong> dan nomor genap
-                    menguji domain <strong>Literasi</strong> sesuai tingkat kesulitan adaptif terkini
-                    (Level sistem: {currentLevel}).
-                  </p>
-                </div>
-              </aside>
             </div>
           </TkaProctoringGuard>
         </main>
@@ -1231,11 +1242,24 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  const certEl = document.getElementById('sertifikat-shtka');
+                  if (certEl) {
+                    certEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4AF37] bg-[#0B192C] hover:bg-[#162D4D] text-white text-xs font-bold whitespace-nowrap"
+              >
+                <Award className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Sertifikat SHTKA (PDF)</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0B192C] whitespace-nowrap"
+                className="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0B192C] whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Cetak PDF</span>
+                <span>Cetak</span>
               </button>
               <button
                 type="button"
@@ -1245,7 +1269,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                   setQuestions([]);
                   setAnswers({});
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B192C] hover:bg-[#162D4D] text-white text-xs font-bold whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Ujian Baru</span>
@@ -1257,7 +1281,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-6">
           {/* Primary Score Summary Banner */}
           <section
-            className={`rounded-2xl border p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 ${
+            className={`no-print rounded-2xl border p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 ${
               resultReport.terminatedByViolation
                 ? 'bg-red-950 border-red-400 text-white'
                 : 'bg-[#0B192C] border-[#D4AF37]/45 text-white'
@@ -1265,7 +1289,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           >
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-300">
-                <span>ID Sesi: {resultReport.sessionId}</span>
+                <span>No. SHTKA: {resultReport.nomorSertifikat}</span>
                 <span aria-hidden="true">·</span>
                 <span>
                   {resultReport.namaMurid} ({resultReport.nisn})
@@ -1285,14 +1309,11 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
               )}
               <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-200 font-mono tabular-nums">
                 <span>
-                  Benar: <strong className="text-white">{resultReport.correctCount}</strong> /{' '}
-                  {resultReport.totalQuestions} soal
+                  Literasi (0–100): <strong className="text-white">{resultReport.nilaiLiterasiSkala100}</strong> ({resultReport.kategoriLiterasi})
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  Bobot Poin:{' '}
-                  <strong className="text-white">{resultReport.rawWeightedPoints}</strong> /{' '}
-                  {resultReport.maxPossibleWeightedPoints}
+                  Numerasi (0–100): <strong className="text-white">{resultReport.nilaiNumerasiSkala100}</strong> ({resultReport.kategoriNumerasi})
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
@@ -1317,8 +1338,11 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
             </div>
           </section>
 
+          {/* Sertifikat Hasil Simulasi TKA (SHTKA) A4 Landscape */}
+          <TkaCertificateShtka report={resultReport} />
+
           {/* Numerasi vs Literasi Comparison Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6">
             {[resultReport.numerasi, resultReport.literasi].map((dom) => (
               <section
                 key={dom.domain}
@@ -1382,7 +1406,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           </div>
 
           {/* Adaptive Level Trajectory Chart & Level Statistics */}
-          <section className="rounded-2xl bg-white border border-slate-200 p-6 space-y-6">
+          <section className="no-print rounded-2xl bg-white border border-slate-200 p-6 space-y-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-bold text-[#0B192C] flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#0284C7]" />
@@ -1442,7 +1466,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           </section>
 
           {/* Proctoring Violation History Log */}
-          <section className="rounded-2xl bg-white border border-slate-200 p-6 space-y-4">
+          <section className="no-print rounded-2xl bg-white border border-slate-200 p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <h2 className="text-base font-bold text-[#0B192C] flex items-center gap-2">
                 {resultReport.violationCount > 0 ? (
@@ -1510,7 +1534,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           </section>
 
           {/* Pembahasan Soal HOTS (Hanya Soal yang Dijawab Peserta) */}
-          <section className="rounded-2xl bg-white border border-slate-200 p-6 space-y-5">
+          <section className="no-print rounded-2xl bg-white border border-slate-200 p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-[#0B192C]">
@@ -1614,7 +1638,9 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
           </section>
         </main>
 
-        <SiteFooter onNavigatePath={onNavigatePath} />
+        <div className="no-print">
+          <SiteFooter onNavigatePath={onNavigatePath} />
+        </div>
       </div>
     );
   }

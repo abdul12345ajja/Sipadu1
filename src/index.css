@@ -390,4 +390,19 @@ select {
   .print-only-watermark {
     display: none !important;
   }
+
+  @page shtkaLandscape {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  .shtka-a4-sheet {
+    page: shtkaLandscape;
+    width: 100% !important;
+    max-width: 281mm !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

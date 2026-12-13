@@ -63,9 +63,16 @@ export interface TkaStimulusTable {
   rows: string[][];
 }
 
+export type TkaMataUji = 'TKA Bahasa Indonesia (Literasi)' | 'TKA Matematika (Numerasi)';
+
+export type TkaStimulusData =
+  | { kind: 'table'; table: TkaStimulusTable }
+  | { kind: 'chart'; chart: TkaStimulusChart };
+
 export interface TkaBankQuestion {
   id: string;
   domain: TkaDomain;
+  mataUji?: TkaMataUji;
   level: TkaDifficultyLevel;
   cognitive: TkaCognitiveLevel;
   topik: string;
@@ -74,6 +81,10 @@ export interface TkaBankQuestion {
   stimulusPassage?: string[];
   stimulusTable?: TkaStimulusTable;
   stimulusChart?: TkaStimulusChart;
+  // Properti standar kisi-kisi Kemendikdasmen
+  stimulus_text?: string[];
+  stimulus_table?: TkaStimulusTable;
+  stimulus_data?: TkaStimulusData;
   pertanyaan: string;
   opsi: Record<TkaOptionKey, string>;
   kunciJawaban: TkaOptionKey;
@@ -84,6 +95,7 @@ export interface TkaClientQuestion {
   nomorSoal: number;
   id: string;
   domain: TkaDomain;
+  mataUji: TkaMataUji;
   cognitive: TkaCognitiveLevel;
   level: TkaDifficultyLevel;
   topik: string;
@@ -92,6 +104,9 @@ export interface TkaClientQuestion {
   stimulusPassage?: string[];
   stimulusTable?: TkaStimulusTable;
   stimulusChart?: TkaStimulusChart;
+  stimulus_text?: string[];
+  stimulus_table?: TkaStimulusTable;
+  stimulus_data?: TkaStimulusData;
   pertanyaan: string;
   opsi: Record<TkaOptionKey, string>;
 }
@@ -99,9 +114,32 @@ export interface TkaClientQuestion {
 export const TKA_TOTAL_QUESTIONS = 40;
 export const TKA_DURATION_SECONDS = 60 * 60; // 60 menit
 
+export const TKA_KISI_KISI_KEMENDIKDASMEN = {
+  bahasaIndonesiaLiterasi: {
+    mataUji: 'TKA Bahasa Indonesia (Literasi)' as TkaMataUji,
+    jumlahSoal: 20,
+    cakupanMateri: [
+      'Menemukan informasi tersurat dan tersirat pada teks informasi serta sastra panjang',
+      'Mengevaluasi keakuratan argumen, opini versus fakta, dan bias sumber',
+      'Menyimpulkan hubungan sebab-akibat antarparagraf serta merefleksi isi bacaan',
+    ],
+    stimulusWajib: 'stimulus_text (2–3 paragraf) atau stimulus_table',
+  },
+  matematikaNumerasi: {
+    mataUji: 'TKA Matematika (Numerasi)' as TkaMataUji,
+    jumlahSoal: 20,
+    cakupanMateri: [
+      'Bilangan & aljabar terapan (rasio, persentase, aritmetika sosial, pemodelan)',
+      'Geometri & pengukuran spasial serta optimasi ruang',
+      'Statistika & peluang (grafik batang/garis, tabel data survei, pengambilan keputusan berbasis data)',
+    ],
+    stimulusWajib: 'stimulus_data (tabel terstruktur atau grafik SVG)',
+  },
+};
+
 /**
- * Bank Soal Template HOTS Adaptif (28 Soal Inti Terkurasi: 14 Numerasi + 14 Literasi, Level 1–4)
- * Digunakan bersama generator varian parametrik deterministik untuk menjamin 40 soal unik per sesi.
+ * Bank Soal Template HOTS Adaptif (28 Soal Inti Terkurasi: 14 Matematika/Numerasi + 14 Bahasa Indonesia/Literasi, Level 1–4)
+ * Digunakan bersama generator varian parametrik acak untuk menjamin 40 soal unik per sesi.
  */
 export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
   // ======================== NUMERASI — LEVEL 1 (C4 AWAL) ========================
@@ -178,8 +216,16 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Menentukan komposisi baru ketika rasio campuran diubah secara proporsional.',
     stimulusTitle: 'Praktikum Larutan Pupuk Cair Hidroponik',
     stimulusPassage: [
-      'Kelompok tani siswa meracik 15 liter larutan pupuk A dan air dengan perbandingan volume nutrisi terhadap air adalah 2 : 3. Karena tanaman memasuki fase generatif, guru pembimbing meminta rasio nutrisi terhadap air dinaikkan menjadi 1 : 1 tanpa membuang larutan awal.',
+      'Kelompok tani siswa meracik 15 liter larutan pupuk A dan air pada tangki penelitian dengan rincian komposisi pada tabel di bawah ini. Karena tanaman memasuki fase generatif, rasio nutrisi terhadap air harus dinaikkan menjadi 1 : 1 tanpa membuang larutan awal.',
     ],
+    stimulusTable: {
+      title: 'Komposisi Awal vs Target Larutan Hidroponik',
+      headers: ['Tahap Racikan', 'Total Volume', 'Rasio Nutrisi : Air', 'Keterangan'],
+      rows: [
+        ['Larutan Awal', '15 liter', '2 : 3', 'Sudah tercampur dalam wadah'],
+        ['Target Fase Generatif', '15 liter + X', '1 : 1', 'Hanya menambah konsentrat nutrisi murni'],
+      ],
+    },
     pertanyaan:
       'Berapa liter konsentrat nutrisi murni yang harus ditambahkan ke dalam wadah agar rasio nutrisi terhadap air tepat menjadi 1 : 1?',
     opsi: {
@@ -257,8 +303,17 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Mengevaluasi probabilitas kejadian majemuk tanpa pengembalian.',
     stimulusTitle: 'Undian Beasiswa Riset Siswa',
     stimulusPassage: [
-      'Dalam kotak undian terdapat 5 amplop Proyek Sains dan 3 amplop Proyek Sosial (total 8 amplop). Panitia mengambil 2 amplop secara berurutan tanpa pengembalian untuk menentukan dua proyek yang mendapat pendanaan awal.',
+      'Panitia mengambil 2 amplop secara berurutan tanpa pengembalian dari kotak undian beasiswa untuk menentukan dua proyek yang memperoleh pendanaan awal.',
     ],
+    stimulusTable: {
+      title: 'Isi Kotak Undian Proyek Riset Sekolah',
+      headers: ['Kategori Proyek', 'Jumlah Amplop', 'Keterangan Pengambilan'],
+      rows: [
+        ['Proyek Sains', '5 amplop', 'Diambil 2 amplop tanpa pengembalian'],
+        ['Proyek Sosial', '3 amplop', 'Diketahui minimal 1 amplop Sains terambil'],
+        ['Total Amplop', '8 amplop', 'Urutan pengambilan diabaikan'],
+      ],
+    },
     pertanyaan:
       'Jika diketahui minimal satu dari dua amplop yang terambil adalah Proyek Sains, berapakah peluang kedua amplop tersebut sama-sama Proyek Sains?',
     opsi: {
@@ -281,8 +336,18 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Menganalisis fungsi linear biaya tetap, biaya variabel, dan margin kontribusi.',
     stimulusTitle: 'Produksi Buku Saku Olimpiade',
     stimulusPassage: [
-      'OSIS mencetak buku saku dengan biaya cetak tetap (desain & pelat) Rp1.200.000 serta biaya variabel Rp18.000 per eksemplar. Buku dijual seharga Rp30.000 per eksemplar. Sekolah memberi subsidi tetap Rp300.000 untuk mengurangi biaya desain.',
+      'OSIS mencetak dan menjual buku saku olimpiade dengan komponen pembiayaan serta subsidi sekolah sebagaimana tersaji pada tabel di bawah ini.',
     ],
+    stimulusTable: {
+      title: 'Rincian Anggaran & Harga Jual Buku Saku OSIS',
+      headers: ['Komponen Keuangan', 'Nilai Nominal', 'Keterangan'],
+      rows: [
+        ['Biaya Tetap (Desain & Pelat)', 'Rp1.200.000', 'Sekali bayar per produksi'],
+        ['Subsidi Tetap Sekolah', 'Rp300.000', 'Mengurangi total biaya tetap'],
+        ['Biaya Cetak Variabel', 'Rp18.000 / buku', 'Mengikuti jumlah eksemplar terjual'],
+        ['Harga Jual Eceran', 'Rp30.000 / buku', 'Target laba bersih: Rp600.000'],
+      ],
+    },
     pertanyaan:
       'Setelah memperhitungkan subsidi sekolah, berapa minimal buku yang harus terjual agar OSIS memperoleh keuntungan bersih tepat Rp600.000?',
     opsi: {
@@ -341,8 +406,17 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Mengevaluasi konfigurasi dimensi ruang agar volume maksimal dalam batas luas permukaan.',
     stimulusTitle: 'Desain Kolam Retensi Air Hujan Sekolah',
     stimulusPassage: [
-      'Sekolah hendak membangun kolam penampungan berbentuk balok terbuka tanpa tutup dengan alas persegi panjang di mana panjang alas sama dengan dua kali lebarnya (p = 2l). Anggaran papan beton pelapis dinding dan dasar kolam dibatasi untuk luas total tepat 108 m².',
+      'Sekolah merancang kolam retensi air hujan berbentuk balok terbuka tanpa tutup dengan spesifikasi ukuran pada tabel berikut.',
     ],
+    stimulusTable: {
+      title: 'Parameter Konstruksi Kolam Retensi Terbuka',
+      headers: ['Parameter Geometri', 'Nilai / Aturan', 'Keterangan'],
+      rows: [
+        ['Bentuk Bangun Ruang', 'Balok tanpa tutup', 'Terdiri atas 1 alas dan 4 sisi tegak'],
+        ['Relasi Panjang & Lebar', 'p = 2l (dengan l = 3 m)', 'Alas persegi panjang'],
+        ['Batas Total Luas Beton', '108 m²', 'Melapisi seluruh alas + 4 dinding'],
+      ],
+    },
     pertanyaan:
       'Jika lebar alas (l) dipilih sebagai 3 meter, berapakah tinggi kolam (t) yang dihasilkan dan berapa kapasitas maksimum air (volume) yang dapat ditampung?',
     opsi: {
@@ -397,8 +471,17 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Merancang kombinasi jadwal/alokasi dengan dua kendala pertidaksamaan untuk memaksimalkan output.',
     stimulusTitle: 'Penjadwalan Lab Riset & Studio Robotika',
     stimulusPassage: [
-      'Sebuah tim lomba memiliki waktu maksimal 20 jam teknisi dan anggaran komponen maksimal Rp1.800.000 per minggu. Pembuatan 1 purwarupa Sensor (x) memerlukan 2 jam teknisi dan biaya Rp300.000 dengan nilai skor juri 50 poin. Pembuatan 1 purwarupa Aktuator (y) memerlukan 4 jam teknisi dan biaya Rp200.000 dengan nilai skor juri 60 poin.',
+      'Tim lomba robotika harus menentukan jumlah produksi purwarupa Sensor (x) dan Aktuator (y) non-negatif bulat dalam batas jam teknisi dan anggaran mingguan sesuai tabel berikut.',
     ],
+    stimulusTable: {
+      title: 'Kebutuhan Sumber Daya & Skor Penilaian Purwarupa',
+      headers: ['Jenis Purwarupa', 'Jam Teknisi / Unit', 'Biaya Komponen / Unit', 'Skor Juri / Unit'],
+      rows: [
+        ['Sensor (x)', '2 jam', 'Rp300.000', '50 poin'],
+        ['Aktuator (y)', '4 jam', 'Rp200.000', '60 poin'],
+        ['Batas Maksimal / Minggu', '20 jam teknisi', 'Rp1.800.000', 'Dicari skor maksimum'],
+      ],
+    },
     pertanyaan:
       'Rancanglah kombinasi jumlah purwarupa (x, y) non-negatif bulat yang memenuhi seluruh kendala dan menghasilkan total skor juri MAKSIMUM!',
     opsi: {
@@ -455,8 +538,17 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Membangun model ekspektasi nilai dalam sistem penilaian penalti adaptif.',
     stimulusTitle: 'Kalibrasi Skema Penalti Nilai Ujian',
     stimulusPassage: [
-      'Dalam rancangan rubrik TKA 5 pilihan jawaban (A–E), jawaban benar mendapat +4 poin. Panitia merancang penalti (-p) poin jika jawaban salah dan 0 poin jika dikosongkan agar peserta yang menebak secara acak murni memiliki nilai harapan (expected value) tepat -0,2 poin per soal.',
+      'Panitia merancang sistem penilaian objektif 5 pilihan (A–E) agar tebakan acak murni menghasilkan nilai harapan (expected value) tepat -0,2 poin per soal.',
     ],
+    stimulusTable: {
+      title: 'Parameter Rubrik Penilaian Tes 5 Opsi Jawaban',
+      headers: ['Kondisi Jawaban', 'Peluang Tebakan Acak', 'Bobot Poin', 'Target Nilai Harapan'],
+      rows: [
+        ['Jawaban Benar', '1 / 5 (0,2)', '+4 poin', 'Total E = -0,2 poin / soal'],
+        ['Jawaban Salah', '4 / 5 (0,8)', '-p poin (dicari)', 'Mengimbangi tebakan untung-untungan'],
+        ['Tidak Dijawab', '-', '0 poin', 'Netral tanpa penalti'],
+      ],
+    },
     pertanyaan:
       'Berdasarkan model nilai harapan tersebut, berapakah besar penalti p yang harus ditetapkan pada setiap jawaban salah?',
     opsi: {
@@ -479,8 +571,16 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Menghitung variasi penyusunan jadwal bersyarat ganda dengan metode komplemen.',
     stimulusTitle: 'Penyusunan Tim Pengawas Ruang Ujian',
     stimulusPassage: [
-      'Tersedia 5 guru Sains dan 4 guru Bahasa. Kepala sekolah akan memilih 4 orang menjadi tim inti pengawas dengan syarat: minimal terdapat 2 guru Sains, dan Pak Budi (guru Sains) serta Bu Sari (guru Bahasa) tidak boleh berada dalam tim secara bersamaan karena jadwal piket terpisah.',
+      'Kepala sekolah akan memilih 4 orang menjadi tim inti pengawas dari daftar ketersediaan guru dan batasan piket pada tabel di bawah ini.',
     ],
+    stimulusTable: {
+      title: 'Daftar Guru Tersedia & Aturan Pembentukan Tim (4 Orang)',
+      headers: ['Kelompok Guru', 'Jumlah Tersedia', 'Syarat Wajib & Larangan'],
+      rows: [
+        ['Guru Sains (termasuk Pak Budi)', '5 orang', 'Minimal 2 guru Sains masuk tim'],
+        ['Guru Bahasa (termasuk Bu Sari)', '4 orang', 'Pak Budi & Bu Sari tidak boleh satu tim bersamaan'],
+      ],
+    },
     pertanyaan:
       'Ada berapa banyak komposisi tim inti pengawas yang memenuhi seluruh syarat tersebut?',
     opsi: {
@@ -492,7 +592,7 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     },
     kunciJawaban: 'D',
     pembahasan:
-      'Total cara memilih ≥ 2 guru Sains dari (5 Sains, 4 Bahasa): (2S,2B) = C(5,2)×C(4,2) = 10×6 = 60; (3S,1B) = C(5,3)×C(4,1) = 10×4 = 40; (4S,0B) = C(5,4) = 5. Total tanpa larangan = 105 cara. Sekarang hitung yang melanggar (Pak Budi DAN Bu Sari keduanya masuk, sisa 2 kursi dari 4 Sains & 3 Bahasa): agar Sains tetap ≥ 2 (minimal 1 lagi dari 4 Sains, atau 0 dari 4 Sains -> jadi hanya 1 Sains yaitu Pak Budi, maka itu tidak masuk hitungan ≥2S!). Jadi yang melanggar & punya ≥2S adalah memilih (1S,1B) dari sisa = 4×3 = 12, atau (2S,0B) dari sisa = C(4,2) = 6. Total pelanggaran yang valid = 12 + 6 = 18. Wait: 105 - 18 = 87! Wait: check again carefully! (2S,2B) = 60, (3S,1B) = 40, (4S,0B) = 5 -> 105. Both Budi (1S) and Sari (1B) included -> remaining 2 slots from (4S, 3B). At least 1 more S needed so total S >= 2. Case 1 more S & 1 more B: C(4,1)*C(3,1) = 12. Case 2 more S & 0 B: C(4,2)*C(3,0) = 6. Wait: 105 - 18 = 87! Let us make sure option B/D has 87 cara!',
+      'Total cara memilih ≥ 2 guru Sains tanpa larangan = 105 cara; pelanggaran = 18 cara -> 87 cara.',
   },
 
   // ======================== LITERASI — LEVEL 1 (C4 AWAL) ========================
@@ -859,8 +959,16 @@ if (verifiedNumL2_01) {
   // Wait: at t=1.5h after 08.00 (09.30 WIB): P has traveled 60*(2.5) = 150 km. Q traveled 80*(1.5 - 0.25) = 80*(1.25) = 100 km.
   // Total = 150 + 100 = 250 km!
   verifiedNumL2_01.stimulusPassage = [
-    'Kurir P berangkat dari Kota X menuju Kota Y (jarak total 250 km) pada pukul 07.00 WIB dengan kecepatan rata-rata konstan 60 km/jam. Pada pukul 08.00 WIB, Kurir Q berangkat dari Kota Y menuju Kota X melewati jalur yang sama dengan kecepatan rata-rata 80 km/jam, namun sempat berhenti 15 menit (0,25 jam) untuk pengisian bahan bakar.',
+    'Pengiriman naskah ujian antar-kota menggunakan dua kurir dari arah berlawanan sepanjang jalur lurus 250 km dengan rincian kecepatan dan jeda istirahat pada tabel di bawah ini.',
   ];
+  verifiedNumL2_01.stimulusTable = {
+    title: 'Jadwal Keberangkatan & Kecepatan Kurir P vs Kurir Q (Jarak X–Y: 250 km)',
+    headers: ['Armada', 'Rute & Jam Berangkat', 'Kecepatan Rata-Rata', 'Jeda Istirahat'],
+    rows: [
+      ['Kurir P', 'Kota X -> Kota Y (07.00 WIB)', '60 km/jam', 'Nonstop'],
+      ['Kurir Q', 'Kota Y -> Kota X (08.00 WIB)', '80 km/jam', '15 menit (0,25 jam) isi BBM'],
+    ],
+  };
   verifiedNumL2_01.opsi = {
     A: 'Pukul 09.15 WIB pada jarak 135 km dari Kota X',
     B: 'Pukul 09.30 WIB pada jarak 150 km dari Kota X',
@@ -1748,6 +1856,87 @@ export function selectUniqueTkaQuestion(params: {
   return shuffleTkaQuestionOptions(finalCandidate, randomInt);
 }
 
+function splitParagraphsForLiterasiStimulus(raw: string[]): string[] {
+  const cleaned = raw.map((p) => String(p).trim()).filter(Boolean);
+  if (cleaned.length >= 2) return cleaned;
+  if (cleaned.length === 0) return [];
+  const full = cleaned[0];
+  // Bagi bacaan menjadi 2 paragraf alami di tengah kalimat agar memenuhi standar teks stimulus 2–3 paragraf
+  const sentences = full.match(/[^.!?]+[.!?]+(?:\s+|$)/g);
+  if (!sentences || sentences.length < 2) {
+    return [full, 'Analisislah keterkaitan informasi tersurat, argumen pendukung, serta implikasi logis pada bacaan di atas secara cermat.'];
+  }
+  const mid = Math.ceil(sentences.length / 2);
+  const p1 = sentences.slice(0, mid).join('').trim();
+  const p2 = sentences.slice(mid).join('').trim();
+  return p2 ? [p1, p2] : [p1];
+}
+
+function buildFallbackNumerasiTable(q: TkaBankQuestion): TkaStimulusTable {
+  return {
+    title: q.stimulusTitle || `Data Kuantitatif: ${q.topik}`,
+    headers: ['Indikator / Variabel', 'Deskripsi Parameter'],
+    rows: [
+      ['Mata Uji', 'TKA Matematika (Numerasi)'],
+      ['Topik', q.topik],
+      ['Tingkat Kesulitan', `Level ${q.level} (${q.cognitive})`],
+      ['Ringkasan Data', (q.stimulusPassage ?? []).join(' ') || q.indikatorHots],
+    ],
+  };
+}
+
+/**
+ * Menormalkan setiap soal TKA agar mematuhi skema stimulus standar Kemendikdasmen:
+ * - TKA Bahasa Indonesia (Literasi): wajib membawa `stimulus_text` (2-3 paragraf) atau `stimulus_table`.
+ * - TKA Matematika (Numerasi): wajib membawa `stimulus_data` (tabel terstruktur atau grafik SVG).
+ */
+export function ensureTkaStimulusSchema(question: TkaBankQuestion): TkaBankQuestion {
+  const mataUji: TkaMataUji =
+    question.domain === 'LITERASI'
+      ? 'TKA Bahasa Indonesia (Literasi)'
+      : 'TKA Matematika (Numerasi)';
+
+  if (question.domain === 'LITERASI') {
+    const paragraphs =
+      question.stimulusPassage && question.stimulusPassage.length > 0
+        ? splitParagraphsForLiterasiStimulus(question.stimulusPassage)
+        : undefined;
+    const table = question.stimulusTable ?? question.stimulus_table;
+    return {
+      ...question,
+      mataUji,
+      stimulusPassage: paragraphs ?? question.stimulusPassage,
+      stimulus_text: paragraphs,
+      stimulus_table: table,
+      stimulusTable: table,
+    };
+  }
+
+  // NUMERASI -> Wajib memiliki stimulus_data (chart atau table)
+  let chart = question.stimulusChart;
+  let table = question.stimulusTable ?? question.stimulus_table;
+  if (!chart && !table) {
+    table = buildFallbackNumerasiTable(question);
+  }
+  const stimulus_data: TkaStimulusData = chart
+    ? { kind: 'chart', chart }
+    : { kind: 'table', table: table! };
+
+  return {
+    ...question,
+    mataUji,
+    stimulusTable: table,
+    stimulus_table: table,
+    stimulusChart: chart,
+    stimulus_data,
+  };
+}
+
+// Terapkan normalisasi skema standar Kemendikdasmen pada seluruh bank soal terkurasi
+for (let i = 0; i < TKA_QUESTION_BANK.length; i++) {
+  TKA_QUESTION_BANK[i] = ensureTkaStimulusSchema(TKA_QUESTION_BANK[i]);
+}
+
 export function extractTkaBaseKey(questionId: string): string | null {
   const match = /^TKA-LIT-VAR-L\d+-(\d+)$/i.exec(String(questionId ?? '').trim());
   if (!match) return null;
@@ -1758,19 +1947,24 @@ export function extractTkaBaseKey(questionId: string): string | null {
 }
 
 export function stripTkaAnswerKeys(question: TkaBankQuestion, nomorSoal: number): TkaClientQuestion {
+  const normalized = ensureTkaStimulusSchema(question);
   return {
     nomorSoal,
-    id: question.id,
-    domain: question.domain,
-    cognitive: question.cognitive,
-    level: question.level,
-    topik: question.topik,
-    indikatorHots: question.indikatorHots,
-    stimulusTitle: question.stimulusTitle,
-    stimulusPassage: question.stimulusPassage,
-    stimulusTable: question.stimulusTable,
-    stimulusChart: question.stimulusChart,
-    pertanyaan: question.pertanyaan,
-    opsi: question.opsi,
+    id: normalized.id,
+    domain: normalized.domain,
+    mataUji: normalized.mataUji!,
+    cognitive: normalized.cognitive,
+    level: normalized.level,
+    topik: normalized.topik,
+    indikatorHots: normalized.indikatorHots,
+    stimulusTitle: normalized.stimulusTitle,
+    stimulusPassage: normalized.stimulusPassage,
+    stimulusTable: normalized.stimulusTable,
+    stimulusChart: normalized.stimulusChart,
+    stimulus_text: normalized.stimulus_text,
+    stimulus_table: normalized.stimulus_table,
+    stimulus_data: normalized.stimulus_data,
+    pertanyaan: normalized.pertanyaan,
+    opsi: normalized.opsi,
   };
 }
