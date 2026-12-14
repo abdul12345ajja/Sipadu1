@@ -8,6 +8,8 @@ import {
   Eye,
   GraduationCap,
   KeyRound,
+  Landmark,
+  MailCheck,
   ShieldCheck,
   Target,
 } from 'lucide-react';
@@ -28,6 +30,8 @@ interface PublicLandingPageProps {
   onOpenSkb?: () => void;
   onOpenTka?: () => void;
   onOpenTkaExaminer?: () => void;
+  onOpenSiapbos?: () => void;
+  onOpenOperatorSurat?: () => void;
   onOpenCatalog?: () => void;
   onNavigatePath?: (path: FooterTargetPath, hash?: string) => void;
   onOpenTokenValidation: () => void;
@@ -44,6 +48,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onOpenSkb,
   onOpenTka,
   onOpenTkaExaminer,
+  onOpenSiapbos,
+  onOpenOperatorSurat,
   onOpenCatalog,
   onNavigatePath,
   onOpenTokenValidation,
@@ -89,6 +95,15 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             >
               Perangkat Ajar
             </button>
+            {onOpenSiapbos && (
+              <button
+                type="button"
+                onClick={onOpenSiapbos}
+                className="font-bold text-sky-900 hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                SIAPBOS (BOSP)
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenCpns}
@@ -168,6 +183,16 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
           {/* Mobile Quick Switch Bar */}
           <div className="flex md:hidden flex-wrap items-center gap-2">
+            {onOpenSiapbos && (
+              <button
+                type="button"
+                onClick={onOpenSiapbos}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-300 bg-[#0B192C] rounded-lg"
+              >
+                <Landmark className="w-3.5 h-3.5" />
+                <span>SIAPBOS (BOSP)</span>
+              </button>
+            )}
             {onOpenTka && (
               <button
                 type="button"
@@ -374,6 +399,67 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </div>
             </article>
           </div>
+
+          {/* FEATURED MODULE CARD: SIAPBOS (SISTEM ADMINISTRASI & PELAPORAN DANA BOSP) */}
+          {onOpenSiapbos && (
+            <article className="rounded-2xl bg-gradient-to-br from-[#0B192C] via-[#0F294A] to-[#0C3559] text-white border-2 border-[#D4AF37]/60 p-6 sm:p-7 shadow-[0_22px_50px_-20px_rgba(11,25,44,0.5)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-3 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#D4AF37] text-[#0B192C] flex items-center justify-center shrink-0">
+                    <Landmark className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
+                      Modul Keuangan Sekolah · Single-Input Multi-Output
+                    </p>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                      SIAPBOS — Sistem Administrasi &amp; Pelaporan Dana BOSP
+                    </h2>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  Ruang khusus Bendahara &amp; Pengelola Dana BOSP (terpisah dari tugas Operator):
+                  sekali input transaksi belanja/honor/SPPD langsung menghasilkan{' '}
+                  <strong>BKU, Buku Pembantu Kas/Bank/Pajak, BA Penutupan Kas</strong>, serta
+                  cetak 1-klik <strong>15+ berkas resmi SPJ F4/A4</strong> dengan kalkulator PPN,
+                  PPh 21, PPh 22 &amp; PPh 23 otomatis.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-200 font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <span>Impor Excel ARKAS / e-RKAM &amp; Database Rekanan</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Nomor SPK/ST/SPPD Otomatis Sinkron ke Surat Keluar Operator</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onOpenSiapbos}
+                  className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl shadow-[0_10px_26px_-10px_rgba(212,175,55,0.45)] transition-colors whitespace-nowrap"
+                >
+                  <span>Masuk Ruang SIAPBOS (/siapbos)</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+                {onOpenOperatorSurat && (
+                  <button
+                    type="button"
+                    onClick={onOpenOperatorSurat}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl transition-colors whitespace-nowrap"
+                  >
+                    <MailCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span>Ruang Operator &amp; Surat (/operator)</span>
+                  </button>
+                )}
+              </div>
+            </article>
+          )}
 
           {/* FEATURED MODULE CARD: UJIAN TKA ADAPTIF (TES KEMAMPUAN AKADEMIK) */}
           {onOpenTka && (

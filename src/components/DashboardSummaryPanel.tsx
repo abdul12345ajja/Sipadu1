@@ -9,7 +9,9 @@ import {
   Crown,
   Database,
   GraduationCap,
+  Landmark,
   Lock,
+  MailCheck,
   Users,
 } from 'lucide-react';
 import { blankOr } from '../data/schoolTemplates.ts';
@@ -29,10 +31,14 @@ interface DashboardSummaryPanelProps {
   role: UserRole;
   context: ActiveSchoolPrintContext;
   ppdbCount: number;
+  suratCount?: number;
+  siapbosTxCount?: number;
   totalRoleDocuments: number;
   unlockedCount: number;
   subscriptions: VerifiedPaymentReceipt[];
   onOpenSubscriptionModal: () => void;
+  onOpenSurat?: () => void;
+  onOpenSiapbos?: () => void;
   onOpenKokurikuler?: () => void;
   onOpenEkstrakurikuler?: () => void;
 }
@@ -41,10 +47,14 @@ export const DashboardSummaryPanel: React.FC<DashboardSummaryPanelProps> = ({
   role,
   context,
   ppdbCount,
+  suratCount = 0,
+  siapbosTxCount = 0,
   totalRoleDocuments,
   unlockedCount,
   subscriptions,
   onOpenSubscriptionModal,
+  onOpenSurat,
+  onOpenSiapbos,
   onOpenKokurikuler,
   onOpenEkstrakurikuler,
 }) => {
@@ -307,7 +317,55 @@ export const DashboardSummaryPanel: React.FC<DashboardSummaryPanelProps> = ({
         </div>
       )}
 
-      {role !== 'operator' && onOpenKokurikuler && onOpenEkstrakurikuler && (
+      {role === 'operator' && onOpenSurat && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            type="button"
+            onClick={onOpenSurat}
+            className="text-left bg-white border border-emerald-200 hover:border-emerald-700 rounded-xl p-4 flex items-center justify-between gap-3 transition-colors group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <MailCheck className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#0F294A] truncate">
+                  Surat Masuk &amp; Surat Keluar ({suratCount} Agenda)
+                </h3>
+                <p className="text-xs text-slate-600 truncate">
+                  Auto-numbering lintas modul, Buku Agenda terfilter, &amp; ekspor PDF/Excel
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0" />
+          </button>
+
+          {onOpenSiapbos && (
+            <button
+              type="button"
+              onClick={onOpenSiapbos}
+              className="text-left bg-white border border-slate-200 hover:border-sky-800 rounded-xl p-4 flex items-center justify-between gap-3 transition-colors group"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-sky-50 text-sky-800 flex items-center justify-center shrink-0">
+                  <Landmark className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F294A] truncate">
+                    Pindah ke Ruang SIAPBOS ({siapbosTxCount} Transaksi)
+                  </h3>
+                  <p className="text-xs text-slate-600 truncate">
+                    Masuk ke ruang khusus Bendahara BOSP untuk BKU, Pajak &amp; SPJ
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-sky-800 shrink-0" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {role !== 'operator' && role !== 'siapbos' && onOpenKokurikuler && onOpenEkstrakurikuler && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             type="button"

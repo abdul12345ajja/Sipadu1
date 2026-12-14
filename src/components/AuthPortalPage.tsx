@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   FileCheck2,
+  Landmark,
   Loader2,
   Lock,
   Printer,
@@ -25,15 +26,19 @@ import { SiteFooter } from './SiteFooter.tsx';
 
 interface AuthPortalPageProps {
   initialMode?: 'register' | 'login';
+  initialPrimaryRole?: UserRole;
   onBackToHome?: () => void;
   onOpenCompliance?: (tab: ComplianceTab) => void;
+  onQuickAccess?: (role: UserRole) => void;
   onAuthenticated: (payload: { user: AuthUserSession; sessionToken: string }) => void;
 }
 
 export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
   initialMode = 'register',
+  initialPrimaryRole = 'principal',
   onBackToHome,
   onOpenCompliance,
+  onQuickAccess,
   onAuthenticated,
 }) => {
   const {
@@ -53,7 +58,11 @@ export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
   const [kontak, setKontak] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [primaryRole, setPrimaryRole] = useState<UserRole>('principal');
+  const [primaryRole, setPrimaryRole] = useState<UserRole>(initialPrimaryRole);
+
+  useEffect(() => {
+    setPrimaryRole(initialPrimaryRole);
+  }, [initialPrimaryRole]);
   const [npsn, setNpsn] = useState('');
 
   const [npsnChecking, setNpsnChecking] = useState(false);
@@ -372,6 +381,36 @@ export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
             </div>
           )}
 
+          {onQuickAccess && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-emerald-950">
+                    Masuk Sekali Klik Tanpa Daftar Ulang
+                  </p>
+                  <p className="text-[11px] text-emerald-900 mt-0.5 leading-relaxed">
+                    Tidak wajib mengisi Nama Lengkap, Email, atau Kata Sandi untuk langsung masuk
+                    fitur. Sesi akan tersimpan otomatis di perangkat ini.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onQuickAccess(primaryRole)}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors"
+              >
+                <span>
+                  {primaryRole === 'siapbos'
+                    ? 'Langsung Masuk Ruang SIAPBOS'
+                    : primaryRole === 'operator'
+                      ? 'Langsung Masuk Ruang Operator'
+                      : 'Langsung Masuk Workspace SIPADU'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+          )}
+
           {/* Segmented Tab Toggle */}
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
@@ -489,7 +528,7 @@ export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
               <>
                 <div className="space-y-1.5">
                   <span className="block font-semibold text-slate-800">Pilihan Peran Utama *</span>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setPrimaryRole('principal')}
@@ -535,9 +574,26 @@ export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
                     >
                       <Database className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                       <div>
-                        <span className="block font-bold">Operator</span>
+                        <span className="block font-bold">Operator Sekolah</span>
                         <span className="block text-[11px] text-slate-500">
-                          PPDB &amp; Master Data
+                          Surat, Master &amp; PPDB
+                        </span>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrimaryRole('siapbos')}
+                      className={`p-3 rounded-lg border text-left transition-colors flex items-start gap-2 ${
+                        primaryRole === 'siapbos'
+                          ? 'border-sky-800 bg-sky-50 text-[#0F294A]'
+                          : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <Landmark className="w-4 h-4 text-sky-800 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="block font-bold">SIAPBOS (BOSP)</span>
+                        <span className="block text-[11px] text-slate-500">
+                          SPJ, Pajak &amp; BKU
                         </span>
                       </div>
                     </button>

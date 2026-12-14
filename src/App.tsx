@@ -1,17 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  BookOpen,
   Building2,
+  Calculator,
   CheckCircle2,
   ChevronRight,
   Compass,
   Crown,
   Database,
+  FileSpreadsheet,
   FolderKanban,
   GraduationCap,
   Info,
+  Landmark,
   LogOut,
+  MailCheck,
   Menu,
+  Printer,
   School,
   UserPlus,
   X,
@@ -30,6 +36,7 @@ import { EkstrakurikulerWorkspace } from './components/EkstrakurikulerWorkspace.
 import { InvoicePageView } from './components/InvoicePageView.tsx';
 import { KokurikulerWorkspace } from './components/KokurikulerWorkspace.tsx';
 import { LegalAndContactPage } from './components/LegalAndContactPage.tsx';
+import { OperatorSuratView } from './components/OperatorSuratView.tsx';
 import { PackageCatalogView } from './components/PackageCatalogView.tsx';
 import { PpdbModuleView } from './components/PpdbModuleView.tsx';
 import { PublicLandingPage } from './components/PublicLandingPage.tsx';
@@ -43,6 +50,10 @@ import {
   SampleDocumentPreviewModal,
   type SampleDocKind,
 } from './components/SampleDocumentPreviewModal.tsx';
+import {
+  SiapBosWorkspace,
+  type SiapbosWorkspaceTab,
+} from './components/SiapBosWorkspace.tsx';
 import { SiteFooter, type FooterTargetPath } from './components/SiteFooter.tsx';
 import { SkbCatSimulatorView } from './components/SkbCatSimulatorView.tsx';
 import { TkaExamView } from './components/TkaExamView.tsx';
@@ -82,12 +93,25 @@ import {
   TIER_INFO,
 } from './utils/schoolPricing.ts';
 import {
+  buildQuickWorkspaceSession,
+  loadAuthSession,
   loadDocReceiptsMap,
   loadSchoolSubscriptions,
+  loadWorkspaceState,
   removeDocReceiptForId,
+  saveAuthSession,
   saveDocReceiptsForIds,
   saveSchoolSubscriptions,
+  saveWorkspaceState,
 } from './utils/schoolStorage.ts';
+import {
+  createClientEmptyWorkspace,
+  fetchSiapbosWorkspaceFromCloud,
+  hydrateWorkspaceWithSchoolContext,
+  loadLocalSiapbosWorkspace,
+  resolveSiapbosSchoolKey,
+} from './utils/siapbosClient.ts';
+import type { SiapbosCloudWorkspace } from '../shared/siapbosTypes.ts';
 
 interface PaymentModalRequest {
   open: boolean;
@@ -108,21 +132,59 @@ export default function App() {
     masterTeachers,
     masterStudents,
     teacherRoleInput,
+    principalDocs,
     ppdbApplicants,
     paperSize,
     activeContext,
     updatePaperSize,
   } = useSchoolContext();
 
-  // Auth session held strictly in React memory (never persisted raw to localStorage)
+  // Persistent one-time session so users do not re-enter credentials on every feature/reload
   const [authSession, setAuthSession] = useState<{
     user: AuthUserSession;
     sessionToken: string;
-  } | null>(null);
-  const [activeRole, setActiveRole] = useState<UserRole | null>(null);
+  } | null>(() => {
+    const saved = loadAuthSession();
+    if (saved) return saved;
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/siapbos')) {
+        const quick = buildQuickWorkspaceSession('siapbos', schoolSettings);
+        saveAuthSession(quick);
+        return quick;
+      }
+      if (p.startsWith('/operator')) {
+        const quick = buildQuickWorkspaceSession('operator', schoolSettings);
+        saveAuthSession(quick);
+        return quick;
+      }
+      if (p.startsWith('/workspace')) {
+        const quick = buildQuickWorkspaceSession('principal', schoolSettings);
+        saveAuthSession(quick);
+        return quick;
+      }
+    }
+    return null;
+  });
+  const [activeRole, setActiveRole] = useState<UserRole | null>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/siapbos')) return 'siapbos';
+      if (p.startsWith('/operator')) return 'operator';
+    }
+    return loadWorkspaceState().role;
+  });
   const [workspaceSection, setWorkspaceSection] = useState<
-    'docs' | 'ppdb' | 'kokurikuler' | 'ekstrakurikuler'
-  >('docs');
+    'docs' | 'ppdb' | 'kokurikuler' | 'ekstrakurikuler' | 'surat' | 'siapbos'
+  >(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/siapbos')) return 'siapbos';
+      if (p.startsWith('/operator')) return 'surat';
+    }
+    return loadWorkspaceState().section;
+  });
+  const [siapbosTab, setSiapbosTab] = useState<SiapbosWorkspaceTab>('transaksi');
 
   const [docReceipts, setDocReceipts] = useState<Record<string, VerifiedPaymentReceipt>>(() =>
     loadDocReceiptsMap()
@@ -204,6 +266,8 @@ export default function App() {
     if (pathname.startsWith('/terms')) return { route: 'terms' };
     if (pathname.startsWith('/contact')) return { route: 'contact' };
     if (
+      pathname.startsWith('/siapbos') ||
+      pathname.startsWith('/operator') ||
       combined.includes('/workspace') ||
       combined.includes('login') ||
       combined.includes('masuk') ||
@@ -230,6 +294,16 @@ export default function App() {
     const path = `${window.location.pathname} ${window.location.hash}`.toLowerCase();
     if (path.includes('login') || path.includes('masuk')) return 'login';
     if (path.includes('register') || path.includes('daftar')) return 'register';
+    return null;
+  });
+  const [pendingTargetRole, setPendingTargetRole] = useState<{
+    role: UserRole;
+    section?: 'docs' | 'ppdb' | 'kokurikuler' | 'ekstrakurikuler' | 'surat' | 'siapbos';
+  } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const p = window.location.pathname.toLowerCase();
+    if (p.startsWith('/siapbos')) return { role: 'siapbos', section: 'siapbos' };
+    if (p.startsWith('/operator')) return { role: 'operator', section: 'surat' };
     return null;
   });
   const [complianceTab, setComplianceTab] = useState<ComplianceTab | null>(null);
@@ -347,6 +421,20 @@ export default function App() {
       setPortalRoute(parsed.route);
       if (parsed.packageId !== undefined) setSelectedCheckoutPackageId(parsed.packageId);
       if (parsed.invoiceCode) setActiveInvoiceOrderCode(parsed.invoiceCode);
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/siapbos')) {
+        ensureQuickSession('siapbos');
+        setActiveRole('siapbos');
+        setWorkspaceSection('siapbos');
+        setPendingTargetRole(null);
+      } else if (p.startsWith('/operator')) {
+        ensureQuickSession('operator');
+        setActiveRole('operator');
+        setWorkspaceSection('surat');
+        setPendingTargetRole(null);
+      } else if (parsed.route === 'portal') {
+        setPendingTargetRole(null);
+      }
     };
     const onCustomNavigate = (ev: Event) => {
       const custom = ev as CustomEvent<{ path?: FooterTargetPath; hash?: string }>;
@@ -415,6 +503,54 @@ export default function App() {
     [activeContext.npsn, activeContext.schoolName]
   );
 
+  const siapbosSchoolKey = useMemo(
+    () =>
+      resolveSiapbosSchoolKey(
+        activeContext.npsn,
+        activeContext.schoolName,
+        authSession?.user.userId
+      ),
+    [activeContext.npsn, activeContext.schoolName, authSession?.user.userId]
+  );
+
+  const [siapbosWorkspace, setSiapbosWorkspace] = useState<SiapbosCloudWorkspace>(() => {
+    const base =
+      loadLocalSiapbosWorkspace('default-school') ?? createClientEmptyWorkspace('default-school');
+    return hydrateWorkspaceWithSchoolContext(base, schoolSettings, masterTeachers, principalDocs);
+  });
+  const [siapbosCloudSynced, setSiapbosCloudSynced] = useState(false);
+
+  // Hydrate SIAPBOS workspace from localStorage & cloud whenever schoolKey changes
+  useEffect(() => {
+    let cancelled = false;
+    const localFirst =
+      loadLocalSiapbosWorkspace(siapbosSchoolKey) ?? createClientEmptyWorkspace(siapbosSchoolKey);
+    setSiapbosWorkspace(
+      hydrateWorkspaceWithSchoolContext(localFirst, schoolSettings, masterTeachers, principalDocs)
+    );
+
+    void (async () => {
+      const { workspace, cloudAvailable } = await fetchSiapbosWorkspaceFromCloud(siapbosSchoolKey);
+      if (!cancelled) {
+        setSiapbosWorkspace(
+          hydrateWorkspaceWithSchoolContext(workspace, schoolSettings, masterTeachers, principalDocs)
+        );
+        setSiapbosCloudSynced(cloudAvailable);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [siapbosSchoolKey]);
+
+  // Keep SIAPBOS profile defaults gently synced with SchoolContext changes without overwriting user edits
+  useEffect(() => {
+    setSiapbosWorkspace((prev) =>
+      hydrateWorkspaceWithSchoolContext(prev, schoolSettings, masterTeachers, principalDocs)
+    );
+  }, [schoolSettings, masterTeachers, principalDocs]);
+
   const effectiveRole: UserRole = activeRole ?? 'principal';
   const term = useMemo(
     () => getInstitutionalTerminology(activeContext.jenjang),
@@ -432,7 +568,7 @@ export default function App() {
   }, [activeRole, activeContext]);
 
   const hydratedDocuments = useMemo(() => {
-    if (!activeRole || activeRole === 'operator') return [];
+    if (!activeRole || activeRole === 'operator' || activeRole === 'siapbos') return [];
     return hydrateAllDocuments(activeRole, activeContext);
   }, [activeRole, activeContext]);
 
@@ -591,9 +727,36 @@ export default function App() {
     isDocUnlocked,
   ]);
 
-  const handleSelectRole = (role: UserRole) => {
+  const ensureQuickSession = useCallback(
+    (targetRole: UserRole) => {
+      if (authSession) return authSession;
+      const quick = buildQuickWorkspaceSession(targetRole, schoolSettings);
+      setAuthSession(quick);
+      saveAuthSession(quick);
+      return quick;
+    },
+    [authSession, schoolSettings]
+  );
+
+  useEffect(() => {
+    if (authSession && authSession.user.userId !== 'MASTER-ADMIN-VIP') {
+      saveAuthSession(authSession);
+    }
+  }, [authSession]);
+
+  useEffect(() => {
+    saveWorkspaceState({ role: activeRole, section: workspaceSection });
+  }, [activeRole, workspaceSection]);
+
+  const handleSelectRole = (
+    role: UserRole,
+    initialSection?: 'docs' | 'ppdb' | 'kokurikuler' | 'ekstrakurikuler' | 'surat' | 'siapbos'
+  ) => {
     setActiveRole(role);
-    setWorkspaceSection(role === 'operator' ? 'ppdb' : 'docs');
+    setWorkspaceSection(
+      initialSection ??
+        (role === 'siapbos' ? 'siapbos' : role === 'operator' ? 'surat' : 'docs')
+    );
     setActiveCategory('all');
     setSearchQuery('');
     setSelectedTemplateId(null);
@@ -613,7 +776,10 @@ export default function App() {
 
   const handleLogout = () => {
     setAuthSession(null);
+    saveAuthSession(null);
+    saveWorkspaceState({ role: null, section: 'docs' });
     setShowAuthPortal(null);
+    setPendingTargetRole(null);
     setActiveRole(null);
     setWorkspaceSection('docs');
     setSelectedTemplateId(null);
@@ -952,14 +1118,30 @@ export default function App() {
           isAuthenticated={Boolean(authSession)}
           onGoHome={() => navigatePortal('portal')}
           onEnterSipadu={() => {
-            if (!authSession) {
-              setShowAuthPortal('register');
-            }
+            setPendingTargetRole(null);
+            ensureQuickSession('principal');
             navigatePortal('sipadu');
           }}
           onOpenAuth={(mode) => {
-            setShowAuthPortal(mode);
-            navigatePortal('sipadu');
+            setPendingTargetRole(null);
+            if (authSession) {
+              navigatePortal('sipadu');
+            } else {
+              setShowAuthPortal(mode);
+              navigatePortal('sipadu');
+            }
+          }}
+          onOpenSiapbos={() => {
+            setPendingTargetRole(null);
+            ensureQuickSession('siapbos');
+            handleSelectRole('siapbos', 'siapbos');
+            navigatePortal('sipadu', { targetPath: '/siapbos' });
+          }}
+          onOpenOperatorSurat={() => {
+            setPendingTargetRole(null);
+            ensureQuickSession('operator');
+            handleSelectRole('operator', 'surat');
+            navigatePortal('sipadu', { targetPath: '/operator' });
           }}
           onOpenCpns={() => navigatePortal('cpns')}
           onOpenSkb={() => navigatePortal('skb')}
@@ -974,15 +1156,52 @@ export default function App() {
       ) : !authSession ? (
         <AuthPortalPage
           initialMode={showAuthPortal ?? 'register'}
+          initialPrimaryRole={pendingTargetRole?.role ?? 'principal'}
           onBackToHome={() => {
             setShowAuthPortal(null);
+            setPendingTargetRole(null);
             navigatePortal('portal');
           }}
           onOpenCompliance={(tab) => setComplianceTab(tab)}
+          onQuickAccess={(chosenRole) => {
+            const target = pendingTargetRole ?? {
+              role: chosenRole,
+              section:
+                chosenRole === 'siapbos'
+                  ? ('siapbos' as const)
+                  : chosenRole === 'operator'
+                    ? ('surat' as const)
+                    : undefined,
+            };
+            ensureQuickSession(target.role);
+            setShowAuthPortal(null);
+            if (target.role === 'siapbos' || target.role === 'operator') {
+              handleSelectRole(target.role, target.section);
+              navigatePortal('sipadu', {
+                targetPath: target.role === 'siapbos' ? '/siapbos' : '/operator',
+              });
+            } else {
+              navigatePortal('sipadu');
+            }
+            setPendingTargetRole(null);
+          }}
           onAuthenticated={(payload) => {
             setAuthSession(payload);
+            saveAuthSession(payload);
             setShowAuthPortal(null);
-            navigatePortal('sipadu');
+            if (pendingTargetRole) {
+              handleSelectRole(pendingTargetRole.role, pendingTargetRole.section);
+              const targetPath =
+                pendingTargetRole.role === 'siapbos'
+                  ? '/siapbos'
+                  : pendingTargetRole.role === 'operator'
+                    ? '/operator'
+                    : '/workspace';
+              setPendingTargetRole(null);
+              navigatePortal('sipadu', { targetPath });
+            } else {
+              navigatePortal('sipadu');
+            }
           }}
         />
       ) : !activeRole ? (
@@ -1053,6 +1272,8 @@ export default function App() {
                   <Building2 className="w-3.5 h-3.5 shrink-0" />
                 ) : activeRole === 'operator' ? (
                   <Database className="w-3.5 h-3.5 shrink-0" />
+                ) : activeRole === 'siapbos' ? (
+                  <Landmark className="w-3.5 h-3.5 shrink-0" />
                 ) : (
                   <GraduationCap className="w-3.5 h-3.5 shrink-0" />
                 )}
@@ -1061,9 +1282,11 @@ export default function App() {
                     ? term.kepalaLabel
                     : activeRole === 'operator'
                       ? `Operator ${term.satuanLabel}`
-                      : activeContext.teacherType === 'wali_kelas'
-                        ? 'Guru Kelas (Wali Kelas)'
-                        : 'Guru Bidang Studi'}
+                      : activeRole === 'siapbos'
+                        ? 'SIAPBOS · Bendahara BOSP'
+                        : activeContext.teacherType === 'wali_kelas'
+                          ? 'Guru Kelas (Wali Kelas)'
+                          : 'Guru Bidang Studi'}
                 </span>
               </div>
               <p className="text-xs font-semibold text-white truncate">
@@ -1071,7 +1294,12 @@ export default function App() {
                   ? blankOr(schoolSettings.namaKepalaSekolah, authSession.user.namaLengkap)
                   : activeRole === 'operator'
                     ? authSession.user.namaLengkap
-                    : blankOr(teacherRoleInput.namaGuru, authSession.user.namaLengkap)}
+                    : activeRole === 'siapbos'
+                      ? blankOr(
+                          siapbosWorkspace.profile.namaBendahara,
+                          authSession.user.namaLengkap
+                        )
+                      : blankOr(teacherRoleInput.namaGuru, authSession.user.namaLengkap)}
               </p>
               <p className="text-[11px] text-slate-300 truncate">
                 {blankOr(activeContext.schoolName, `NPSN ${blankOr(activeContext.npsn, '—')}`)}
@@ -1080,7 +1308,7 @@ export default function App() {
 
             {/* Navigation */}
             <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-              {activeRole !== 'operator' && (
+              {(activeRole === 'principal' || activeRole === 'teacher') && (
                 <>
                   <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400">
                     Kategori Dokumen
@@ -1122,8 +1350,120 @@ export default function App() {
                 </>
               )}
 
-              {(activeRole === 'principal' || activeRole === 'operator') && (
-                <div className={activeRole === 'operator' ? 'space-y-1' : 'pt-4 mt-4 border-t border-white/10 space-y-1'}>
+              {activeRole === 'operator' && (
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400">
+                    Tugas Operator Sekolah
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorkspaceSection('surat');
+                      setSelectedTemplateId(null);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors text-left ${
+                      workspaceSection === 'surat'
+                        ? 'bg-emerald-500 text-[#0F294A] font-bold'
+                        : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <MailCheck className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                      <span className="truncate">Surat Masuk &amp; Keluar</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] opacity-85 shrink-0">
+                      {siapbosWorkspace.suratAgenda.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorkspaceSection('ppdb');
+                      setSelectedTemplateId(null);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors text-left ${
+                      workspaceSection === 'ppdb'
+                        ? 'bg-emerald-500 text-[#0F294A] font-bold'
+                        : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <UserPlus className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                      <span className="truncate">PPDB Siswa Baru</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] opacity-85 shrink-0">
+                      {ppdbApplicants.length}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {activeRole === 'siapbos' && (
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400">
+                    SIAPBOS · Dana BOSP
+                  </p>
+                  {(
+                    [
+                      { id: 'master', label: '1. Master Data BOSP', icon: Building2 },
+                      {
+                        id: 'rkas',
+                        label: '2. RKAS & Impor ARKAS',
+                        icon: FileSpreadsheet,
+                        count: siapbosWorkspace.rkasItems.length,
+                      },
+                      {
+                        id: 'transaksi',
+                        label: '3. Input Transaksi Tunggal',
+                        icon: Calculator,
+                        count: siapbosWorkspace.transactions.length,
+                      },
+                      { id: 'ledger', label: '4. BKU & Pembantu Kas', icon: BookOpen },
+                      { id: 'cetak', label: '5. Cetak Bundel SPJ', icon: Printer },
+                    ] as Array<{
+                      id: SiapbosWorkspaceTab;
+                      label: string;
+                      icon: typeof Building2;
+                      count?: number;
+                    }>
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = workspaceSection === 'siapbos' && siapbosTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setWorkspaceSection('siapbos');
+                          setSiapbosTab(item.id);
+                          setSelectedTemplateId(null);
+                          setMobileSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors text-left ${
+                          active
+                            ? 'bg-amber-500 text-[#0F294A] font-bold'
+                            : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <Icon className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.count !== undefined && (
+                          <span className="font-mono tabular-nums text-[11px] opacity-85 shrink-0">
+                            {item.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {activeRole === 'principal' && (
+                <div className="pt-4 mt-4 border-t border-white/10 space-y-1">
                   <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400">
                     Layanan Kesiswaan
                   </p>
@@ -1151,7 +1491,7 @@ export default function App() {
                 </div>
               )}
 
-              {activeRole !== 'operator' && (
+              {(activeRole === 'principal' || activeRole === 'teacher') && (
                 <div className="pt-4 mt-4 border-t border-white/10 space-y-1">
                   <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400">
                     Modul Lanjutan
@@ -1214,8 +1554,10 @@ export default function App() {
                       ? `${TIER_INFO[activeScopedSub.sku].badgeLabel} Aktif`
                       : `${TIER_INFO[activeScopedSub.sku].badgeLabel} (${subscriptionDaysLeft}h)`
                     : activeRole === 'operator'
-                      ? 'Master Data & PPDB Siap'
-                      : `${hydratedDocuments.length} Dokumen Tersedia`}
+                      ? 'Persuratan & PPDB Siap'
+                      : activeRole === 'siapbos'
+                        ? `${siapbosWorkspace.transactions.length} Transaksi BOSP`
+                        : `${hydratedDocuments.length} Dokumen Tersedia`}
                 </span>
               </div>
               <p className="text-[11px] text-slate-300">
@@ -1254,10 +1596,19 @@ export default function App() {
                       setPendingQueuedAction(null);
                       return;
                     }
-                    if (
-                      workspaceSection !== 'docs' &&
-                      !(activeRole === 'operator' && workspaceSection === 'ppdb')
-                    ) {
+                    if (activeRole === 'siapbos') {
+                      handleExitRole();
+                      return;
+                    }
+                    if (activeRole === 'operator') {
+                      if (workspaceSection !== 'surat') {
+                        setWorkspaceSection('surat');
+                        return;
+                      }
+                      handleExitRole();
+                      return;
+                    }
+                    if (workspaceSection !== 'docs') {
                       setWorkspaceSection('docs');
                       return;
                     }
@@ -1292,8 +1643,34 @@ export default function App() {
                       ? 'Kepala Sekolah'
                       : activeRole === 'operator'
                         ? 'Operator Sekolah'
-                        : 'Guru'}
+                        : activeRole === 'siapbos'
+                          ? 'SIAPBOS (Dana BOSP)'
+                          : 'Guru'}
                   </button>
+                  {workspaceSection === 'surat' && !selectedDocument && (
+                    <>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
+                      <span className="font-bold text-emerald-800 truncate hidden sm:inline">
+                        Surat Masuk &amp; Surat Keluar
+                      </span>
+                    </>
+                  )}
+                  {workspaceSection === 'siapbos' && !selectedDocument && (
+                    <>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
+                      <span className="font-bold text-sky-900 truncate hidden sm:inline">
+                        {siapbosTab === 'master'
+                          ? 'Master Data & Pengaturan'
+                          : siapbosTab === 'rkas'
+                            ? 'RKAS & Impor ARKAS'
+                            : siapbosTab === 'transaksi'
+                              ? 'Input Transaksi Tunggal'
+                              : siapbosTab === 'ledger'
+                                ? 'BKU, Pembantu & Laporan'
+                                : 'Cetak Bundel SPJ (1 Klik)'}
+                      </span>
+                    </>
+                  )}
                   {workspaceSection === 'ppdb' && !selectedDocument && (
                     <>
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
@@ -1403,17 +1780,52 @@ export default function App() {
 
             {/* Main Viewport */}
             <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-              <CentralizedInputForm
-                role={activeRole}
-                subscriptions={subscriptions}
-                onBuyNewMapelBundle={handleBuyNewMapelBundle}
-              />
+              {activeRole !== 'siapbos' && (
+                <CentralizedInputForm
+                  role={activeRole}
+                  subscriptions={subscriptions}
+                  onBuyNewMapelBundle={handleBuyNewMapelBundle}
+                />
+              )}
 
-              {workspaceSection === 'ppdb' && (activeRole === 'principal' || activeRole === 'operator') ? (
+              {activeRole === 'siapbos' ? (
+                <SiapBosWorkspace
+                  workspace={siapbosWorkspace}
+                  cloudSynced={siapbosCloudSynced}
+                  activeTab={siapbosTab}
+                  onTabChange={setSiapbosTab}
+                  onWorkspaceChange={(nextWs, synced) => {
+                    setSiapbosWorkspace(nextWs);
+                    setSiapbosCloudSynced(synced);
+                  }}
+                  onOpenSuratAgenda={() => handleSelectRole('operator', 'surat')}
+                  onNotice={setPrintNotice}
+                />
+              ) : activeRole === 'operator' && workspaceSection === 'surat' ? (
+                <OperatorSuratView
+                  schoolKey={siapbosWorkspace.schoolKey}
+                  suratAgenda={siapbosWorkspace.suratAgenda}
+                  kodeSingkatSurat={siapbosWorkspace.profile.kodeSingkatSurat}
+                  cloudSynced={siapbosCloudSynced}
+                  onAgendaUpdated={(nextAgenda, synced) => {
+                    setSiapbosWorkspace((prev) => ({
+                      ...prev,
+                      suratAgenda: nextAgenda,
+                      updatedAt: new Date().toISOString(),
+                    }));
+                    setSiapbosCloudSynced(synced);
+                  }}
+                  onOpenSiapbos={() => handleSelectRole('siapbos')}
+                  onNotice={setPrintNotice}
+                />
+              ) : workspaceSection === 'ppdb' &&
+                (activeRole === 'principal' || activeRole === 'operator') ? (
                 <PpdbModuleView onNotice={setPrintNotice} />
-              ) : workspaceSection === 'kokurikuler' && activeRole !== 'operator' ? (
+              ) : workspaceSection === 'kokurikuler' &&
+                (activeRole === 'principal' || activeRole === 'teacher') ? (
                 <KokurikulerWorkspace onNotice={setPrintNotice} />
-              ) : workspaceSection === 'ekstrakurikuler' && activeRole !== 'operator' ? (
+              ) : workspaceSection === 'ekstrakurikuler' &&
+                (activeRole === 'principal' || activeRole === 'teacher') ? (
                 <EkstrakurikulerWorkspace onNotice={setPrintNotice} />
               ) : selectedDocument ? (
                 <DocumentWorkspaceView
@@ -1445,10 +1857,17 @@ export default function App() {
                     role={activeRole}
                     context={activeContext}
                     ppdbCount={ppdbApplicants.length}
+                    suratCount={siapbosWorkspace.suratAgenda.length}
+                    siapbosTxCount={siapbosWorkspace.transactions.length}
                     totalRoleDocuments={hydratedDocuments.length}
                     unlockedCount={unlockedCount}
                     subscriptions={subscriptions}
                     onOpenSubscriptionModal={handleOpenSubscriptionModal}
+                    onOpenSurat={() => {
+                      setWorkspaceSection('surat');
+                      setSelectedTemplateId(null);
+                    }}
+                    onOpenSiapbos={() => handleSelectRole('siapbos')}
                     onOpenKokurikuler={() => {
                       setWorkspaceSection('kokurikuler');
                       setSelectedTemplateId(null);

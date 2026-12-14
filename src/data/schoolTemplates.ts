@@ -345,6 +345,10 @@ export function getCategoriesForRole(
     ];
   }
 
+  if (role === 'operator' || role === 'siapbos') {
+    return [];
+  }
+
   return [
     { id: 'all', label: 'Semua Dokumen Guru (13)' },
     { id: 'gr_perencanaan', label: 'Perencanaan Pembelajaran (7)' },
@@ -2663,7 +2667,7 @@ export function hydrateAllDocuments(
   ctx: ActiveSchoolPrintContext
 ): HydratedAdminDocument[] {
   const visibleTemplates =
-    role === 'operator'
+    role === 'operator' || role === 'siapbos'
       ? []
       : role === 'principal'
         ? DOCUMENT_TEMPLATES.filter((t) => t.ownerScope === 'principal')

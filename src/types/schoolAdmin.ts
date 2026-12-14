@@ -1,6 +1,6 @@
 import type { Jenjang, Semester } from './perangkatAjar.ts';
 
-export type UserRole = 'principal' | 'teacher' | 'operator';
+export type UserRole = 'principal' | 'teacher' | 'operator' | 'siapbos';
 
 export type TeacherType = 'wali_kelas' | 'bidang_studi';
 

@@ -1,4 +1,5 @@
 import type {
+  AuthUserSession,
   KopSuratConfig,
   PaperSize,
   PpdbApplicant,
@@ -8,6 +9,7 @@ import type {
   TeacherDocsInput,
   TeacherMasterEntry,
   TeacherRoleInput,
+  UserRole,
   VerifiedPaymentReceipt,
 } from '../types/schoolAdmin.ts';
 import { isSubscriptionSku } from './schoolPricing.ts';
@@ -158,6 +160,26 @@ const PAPER_SIZE_KEY = 'sipadu_paper_size_v5';
 const DOC_RECEIPTS_MAP_KEY = 'sipadu_doc_receipts_v4';
 const SCHOOL_SUBSCRIPTIONS_KEY = 'sipadu_school_subscriptions_v4';
 const CREDENTIAL_PROOF_MAP_KEY = 'sipadu_credential_proof_v1';
+const AUTH_SESSION_STORAGE_KEY = 'sipadu_auth_session_v1';
+const WORKSPACE_STATE_STORAGE_KEY = 'sipadu_workspace_state_v1';
+
+export interface StoredAuthSessionPayload {
+  user: AuthUserSession;
+  sessionToken: string;
+}
+
+export type WorkspaceSectionKind =
+  | 'docs'
+  | 'ppdb'
+  | 'kokurikuler'
+  | 'ekstrakurikuler'
+  | 'surat'
+  | 'siapbos';
+
+export interface StoredWorkspaceState {
+  role: UserRole | null;
+  section: WorkspaceSectionKind;
+}
 
 function readJsonStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined' || !window.localStorage) return fallback;
@@ -333,4 +355,103 @@ export function saveSchoolSubscriptions(subs: VerifiedPaymentReceipt[]): void {
     SCHOOL_SUBSCRIPTIONS_KEY,
     subs.filter((sub) => sub && isSubscriptionSku(sub.sku) && Boolean(sub.receiptToken))
   );
+}
+
+export function loadAuthSession(): StoredAuthSessionPayload | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredAuthSessionPayload>;
+    if (!parsed?.user?.userId || !parsed.user.namaLengkap) return null;
+    return {
+      user: parsed.user,
+      sessionToken: typeof parsed.sessionToken === 'string' ? parsed.sessionToken : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveAuthSession(session: StoredAuthSessionPayload | null): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (!session) {
+      window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadWorkspaceState(): StoredWorkspaceState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { role: null, section: 'docs' };
+  }
+  try {
+    const raw = window.localStorage.getItem(WORKSPACE_STATE_STORAGE_KEY);
+    if (!raw) return { role: null, section: 'docs' };
+    const parsed = JSON.parse(raw) as Partial<StoredWorkspaceState>;
+    const validRole =
+      parsed.role === 'principal' ||
+      parsed.role === 'teacher' ||
+      parsed.role === 'operator' ||
+      parsed.role === 'siapbos'
+        ? parsed.role
+        : null;
+    const validSection =
+      parsed.section === 'docs' ||
+      parsed.section === 'ppdb' ||
+      parsed.section === 'kokurikuler' ||
+      parsed.section === 'ekstrakurikuler' ||
+      parsed.section === 'surat' ||
+      parsed.section === 'siapbos'
+        ? parsed.section
+        : 'docs';
+    return { role: validRole, section: validSection };
+  } catch {
+    return { role: null, section: 'docs' };
+  }
+}
+
+export function saveWorkspaceState(state: StoredWorkspaceState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(WORKSPACE_STATE_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
+export function buildQuickWorkspaceSession(
+  primaryRole: UserRole,
+  schoolSettings: SchoolSettings
+): StoredAuthSessionPayload {
+  const existing = loadAuthSession();
+  if (existing) {
+    return existing;
+  }
+  const idSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8).toUpperCase()
+      : Math.random().toString(36).slice(2, 10).toUpperCase();
+  const displayName =
+    schoolSettings.namaKepalaSekolah.trim() ||
+    schoolSettings.namaSekolah.trim() ||
+    'Pengguna Sekolah SIPADU';
+  return {
+    user: {
+      userId: `USR-${idSuffix}`,
+      namaLengkap: displayName,
+      kontak: schoolSettings.npsn
+        ? `npsn-${schoolSettings.npsn}@sipadu.my.id`
+        : 'akses@sipadu.my.id',
+      primaryRole,
+      npsn: schoolSettings.npsn || '',
+      createdAt: new Date().toISOString(),
+    },
+    sessionToken: '',
+  };
 }

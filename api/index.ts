@@ -98,6 +98,14 @@ import {
   submitTkaAnswerAndAdvance,
   terminateTkaParticipantByExaminer,
 } from '../server/tkaService.ts';
+import {
+  deleteSuratAgendaEntry,
+  getNextSuratAgendaNumber,
+  loadSiapbosWorkspace,
+  saveFullSiapbosWorkspace,
+  saveSiapbosTransactionWithCrossSync,
+  upsertSuratAgendaEntry,
+} from '../server/siapbosService.ts';
 import { FriendlyApiError } from '../src/utils/apiClient.ts';
 import { toClientFriendlyError } from '../src/utils/geminiHelpers.ts';
 
@@ -1171,6 +1179,71 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       const data = await terminateTkaParticipantByExaminer(authHeader, body, {
         env: process.env,
       });
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    // ==================== OPERATOR SEKOLAH (SURAT MASUK/KELUAR) & SIAPBOS ====================
+    if (route === 'siapbos/workspace' && method === 'GET') {
+      const schoolKey = getQueryParam(req, 'schoolKey');
+      const data = await loadSiapbosWorkspace(schoolKey, process.env);
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'siapbos/workspace' && method === 'POST') {
+      const payload =
+        body.workspace && typeof body.workspace === 'object'
+          ? (body.workspace as Record<string, unknown>)
+          : body;
+      const data = await saveFullSiapbosWorkspace(body.schoolKey, payload, process.env);
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'siapbos/transaction/save' && method === 'POST') {
+      const txPayload =
+        body.transaction && typeof body.transaction === 'object'
+          ? (body.transaction as Record<string, unknown>)
+          : body;
+      const data = await saveSiapbosTransactionWithCrossSync(body.schoolKey, txPayload, process.env);
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'operator/surat/list' && method === 'GET') {
+      const schoolKey = getQueryParam(req, 'schoolKey');
+      const yearParam = Number(getQueryParam(req, 'tahun')) || new Date().getFullYear();
+      const { workspace, storageMode } = await loadSiapbosWorkspace(schoolKey, process.env);
+      sendJson(res, 200, {
+        ok: true,
+        data: {
+          suratAgenda: workspace.suratAgenda,
+          nextMasukAgenda: getNextSuratAgendaNumber(workspace.suratAgenda, 'MASUK', yearParam),
+          nextKeluarAgenda: getNextSuratAgendaNumber(workspace.suratAgenda, 'KELUAR', yearParam),
+          kodeSingkatSurat: workspace.profile.kodeSingkatSurat || 'SEK',
+          storageMode,
+        },
+      });
+      return;
+    }
+
+    if (route === 'operator/surat/save' && method === 'POST') {
+      const entryPayload =
+        body.entry && typeof body.entry === 'object'
+          ? (body.entry as Record<string, unknown>)
+          : body;
+      const data = await upsertSuratAgendaEntry(body.schoolKey, entryPayload, process.env);
+      sendJson(res, 200, { ok: true, data });
+      return;
+    }
+
+    if (route === 'operator/surat/delete' && method === 'POST') {
+      const data = await deleteSuratAgendaEntry(
+        body.schoolKey,
+        String(body.id ?? ''),
+        process.env
+      );
       sendJson(res, 200, { ok: true, data });
       return;
     }

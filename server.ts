@@ -105,6 +105,14 @@ import {
   submitTkaAnswerAndAdvance,
   terminateTkaParticipantByExaminer,
 } from './server/tkaService.ts';
+import {
+  deleteSuratAgendaEntry,
+  getNextSuratAgendaNumber,
+  loadSiapbosWorkspace,
+  saveFullSiapbosWorkspace,
+  saveSiapbosTransactionWithCrossSync,
+  upsertSuratAgendaEntry,
+} from './server/siapbosService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1135,6 +1143,65 @@ async function startServer() {
         req.body ?? {},
         { env: process.env }
       )
+    )
+  );
+
+  // ==================== OPERATOR SEKOLAH (SURAT MASUK/KELUAR) & SIAPBOS ====================
+  app.get(
+    '/api/siapbos/workspace',
+    handleJsonRoute(async (req) => loadSiapbosWorkspace(req.query?.schoolKey, process.env))
+  );
+
+  app.post(
+    '/api/siapbos/workspace',
+    handleJsonRoute(async (req) => {
+      const payload =
+        req.body?.workspace && typeof req.body.workspace === 'object'
+          ? req.body.workspace
+          : (req.body ?? {});
+      return saveFullSiapbosWorkspace(req.body?.schoolKey, payload, process.env);
+    })
+  );
+
+  app.post(
+    '/api/siapbos/transaction/save',
+    handleJsonRoute(async (req) => {
+      const txPayload =
+        req.body?.transaction && typeof req.body.transaction === 'object'
+          ? req.body.transaction
+          : (req.body ?? {});
+      return saveSiapbosTransactionWithCrossSync(req.body?.schoolKey, txPayload, process.env);
+    })
+  );
+
+  app.get(
+    '/api/operator/surat/list',
+    handleJsonRoute(async (req) => {
+      const yearParam = Number(req.query?.tahun) || new Date().getFullYear();
+      const { workspace, storageMode } = await loadSiapbosWorkspace(req.query?.schoolKey, process.env);
+      return {
+        suratAgenda: workspace.suratAgenda,
+        nextMasukAgenda: getNextSuratAgendaNumber(workspace.suratAgenda, 'MASUK', yearParam),
+        nextKeluarAgenda: getNextSuratAgendaNumber(workspace.suratAgenda, 'KELUAR', yearParam),
+        kodeSingkatSurat: workspace.profile.kodeSingkatSurat || 'SEK',
+        storageMode,
+      };
+    })
+  );
+
+  app.post(
+    '/api/operator/surat/save',
+    handleJsonRoute(async (req) => {
+      const entryPayload =
+        req.body?.entry && typeof req.body.entry === 'object' ? req.body.entry : (req.body ?? {});
+      return upsertSuratAgendaEntry(req.body?.schoolKey, entryPayload, process.env);
+    })
+  );
+
+  app.post(
+    '/api/operator/surat/delete',
+    handleJsonRoute(async (req) =>
+      deleteSuratAgendaEntry(req.body?.schoolKey, String(req.body?.id ?? ''), process.env)
     )
   );
 

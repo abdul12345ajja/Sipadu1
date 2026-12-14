@@ -8,6 +8,7 @@ import {
   Crown,
   Database,
   Info,
+  Landmark,
   Layers,
   LogOut,
   School,
@@ -172,7 +173,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
             {/* Card 1: Kepala Sekolah */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between transition-all duration-150 hover:border-[#0F294A]">
               <div className="space-y-4">
@@ -289,7 +290,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
               </div>
             </div>
 
-            {/* Card 3: Operator Sekolah */}
+            {/* Card 3: Operator Sekolah (Khusus Tugas Tata Usaha, Master Data, Surat & PPDB) */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between transition-all duration-150 hover:border-emerald-700">
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
@@ -297,7 +298,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                     <Database className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-semibold text-emerald-700">
-                    Master Data &amp; PPDB
+                    Persuratan, Master &amp; PPDB
                   </span>
                 </div>
 
@@ -306,8 +307,8 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                     Masuk sebagai Operator Sekolah
                   </h2>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Kelola sinkronisasi NPSN pusat, Kop Surat resmi &amp; logo instansi, impor
-                    Dapodik/EMIS, serta seleksi PPDB Siswa Baru.
+                    Ruang khusus tugas Operator Sekolah: Surat Masuk &amp; Surat Keluar, Master
+                    Data NPSN/Dapodik, Kop Surat, &amp; PPDB Siswa Baru.
                   </p>
                 </div>
 
@@ -315,15 +316,15 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Master Data Terpadu:</strong> Tarik profil NPSN, impor Excel Dapodik /
-                      EMIS, dan kelola daftar PTK &amp; Peserta Didik
+                      <strong>Surat Masuk &amp; Surat Keluar:</strong> Buku Agenda digital, nomor
+                      surat otomatis lintas modul, filter bulan/tahun, &amp; cetak PDF/Excel
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Kop Surat Instansi:</strong> Unggah logo Kabupaten/Yayasan, logo
-                      sekolah, atau banner Kop Surat penuh siap cetak
+                      <strong>Master Data &amp; Kop Surat:</strong> Tarik profil NPSN, impor Excel
+                      Dapodik / EMIS, kelola PTK/Siswa &amp; Kop Surat instansi
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -343,6 +344,65 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                   className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap"
                 >
                   <span>Masuk sebagai Operator Sekolah</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+              </div>
+            </div>
+
+            {/* Card 4: SIAPBOS (Ruang Kerja Terpisah Khusus Bendahara / Dana BOSP) */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between transition-all duration-150 hover:border-sky-800">
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-sky-800 text-amber-300 flex items-center justify-center shrink-0">
+                    <Landmark className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold text-sky-800">
+                    Khusus Dana BOSP &amp; SPJ
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h2 className="text-lg font-bold text-[#0F294A]">
+                    Masuk ke SIAPBOS (Dana BOSP)
+                  </h2>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Ruang terpisah Bendahara &amp; Pengelola BOSP dengan konsep Single-Input
+                    Multi-Output untuk seluruh berkas SPJ sekolah.
+                  </p>
+                </div>
+
+                <ul className="space-y-2 pt-3 border-t border-slate-100 text-xs text-slate-700">
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Impor ARKAS &amp; Master BOSP:</strong> Impor Excel ARKAS/e-RKAM,
+                      database Pegawai/Rekanan, &amp; kalkulator PPN/PPh 21/22/23 otomatis
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Pembukuan Otomatis:</strong> BKU, Pembantu Tunai/Bank/Pajak, BA
+                      Pemeriksaan Kas, &amp; Realisasi per Komponen BOSP
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>1-Klik Bundel SPJ:</strong> Cetak 15+ berkas SPJ &amp; otomatis
+                      daftarkan nomor SPK/SPPD ke Surat Keluar Operator
+                    </span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="pt-5 mt-5 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => onSelectRole('siapbos')}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-sky-800 hover:bg-sky-900 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <span>Masuk ke SIAPBOS</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>

@@ -96,7 +96,8 @@ export function registerAccount(input: {
   const primaryRole: UserRole | null =
     input.primaryRole === 'principal' ||
     input.primaryRole === 'teacher' ||
-    input.primaryRole === 'operator'
+    input.primaryRole === 'operator' ||
+    input.primaryRole === 'siapbos'
       ? input.primaryRole
       : null;
   const npsn = String(input.npsn ?? '').replace(/\D+/g, '').slice(0, 8);
@@ -168,7 +169,7 @@ export function registerAccount(input: {
   const sessionToken = createSignedToken(
     {
       user,
-      exp: Date.now() + 24 * 60 * 60 * 1000,
+      exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
     },
     'session'
   );
@@ -250,7 +251,7 @@ export function loginAccount(input: {
   const sessionToken = createSignedToken(
     {
       user: record.user,
-      exp: Date.now() + 24 * 60 * 60 * 1000,
+      exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
     },
     'session'
   );

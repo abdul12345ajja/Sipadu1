@@ -294,7 +294,7 @@ export function doesBundleCoverTeacherContext(
 
 export function doesSubscriptionCoverScope(
   sub: VerifiedPaymentReceipt | null | undefined,
-  ownerScope: 'principal' | 'teacher' | 'operator',
+  ownerScope: UserRole,
   nowMs = Date.now(),
   ctx?: ActiveSchoolPrintContext
 ): boolean {
