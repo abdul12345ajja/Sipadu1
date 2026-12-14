@@ -22,6 +22,8 @@ export interface SuratAgendaEntry {
   jenisDokumenSiapbos?: SiapbosLetterType;
   siapbosTxId?: string;
   lampiranNama?: string;
+  arsipUrl?: string;
+  isiSuratResmi?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -85,6 +87,7 @@ export interface SiapbosSchoolFinanceProfile {
   nipBendahara: string;
   namaPengurusBarang: string;
   nipPengurusBarang: string;
+  noSkPemeriksa?: string;
   namaKomiteSekolah: string;
   kodeSingkatSurat: string;
 }
@@ -150,6 +153,7 @@ export interface SiapbosHonorariumRow {
   hasNpwp: boolean;
   noRekening: string;
   volumeLabel: string; // e.g., "1 Bulan" or "12 JP"
+  honorSatuan?: number;
   jumlahBruto: number;
   tarifPph21Persen: number;
   potonganPph21: number;
@@ -248,6 +252,8 @@ export interface SiapbosTransaction {
   kegiatanRapat?: SiapbosKegiatanRapatDetail;
   dokumentasiPhotos: SiapbosPhotoAttachment[];
   checklistSpj: SiapbosSpjChecklist;
+  letterId?: string;
+  tanggalKirim?: string;
   suratTugasNo: string;
   sppdNo: string;
   spkNo: string;

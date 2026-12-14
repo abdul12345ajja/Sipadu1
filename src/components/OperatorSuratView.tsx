@@ -4,16 +4,21 @@ import {
   Cloud,
   Download,
   Edit3,
+  Eye,
+  FileCheck,
   FileSpreadsheet,
   Inbox,
   Landmark,
   MailCheck,
+  Paperclip,
   Plus,
   Printer,
   Search,
   Send,
   Sparkles,
   Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
 import {
   buildOfficialLetterNumber,
@@ -47,6 +52,69 @@ const BULAN_OPTIONS = [
   { value: '12', label: 'Desember' },
 ];
 
+interface SuratKeluarQuickTemplate {
+  id: string;
+  label: string;
+  shortDesc: string;
+  kodeKlasifikasi: string;
+  sifatSurat: SuratSifat;
+  asalAtauTujuan: string;
+  perihal: string;
+  ringkasanIsi: string;
+  buildIsiSurat: (namaSekolah: string) => string;
+}
+
+const SURAT_KELUAR_TEMPLATES: SuratKeluarQuickTemplate[] = [
+  {
+    id: 'mutasi_siswa',
+    label: 'Surat Ket. Aktif / Pindah (Mutasi)',
+    shortDesc: 'Keterangan siswa aktif atau surat pindah mutasi Dapodik.',
+    kodeKlasifikasi: '422',
+    sifatSurat: 'Biasa',
+    asalAtauTujuan: 'Orang Tua / Wali Murid & Kepala Sekolah Tujuan',
+    perihal: 'Surat Keterangan Siswa Aktif / Pindah Sekolah (Mutasi)',
+    ringkasanIsi: 'Keterangan status aktif peserta didik / rekomendasi mutasi pindah sekolah.',
+    buildIsiSurat: (namaSekolah) =>
+      `Yang bertanda tangan di bawah ini Kepala ${namaSekolah} menerangkan dengan sesungguhnya bahwa:\n\nNama Peserta Didik : [Nama Lengkap Siswa]\nNIS / NISN            : [Nomor NIS / NISN]\nTempat, Tgl Lahir   : [Kota, Tanggal Lahir]\nKelas / Rombel      : [Kelas / Tingkat]\nNama Orang Tua/Wali : [Nama Orang Tua]\n\nAdalah benar peserta didik yang terdaftar aktif pada ${namaSekolah} Tahun Pelajaran berjalan dan mengajukan permohonan keterangan aktif / pindah sekolah (mutasi) ke [Nama Sekolah Tujuan] sesuai alasan: [Alasan Pindah / Keperluan].\n\nDemikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.`,
+  },
+  {
+    id: 'undangan_wali',
+    label: 'Undangan Rapat Wali Murid / Komite',
+    shortDesc: 'Rapat sosialisasi program sekolah, ARKAS, atau pembagian rapor.',
+    kodeKlasifikasi: '005',
+    sifatSurat: 'Penting',
+    asalAtauTujuan: 'Yth. Bapak/Ibu Orang Tua/Wali Murid & Pengurus Komite Sekolah',
+    perihal: 'Undangan Rapat Koordinasi Wali Murid & Komite Sekolah',
+    ringkasanIsi: 'Undangan rapat koordinasi program pendidikan dan komite sekolah.',
+    buildIsiSurat: (namaSekolah) =>
+      `Dengan hormat,\n\nDalam rangka peningkatan mutu layanan pendidikan serta penyampaian program kerja ${namaSekolah}, kami mengharap kehadiran Bapak/Ibu Orang Tua/Wali Murid dan Pengurus Komite Sekolah pada:\n\nHari / Tanggal : [Hari, Tanggal Rapat]\nWaktu          : Pukul [08.30 WIB] s.d. selesai\nTempat         : Aula / Ruang Pertemuan ${namaSekolah}\nAcara          : 1. Sosialisasi Program Kerja & Rencana Kegiatan Sekolah\n                 2. Koordinasi Pendampingan Belajar Peserta Didik\n                 3. Lain-lain\n\nMengingat pentingnya acara tersebut, dimohon kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kerja samanya kami ucapkan terima kasih.`,
+  },
+  {
+    id: 'permohonan_rekomendasi',
+    label: 'Surat Permohonan / Rekomendasi',
+    shortDesc: 'Permohonan bantuan, izin kegiatan, atau rekomendasi kedinasan.',
+    kodeKlasifikasi: '421',
+    sifatSurat: 'Penting',
+    asalAtauTujuan: 'Yth. Kepala Dinas Pendidikan / Instansi Terkait',
+    perihal: 'Permohonan Rekomendasi / Dukungan Pelaksanaan Kegiatan Sekolah',
+    ringkasanIsi: 'Permohonan rekomendasi dan dukungan pelaksanaan program satuan pendidikan.',
+    buildIsiSurat: (namaSekolah) =>
+      `Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya [Nama Program / Kegiatan] di lingkungan ${namaSekolah}, bersama ini kami mengajukan permohonan rekomendasi dan dukungan pelaksanaan kegiatan dimaksud guna kelancaran administrasi serta peningkatan mutu pembelajaran di satuan pendidikan kami.\n\nSebagai bahan pertimbangan, bersama surat ini kami lampirkan rincian rencana kegiatan dan data pendukung yang diperlukan.\n\nDemikian permohonan ini kami sampaikan. Atas perhatian, arahan, dan perkenan Bapak/Ibu, kami ucapkan terima kasih.`,
+  },
+  {
+    id: 'surat_tugas_umum',
+    label: 'Surat Tugas Umum Guru / Operator',
+    shortDesc: 'Penugasan dinas luar, operator Dapodik/ANBK, atau pelatihan.',
+    kodeKlasifikasi: '094',
+    sifatSurat: 'Penting',
+    asalAtauTujuan: 'Guru / Tenaga Kependidikan / Operator Sekolah',
+    perihal: 'Surat Tugas Pelaksanaan Kegiatan / Pendataan Sekolah',
+    ringkasanIsi: 'Penugasan resmi guru/operator mengikuti kegiatan atau pendataan kedinasan.',
+    buildIsiSurat: (namaSekolah) =>
+      `Dasar : Program Kerja ${namaSekolah} dan Surat Undangan / Edaran Instansi Terkait.\n\nMENUGASKAN KEPADA:\nNama        : [Nama Lengkap & Gelar Pegawai]\nNIP / NUPTK : [Nomor Induk Pegawai]\nJabatan     : [Guru / Operator Sekolah]\n\nUNTUK:\nMelaksanakan tugas [Nama Kegiatan / Bimtek / Koordinasi Dinas] pada tanggal [Tanggal Pelaksanaan] bertempat di [Lokasi / Instansi Tujuan], serta melaporkan hasil pelaksanaan tugas kepada Kepala Sekolah setelah kegiatan selesai.\n\nDemikian surat tugas ini diterbitkan untuk dilaksanakan dengan penuh tanggung jawab.`,
+  },
+];
+
 interface OperatorSuratViewProps {
   schoolKey: string;
   suratAgenda: SuratAgendaEntry[];
@@ -66,7 +134,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
   onOpenSiapbos,
   onNotice,
 }) => {
-  const { schoolSettings, kopSurat, paperSize } = useSchoolContext();
+  const { schoolSettings, kopSurat, paperSize, updatePaperSize } = useSchoolContext();
   const todayIso = new Date().toISOString().slice(0, 10);
   const currentYear = String(new Date().getFullYear());
 
@@ -85,7 +153,9 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     schoolSettings.namaKepalaSekolah || 'Kepala Sekolah'
   );
   const [ringkasanIsi, setRingkasanIsi] = useState('');
+  const [isiSuratResmi, setIsiSuratResmi] = useState('');
   const [lampiranNama, setLampiranNama] = useState('');
+  const [arsipUrl, setArsipUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [formFeedback, setFormFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
     null
@@ -94,12 +164,18 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
   // Buku Agenda Filters
   const [filterJenis, setFilterJenis] = useState<'ALL' | SuratJenis>('ALL');
   const [filterSumber, setFilterSumber] = useState<'ALL' | 'OPERATOR' | 'SIAPBOS'>('ALL');
+  const [filterKlasifikasi, setFilterKlasifikasi] = useState<string>('ALL');
   const [filterBulan, setFilterBulan] = useState<string>('ALL');
   const [filterTahun, setFilterTahun] = useState<string>(currentYear);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Official Surat Keluar Modal Previewer
+  const [previewEntry, setPreviewEntry] = useState<SuratAgendaEntry | null>(null);
+
   const agendaPrintRef = useRef<HTMLDivElement | null>(null);
   const agendaSheetRef = useRef<HTMLDivElement | null>(null);
+  const arsipFileInputRef = useRef<HTMLInputElement | null>(null);
+  const letterPreviewRef = useRef<HTMLDivElement | null>(null);
 
   const availableYears = useMemo(() => {
     const yrs = new Set<string>([currentYear]);
@@ -142,6 +218,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
       .filter((s) => {
         if (filterJenis !== 'ALL' && s.jenisSurat !== filterJenis) return false;
         if (filterSumber !== 'ALL' && s.sumberModul !== filterSumber) return false;
+        if (filterKlasifikasi !== 'ALL' && s.kodeKlasifikasi !== filterKlasifikasi) return false;
         if (filterTahun !== 'ALL' && String(s.tahunSurat) !== filterTahun) return false;
         if (filterBulan !== 'ALL' && s.tanggalSurat.slice(5, 7) !== filterBulan) return false;
         if (!q) return true;
@@ -152,7 +229,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
           s.ringkasanIsi.toLowerCase().includes(q)
         );
       });
-  }, [filterBulan, filterJenis, filterSumber, filterTahun, searchQuery, suratAgenda]);
+  }, [filterBulan, filterJenis, filterKlasifikasi, filterSumber, filterTahun, searchQuery, suratAgenda]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -165,7 +242,9 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     setSifatSurat('Biasa');
     setDisposisiAtauPenandatangan(schoolSettings.namaKepalaSekolah || 'Kepala Sekolah');
     setRingkasanIsi('');
+    setIsiSuratResmi('');
     setLampiranNama('');
+    setArsipUrl('');
   };
 
   const handleGenerateAutoNumber = () => {
@@ -176,6 +255,91 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
       tanggalSurat,
     });
     setNomorSurat(nextNo);
+  };
+
+  const handleApplyTemplate = (tpl: SuratKeluarQuickTemplate) => {
+    const namaSekolah = blankOr(schoolSettings.namaSekolah, 'Satuan Pendidikan');
+    setKodeKlasifikasi(tpl.kodeKlasifikasi);
+    setSifatSurat(tpl.sifatSurat);
+    setAsalAtauTujuan(tpl.asalAtauTujuan);
+    setPerihal(tpl.perihal);
+    setRingkasanIsi(tpl.ringkasanIsi);
+    setIsiSuratResmi(tpl.buildIsiSurat(namaSekolah));
+    if (!nomorSurat.trim()) {
+      setNomorSurat(
+        buildOfficialLetterNumber({
+          kodeKlasifikasi: tpl.kodeKlasifikasi,
+          nomorAgenda: nextAgendaNoKeluar,
+          kodeSingkatSekolah: kodeSingkatSurat || 'SEK',
+          tanggalSurat,
+        })
+      );
+    }
+    setFormFeedback({
+      tone: 'success',
+      text: `Template "${tpl.label}" diterapkan. Silakan sesuaikan data di dalam tanda [kurung] lalu simpan atau cetak.`,
+    });
+  };
+
+  const handleUploadArsipFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 1_600_000) {
+      setFormFeedback({
+        tone: 'error',
+        text: 'Ukuran file scan arsip maksimal 1,5 MB. Untuk file lebih besar, tempelkan tautan Google Drive pada kolom URL.',
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setArsipUrl(reader.result);
+        if (!lampiranNama.trim()) setLampiranNama(file.name);
+        setFormFeedback({
+          tone: 'success',
+          text: `Berkas scan "${file.name}" berhasil dilampirkan ke arsip surat.`,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleOpenDraftPreview = () => {
+    const effectiveNo =
+      nomorSurat.trim() ||
+      buildOfficialLetterNumber({
+        kodeKlasifikasi,
+        nomorAgenda: nextAgendaNoKeluar,
+        kodeSingkatSekolah: kodeSingkatSurat || 'SEK',
+        tanggalSurat,
+      });
+    setPreviewEntry({
+      id: editingId || 'DRAFT-PREVIEW',
+      schoolKey,
+      jenisSurat: 'KELUAR',
+      tahunSurat: Number(tanggalSurat.slice(0, 4)) || Number(currentYear),
+      nomorAgenda: nextAgendaNoKeluar,
+      kodeKlasifikasi,
+      nomorSurat: effectiveNo,
+      tanggalSurat,
+      tanggalAgenda,
+      asalAtauTujuan: asalAtauTujuan.trim() || 'Pihak Terkait / Penerima Surat',
+      perihal: perihal.trim() || 'Surat Dinas Sekolah',
+      sifatSurat,
+      disposisiAtauPenandatangan: disposisiAtauPenandatangan.trim() || 'Kepala Sekolah',
+      ringkasanIsi: ringkasanIsi.trim(),
+      isiSuratResmi:
+        isiSuratResmi.trim() ||
+        ringkasanIsi.trim() ||
+        `Bersama surat ini kami sampaikan perihal: ${perihal.trim() || 'Informasi Kedinasan Sekolah'} untuk ditindaklanjuti sebagaimana mestinya.`,
+      sumberModul: 'OPERATOR',
+      lampiranNama: lampiranNama.trim(),
+      arsipUrl: arsipUrl.trim(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
   };
 
   const handleSaveSurat = async (e: React.FormEvent, jenisSurat: SuratJenis) => {
@@ -203,7 +367,9 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
         sifatSurat,
         disposisiAtauPenandatangan: disposisiAtauPenandatangan.trim(),
         ringkasanIsi: ringkasanIsi.trim(),
+        isiSuratResmi: jenisSurat === 'KELUAR' ? isiSuratResmi.trim() : '',
         lampiranNama: lampiranNama.trim(),
+        arsipUrl: arsipUrl.trim(),
         sumberModul: 'OPERATOR',
       });
       onAgendaUpdated(result.suratAgenda, result.synced);
@@ -236,7 +402,9 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     setSifatSurat(entry.sifatSurat);
     setDisposisiAtauPenandatangan(entry.disposisiAtauPenandatangan);
     setRingkasanIsi(entry.ringkasanIsi);
+    setIsiSuratResmi(entry.isiSuratResmi || '');
     setLampiranNama(entry.lampiranNama || '');
+    setArsipUrl(entry.arsipUrl || '');
     setFormFeedback(null);
     setActiveTab(entry.jenisSurat === 'MASUK' ? 'masuk' : 'keluar');
   };
@@ -394,6 +562,36 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
           onSubmit={(e) => void handleSaveSurat(e, activeTab === 'masuk' ? 'MASUK' : 'KELUAR')}
           className="no-print bg-white border border-slate-200 rounded-xl p-6 space-y-5"
         >
+          {/* Quick Templates for Surat Keluar */}
+          {activeTab === 'keluar' && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FileCheck className="w-4 h-4 text-[#0F294A]" />
+                  <h4 className="text-xs font-bold text-[#0F294A]">
+                    Buat Surat dari Template Resmi (1-Klik Isi Redaksi)
+                  </h4>
+                </div>
+                <span className="text-[11px] text-slate-500">
+                  Pilih format baku untuk mengisi kode klasifikasi &amp; redaksi surat otomatis
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {SURAT_KELUAR_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleApplyTemplate(tpl)}
+                    className="text-left p-3 rounded-lg bg-white border border-slate-200 hover:border-[#0F294A] hover:bg-slate-50 transition-colors space-y-1"
+                  >
+                    <p className="text-xs font-bold text-[#0F294A]">{tpl.label}</p>
+                    <p className="text-[11px] text-slate-500 leading-snug">{tpl.shortDesc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h3 className="text-base font-bold text-[#0F294A]">
@@ -582,6 +780,69 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
+
+            {activeTab === 'keluar' && (
+              <div className="md:col-span-3">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Redaksi / Isi Surat Resmi (Dicetak pada Lembar F4/A4 Kop Sekolah)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleOpenDraftPreview}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Pratinjau &amp; Cetak Surat Resmi</span>
+                  </button>
+                </div>
+                <textarea
+                  rows={7}
+                  value={isiSuratResmi}
+                  onChange={(e) => setIsiSuratResmi(e.target.value)}
+                  placeholder="Klik salah satu Template Resmi di atas atau ketik naskah surat lengkap di sini..."
+                  className="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-lg font-serif leading-relaxed"
+                />
+              </div>
+            )}
+
+            <div className="md:col-span-3 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                  <Paperclip className="w-3.5 h-3.5 text-[#0F294A]" />
+                  <span>Arsip Scan PDF / Tautan Digital Surat (Opsional)</span>
+                </label>
+                <div>
+                  <input
+                    ref={arsipFileInputRef}
+                    type="file"
+                    accept=".pdf,image/*"
+                    onChange={handleUploadArsipFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => arsipFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#0F294A] bg-white border border-slate-300 hover:bg-slate-100 rounded"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Unggah Scan PDF/Foto</span>
+                  </button>
+                </div>
+              </div>
+              <input
+                type="text"
+                value={arsipUrl}
+                onChange={(e) => setArsipUrl(e.target.value)}
+                placeholder="Tempel tautan Google Drive / Cloud atau unggah scan PDF langsung di kanan..."
+                className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded bg-white font-mono"
+              />
+              {arsipUrl && (
+                <p className="text-[11px] text-emerald-700">
+                  Arsip terlampir ({arsipUrl.startsWith('data:') ? 'Berkas Lokal Tersimpan di Cloud' : arsipUrl}).
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
@@ -592,6 +853,16 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
             >
               Lihat Buku Agenda
             </button>
+            {activeTab === 'keluar' && (
+              <button
+                type="button"
+                onClick={handleOpenDraftPreview}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0F294A] bg-amber-100 border border-amber-300 hover:bg-amber-200 rounded-lg"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Preview Surat ({paperSize})</span>
+              </button>
+            )}
             <button
               type="submit"
               disabled={saving}
@@ -615,7 +886,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
         <div className="space-y-4">
           {/* Filter & Action Toolbar */}
           <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
               <div className="lg:col-span-2 relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -638,6 +909,19 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
               </select>
 
               <select
+                value={filterKlasifikasi}
+                onChange={(e) => setFilterKlasifikasi(e.target.value)}
+                className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="ALL">Semua Klasifikasi</option>
+                {SURAT_KLASIFIKASI_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 value={filterBulan}
                 onChange={(e) => setFilterBulan(e.target.value)}
                 className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
@@ -653,9 +937,9 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 <select
                   value={filterTahun}
                   onChange={(e) => setFilterTahun(e.target.value)}
-                  className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono"
+                  className="flex-1 px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono"
                 >
-                  <option value="ALL">Semua Tahun</option>
+                  <option value="ALL">Semua Thn</option>
                   {availableYears.map((y) => (
                     <option key={y} value={y}>
                       {y}
@@ -669,7 +953,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   }
                   className="flex-1 px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                 >
-                  <option value="ALL">Semua Sumber</option>
+                  <option value="ALL">Semua Modul</option>
                   <option value="OPERATOR">Operator</option>
                   <option value="SIAPBOS">SIAPBOS</option>
                 </select>
@@ -783,9 +1067,35 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                               ? `Terhubung Otomatis SIAPBOS (${item.jenisDokumenSiapbos || 'BOSP'})`
                               : `Operator · ${item.disposisiAtauPenandatangan}`}
                           </p>
+                          {item.arsipUrl && (
+                            <a
+                              href={item.arsipUrl}
+                              download={
+                                item.arsipUrl.startsWith('data:')
+                                  ? item.lampiranNama || `Arsip_${item.nomorAgenda}.pdf`
+                                  : undefined
+                              }
+                              target={item.arsipUrl.startsWith('data:') ? undefined : '_blank'}
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-[#0F294A] underline"
+                            >
+                              <Paperclip className="w-3 h-3" />
+                              <span>{item.lampiranNama || 'Lihat Scan Arsip'}</span>
+                            </a>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <div className="inline-flex items-center gap-1">
+                            {item.jenisSurat === 'KELUAR' && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewEntry(item)}
+                                title="Pratinjau & Cetak Surat Resmi"
+                                className="p-1.5 text-[#0F294A] hover:bg-slate-100 rounded"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleEditEntry(item)}
@@ -956,6 +1266,206 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   </div>
                 </div>
               </footer>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* OFFICIAL SURAT KELUAR PREVIEW MODAL (F4 / A4) */}
+      {previewEntry && (
+        <div className="fixed inset-0 z-50 bg-slate-900/75 flex flex-col overflow-hidden">
+          <div className="no-print bg-[#0F294A] text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
+            <div>
+              <h4 className="text-sm font-bold">
+                Pratinjau Surat Dinas Resmi — {previewEntry.nomorSurat}
+              </h4>
+              <p className="text-[11px] text-slate-300">
+                {previewEntry.perihal} · {previewEntry.asalAtauTujuan}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded bg-white/10 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => updatePaperSize('F4')}
+                  className={`px-2.5 py-1 rounded font-semibold ${
+                    paperSize === 'F4' ? 'bg-amber-400 text-[#0F294A]' : 'text-white'
+                  }`}
+                >
+                  F4 Folio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePaperSize('A4')}
+                  className={`px-2.5 py-1 rounded font-semibold ${
+                    paperSize === 'A4' ? 'bg-amber-400 text-[#0F294A]' : 'text-white'
+                  }`}
+                >
+                  A4
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  printSchoolDocument(
+                    letterPreviewRef.current,
+                    `Surat_Dinas_${previewEntry.nomorAgenda}_${previewEntry.tahunSurat}`,
+                    paperSize,
+                    onNotice
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-white text-[#0F294A] rounded-lg hover:bg-slate-100"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Cetak ({paperSize})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (letterPreviewRef.current) {
+                    void downloadSchoolDocumentPdf(
+                      letterPreviewRef.current,
+                      `Surat_Dinas_${previewEntry.nomorAgenda}_${previewEntry.tahunSurat}`,
+                      paperSize
+                    );
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-amber-400 text-[#0F294A] rounded-lg hover:bg-amber-300"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewEntry(null)}
+                className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10"
+                title="Tutup Pratinjau"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6 flex justify-center">
+            <div ref={letterPreviewRef} className="print-container">
+              <div
+                className={`a4-sheet ${paperSize === 'F4' ? 'paper-f4' : 'paper-a4'} space-y-5 text-slate-900 shadow-2xl`}
+              >
+                {kopSurat.mode === 'image' && kopSurat.bannerImageDataUrl ? (
+                  <header className="border-b-2 border-[#0F294A] pb-3">
+                    <img
+                      src={kopSurat.bannerImageDataUrl}
+                      alt="Kop Surat Sekolah"
+                      className="max-h-28 w-full object-contain mx-auto"
+                    />
+                  </header>
+                ) : (
+                  <header className="border-b-2 border-[#0F294A] pb-3 flex items-center justify-between gap-4">
+                    <div className="w-16 h-16 flex items-center justify-center shrink-0">
+                      {kopSurat.logoKiriDataUrl && (
+                        <img
+                          src={kopSurat.logoKiriDataUrl}
+                          alt="Logo Daerah"
+                          className="max-h-16 max-w-16 object-contain"
+                        />
+                      )}
+                    </div>
+                    <div className="flex-1 text-center space-y-0.5">
+                      {kopSurat.headerLine1.trim() && (
+                        <p className="text-xs font-bold uppercase text-[#0F294A]">
+                          {kopSurat.headerLine1}
+                        </p>
+                      )}
+                      {kopSurat.headerLine2.trim() && (
+                        <p className="text-xs font-bold uppercase text-[#0F294A]">
+                          {kopSurat.headerLine2}
+                        </p>
+                      )}
+                      <h2 className="text-lg font-bold uppercase text-[#0F294A] font-serif">
+                        {blankOr(schoolSettings.namaSekolah, 'SATUAN PENDIDIKAN')}
+                      </h2>
+                      <p className="text-[11px] text-slate-600">
+                        {blankOr(schoolSettings.alamatSekolah, 'Alamat Sekolah')} · NPSN{' '}
+                        {blankOr(schoolSettings.npsn, '—')}
+                      </p>
+                    </div>
+                    <div className="w-16 h-16 flex items-center justify-center shrink-0">
+                      {kopSurat.logoKananDataUrl && (
+                        <img
+                          src={kopSurat.logoKananDataUrl}
+                          alt="Logo Sekolah"
+                          className="max-h-16 max-w-16 object-contain"
+                        />
+                      )}
+                    </div>
+                  </header>
+                )}
+
+                <div className="flex justify-between items-start text-xs pt-2">
+                  <table className="border-collapse">
+                    <tbody>
+                      <tr>
+                        <td className="pr-3 py-0.5">Nomor</td>
+                        <td className="pr-2">:</td>
+                        <td className="font-mono font-semibold">{previewEntry.nomorSurat}</td>
+                      </tr>
+                      <tr>
+                        <td className="pr-3 py-0.5">Sifat</td>
+                        <td className="pr-2">:</td>
+                        <td>{previewEntry.sifatSurat}</td>
+                      </tr>
+                      <tr>
+                        <td className="pr-3 py-0.5">Lampiran</td>
+                        <td className="pr-2">:</td>
+                        <td>{previewEntry.lampiranNama || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td className="pr-3 py-0.5 align-top">Perihal</td>
+                        <td className="pr-2 align-top">:</td>
+                        <td className="font-bold max-w-xs">{previewEntry.perihal}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div className="text-right">
+                    <p>
+                      {blankOr(schoolSettings.kotaTempatCetak, 'Tempat')},{' '}
+                      {formatIndonesianDate(previewEntry.tanggalSurat)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-xs space-y-1 pt-2">
+                  <p>Kepada Yth.</p>
+                  <p className="font-bold">{previewEntry.asalAtauTujuan}</p>
+                  <p>di Tempat</p>
+                </div>
+
+                <div className="text-xs leading-relaxed whitespace-pre-line font-serif py-2 min-h-[220px]">
+                  {previewEntry.isiSuratResmi?.trim() ||
+                    previewEntry.ringkasanIsi?.trim() ||
+                    `Dengan hormat,\n\nBersama surat ini kami sampaikan perihal ${previewEntry.perihal} untuk dapat diperhatikan dan ditindaklanjuti sebagaimana mestinya.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.`}
+                </div>
+
+                <div className="flex justify-end pt-4 text-xs print-avoid-break">
+                  <div className="w-64 space-y-14">
+                    <div>
+                      <p>Kepala {blankOr(schoolSettings.namaSekolah, 'Sekolah')},</p>
+                    </div>
+                    <div>
+                      <p className="font-bold underline">
+                        {blankOr(
+                          previewEntry.disposisiAtauPenandatangan ||
+                            schoolSettings.namaKepalaSekolah,
+                          '________________________'
+                        )}
+                      </p>
+                      <p className="font-mono">
+                        NIP. {blankOr(schoolSettings.nipKepalaSekolah, '—')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

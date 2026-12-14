@@ -349,7 +349,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
               </div>
             </div>
 
-            {/* Card 4: SIAPBOS (Ruang Kerja Terpisah Khusus Bendahara / Dana BOSP) */}
+            {/* Card 4: SIAPBOS (Ruang Kerja Terpisah Khusus Kepala Sekolah & Bendahara BOSP) */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between transition-all duration-150 hover:border-sky-800">
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
@@ -357,7 +357,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                     <Landmark className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-semibold text-sky-800">
-                    Khusus Dana BOSP &amp; SPJ
+                    Kendali BOSP Anti-Pusing
                   </span>
                 </div>
 
@@ -366,8 +366,8 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                     Masuk ke SIAPBOS (Dana BOSP)
                   </h2>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Ruang terpisah Bendahara &amp; Pengelola BOSP dengan konsep Single-Input
-                    Multi-Output untuk seluruh berkas SPJ sekolah.
+                    Beranda ringkas untuk Kepala Sekolah &amp; Bendahara: 1x catat belanja otomatis
+                    menyiapkan pajak, BKU, cek kesiapan audit, dan 15+ berkas SPJ siap cetak.
                   </p>
                 </div>
 
@@ -375,22 +375,22 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Impor ARKAS &amp; Master BOSP:</strong> Impor Excel ARKAS/e-RKAM,
-                      database Pegawai/Rekanan, &amp; kalkulator PPN/PPh 21/22/23 otomatis
+                      <strong>Beranda Kepala Sekolah &amp; Demo 1-Klik:</strong> Langsung lihat status
+                      kesiapan audit Inspektorat atau muat contoh data sekolah tanpa ketik
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Pembukuan Otomatis:</strong> BKU, Pembantu Tunai/Bank/Pajak, BA
-                      Pemeriksaan Kas, &amp; Realisasi per Komponen BOSP
+                      <strong>Paket Belanja Cepat &amp; Auto-Pilot Pajak:</strong> Hitung PPN 11%,
+                      PPh 21, PPh 22 (&gt;2jt), dan PPh 23 otomatis tanpa rumus manual
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
                     <span>
-                      <strong>1-Klik Bundel SPJ:</strong> Cetak 15+ berkas SPJ &amp; otomatis
-                      daftarkan nomor SPK/SPPD ke Surat Keluar Operator
+                      <strong>1-Klik Bundel SPJ F4/A4:</strong> Cetak Kuitansi, SPK, BAPB, BAST, BKU,
+                      SPTJM &amp; otomatis catat nomor ke Surat Keluar Operator
                     </span>
                   </li>
                 </ul>
@@ -402,7 +402,7 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
                   onClick={() => onSelectRole('siapbos')}
                   className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-sky-800 hover:bg-sky-900 rounded-lg transition-colors whitespace-nowrap"
                 >
-                  <span>Masuk ke SIAPBOS</span>
+                  <span>Buka Beranda SIAPBOS</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>

@@ -65,6 +65,7 @@ export function createEmptyWorkspace(schoolKey: string): SiapbosCloudWorkspace {
       nipBendahara: '',
       namaPengurusBarang: '',
       nipPengurusBarang: '',
+      noSkPemeriksa: '',
       namaKomiteSekolah: '',
       kodeSingkatSurat: 'SEK',
     },
@@ -279,6 +280,8 @@ export async function upsertSuratAgendaEntry(
     jenisDokumenSiapbos: input.jenisDokumenSiapbos,
     siapbosTxId: input.siapbosTxId,
     lampiranNama: String(input.lampiranNama ?? '').trim(),
+    arsipUrl: String(input.arsipUrl ?? '').trim(),
+    isiSuratResmi: String(input.isiSuratResmi ?? '').trim(),
     createdAt: existingIdx >= 0 ? workspace.suratAgenda[existingIdx].createdAt : nowIso,
     updatedAt: nowIso,
   };
@@ -315,7 +318,7 @@ function registerOrSyncSiapbosLetter(params: {
   tanggalSurat: string;
   tujuan: string;
   perihal: string;
-}): { nomorSurat: string; agenda: SuratAgendaEntry[] } {
+}): { letterId: string; nomorSurat: string; agenda: SuratAgendaEntry[] } {
   const { workspace, txId, letterType, requestedNumber, tanggalSurat, tujuan, perihal } = params;
   const tahunSurat = Number(tanggalSurat.slice(0, 4)) || new Date().getFullYear();
   const kodeByType: Record<SiapbosLetterType, { kode: string; suffix: string; label: string }> = {
@@ -343,7 +346,7 @@ function registerOrSyncSiapbosLetter(params: {
       updatedAt: nowIso,
     };
     const nextAgenda = workspace.suratAgenda.map((item, idx) => (idx === existingIdx ? updated : item));
-    return { nomorSurat: finalNo, agenda: nextAgenda };
+    return { letterId: updated.id, nomorSurat: finalNo, agenda: nextAgenda };
   }
 
   const nextNo = getNextSuratAgendaNumber(workspace.suratAgenda, 'KELUAR', tahunSurat);
@@ -381,6 +384,7 @@ function registerOrSyncSiapbosLetter(params: {
   };
 
   return {
+    letterId: newEntry.id,
     nomorSurat: finalNo,
     agenda: [newEntry, ...workspace.suratAgenda],
   };
@@ -483,6 +487,7 @@ export async function saveSiapbosTransactionWithCrossSync(
   let sppdNo = String(input.sppdNo ?? '').trim();
   let spkNo = String(input.spkNo ?? '').trim();
   let suratPengantarNo = String(input.suratPengantarNo ?? '').trim();
+  let primaryLetterId = String(input.letterId ?? '').trim();
 
   const autoMap = input.autoRegisterLetters ?? {};
   const shouldRegSt = Boolean(autoMap.SURAT_TUGAS) || Boolean(suratTugasNo);
@@ -501,6 +506,7 @@ export async function saveSiapbosTransactionWithCrossSync(
       perihal: uraianKegiatan,
     });
     suratTugasNo = synced.nomorSurat;
+    if (!primaryLetterId) primaryLetterId = synced.letterId;
     workingWorkspace = { ...workingWorkspace, suratAgenda: synced.agenda };
     registeredNumbers.push(`Surat Tugas: ${suratTugasNo}`);
   }
@@ -516,6 +522,7 @@ export async function saveSiapbosTransactionWithCrossSync(
       perihal: uraianKegiatan,
     });
     sppdNo = synced.nomorSurat;
+    if (!primaryLetterId) primaryLetterId = synced.letterId;
     workingWorkspace = { ...workingWorkspace, suratAgenda: synced.agenda };
     registeredNumbers.push(`SPPD: ${sppdNo}`);
   }
@@ -531,6 +538,7 @@ export async function saveSiapbosTransactionWithCrossSync(
       perihal: uraianKegiatan,
     });
     spkNo = synced.nomorSurat;
+    primaryLetterId = synced.letterId;
     workingWorkspace = { ...workingWorkspace, suratAgenda: synced.agenda };
     registeredNumbers.push(`SPK: ${spkNo}`);
   }
@@ -546,6 +554,7 @@ export async function saveSiapbosTransactionWithCrossSync(
       perihal: uraianKegiatan,
     });
     suratPengantarNo = synced.nomorSurat;
+    if (!primaryLetterId) primaryLetterId = synced.letterId;
     workingWorkspace = { ...workingWorkspace, suratAgenda: synced.agenda };
     registeredNumbers.push(`Pengantar SPJ: ${suratPengantarNo}`);
   }
@@ -593,6 +602,8 @@ export async function saveSiapbosTransactionWithCrossSync(
     kegiatanRapat: input.kegiatanRapat,
     dokumentasiPhotos: Array.isArray(input.dokumentasiPhotos) ? input.dokumentasiPhotos.slice(0, 6) : [],
     checklistSpj: input.checklistSpj || defaultChecklistForTransactionType(jenisTransaksi),
+    letterId: primaryLetterId || undefined,
+    tanggalKirim: String(input.tanggalKirim ?? tanggalTransaksi).slice(0, 10),
     suratTugasNo,
     sppdNo,
     spkNo,

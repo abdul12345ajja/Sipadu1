@@ -14,6 +14,11 @@ import {
   terbilangRupiah,
 } from '../shared/siapbosTypes.ts';
 import {
+  buildSiapbosDemoWorkspace,
+  evaluateSiapbosAuditReadiness,
+} from '../src/utils/siapbosDemo.ts';
+import {
+  createEmptyWorkspace,
   deleteSuratAgendaEntry,
   loadSiapbosWorkspace,
   saveSiapbosTransactionWithCrossSync,
@@ -233,7 +238,7 @@ test('upsertSuratAgendaEntry, saveSiapbosTransactionWithCrossSync, and buildSiap
   const schoolKey = 'npsn-20269999';
 
   try {
-    // 1. Operator saves manual Surat Keluar (#1 in 2026) and Surat Masuk (#1 in 2026)
+    // 1. Operator saves manual Surat Keluar (#1 in 2026) with arsipUrl + isiSuratResmi and Surat Masuk (#1 in 2026)
     const manualKeluar = await upsertSuratAgendaEntry(
       schoolKey,
       {
@@ -242,11 +247,21 @@ test('upsertSuratAgendaEntry, saveSiapbosTransactionWithCrossSync, and buildSiap
         tanggalSurat: '2026-04-02',
         asalAtauTujuan: 'Dinas Pendidikan Kab. Bekasi',
         perihal: 'Undangan Rapat Komite',
+        isiSuratResmi: 'Dengan hormat, kami mengundang Bapak/Ibu menghadiri rapat komite.',
+        arsipUrl: 'https://drive.google.com/file/d/sample-surat-komite/view',
       },
       env
     );
     assert.equal(manualKeluar.entry.nomorAgenda, 1);
     assert.equal(manualKeluar.entry.sumberModul, 'OPERATOR');
+    assert.equal(
+      manualKeluar.entry.isiSuratResmi,
+      'Dengan hormat, kami mengundang Bapak/Ibu menghadiri rapat komite.'
+    );
+    assert.equal(
+      manualKeluar.entry.arsipUrl,
+      'https://drive.google.com/file/d/sample-surat-komite/view'
+    );
 
     const manualMasuk = await upsertSuratAgendaEntry(
       schoolKey,
@@ -262,11 +277,12 @@ test('upsertSuratAgendaEntry, saveSiapbosTransactionWithCrossSync, and buildSiap
     );
     assert.equal(manualMasuk.entry.nomorAgenda, 1);
 
-    // 2. SIAPBOS transaction auto-registers SPK + PENGANTAR_SPJ -> must get seq #2 & #3 on Surat Keluar!
+    // 2. SIAPBOS transaction auto-registers SPK + PENGANTAR_SPJ -> must get seq #2 & #3 on Surat Keluar and bind letterId!
     const txRes = await saveSiapbosTransactionWithCrossSync(
       schoolKey,
       {
         tanggalTransaksi: '2026-04-15',
+        tanggalKirim: '2026-04-18',
         tahunAnggaran: 2026,
         tahapBosp: 'Tahap 1',
         jenisTransaksi: 'BELANJA_BARANG',
@@ -289,12 +305,15 @@ test('upsertSuratAgendaEntry, saveSiapbosTransactionWithCrossSync, and buildSiap
 
     assert.ok(txRes.transaction.spkNo);
     assert.ok(txRes.transaction.suratPengantarNo);
+    assert.ok(txRes.transaction.letterId);
+    assert.equal(txRes.transaction.tanggalKirim, '2026-04-18');
     assert.equal(txRes.registeredNumbers.length, 2);
 
     const siapbosLetters = txRes.workspace.suratAgenda.filter(
       (s) => s.sumberModul === 'SIAPBOS' && s.jenisSurat === 'KELUAR'
     );
     assert.equal(siapbosLetters.length, 2);
+    assert.ok(siapbosLetters.some((s) => s.id === txRes.transaction.letterId));
     const agendaNumbers = siapbosLetters.map((s) => s.nomorAgenda).sort((a, b) => a - b);
     assert.deepEqual(agendaNumbers, [2, 3]);
 
@@ -323,6 +342,7 @@ test('upsertSuratAgendaEntry, saveSiapbosTransactionWithCrossSync, and buildSiap
         ...txResUpdate.workspace.profile,
         penerimaanTahap1: 50000000,
         saldoAwalBank: 1000000,
+        noSkPemeriksa: '800/015/SK-BOSP/2026',
       },
     });
     assert.ok(ledgers.bkuRows.length >= 4); // Saldo awal + Terima Tahap 1 + Belanja + Pungut + Setor Pajak
@@ -336,6 +356,7 @@ test('upsertSuratAgendaEntry, saveSiapbosTransactionWithCrossSync, and buildSiap
 
     const loaded = await loadSiapbosWorkspace(schoolKey, env);
     assert.equal(loaded.workspace.transactions.length, 1);
+    assert.equal(loaded.workspace.transactions[0]?.tanggalKirim, '2026-04-18');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -401,4 +422,31 @@ test('SIAPBOS & Operator Surat API routes work end-to-end through api/index.ts',
       fs.rmSync(tempFile, { force: true });
     }
   }
+});
+
+test('buildSiapbosDemoWorkspace produces 100% audit-ready state and evaluateSiapbosAuditReadiness catches missing PPh 22', () => {
+  const emptyWs = createEmptyWorkspace('npsn-99998888');
+  const emptyAudit = evaluateSiapbosAuditReadiness(emptyWs);
+  assert.equal(emptyAudit.isAuditReady, false);
+  assert.ok(emptyAudit.findings.some((f) => f.id === 'audit-profile'));
+  assert.ok(emptyAudit.findings.some((f) => f.id === 'audit-tx-empty'));
+
+  const demoWs = buildSiapbosDemoWorkspace(emptyWs);
+  assert.equal(demoWs.transactions.length, 4);
+  assert.equal(demoWs.rkasItems.length, 4);
+  assert.equal(demoWs.kasClosings.length, 1);
+
+  const demoAudit = evaluateSiapbosAuditReadiness(demoWs);
+  assert.equal(demoAudit.isAuditReady, true);
+  assert.equal(demoAudit.readyCount, demoAudit.totalChecks);
+
+  const brokenPphWs = {
+    ...demoWs,
+    transactions: demoWs.transactions.map((t, idx) =>
+      idx === 0 ? { ...t, nominalBruto: 2500000, nominalPph22: 0, nominalPph23: 0 } : t
+    ),
+  };
+  const brokenAudit = evaluateSiapbosAuditReadiness(brokenPphWs);
+  assert.equal(brokenAudit.isAuditReady, false);
+  assert.ok(brokenAudit.findings.some((f) => f.id === 'audit-pph22'));
 });

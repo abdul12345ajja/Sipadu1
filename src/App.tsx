@@ -14,6 +14,7 @@ import {
   GraduationCap,
   Info,
   Landmark,
+  LayoutDashboard,
   LogOut,
   MailCheck,
   Menu,
@@ -184,7 +185,7 @@ export default function App() {
     }
     return loadWorkspaceState().section;
   });
-  const [siapbosTab, setSiapbosTab] = useState<SiapbosWorkspaceTab>('transaksi');
+  const [siapbosTab, setSiapbosTab] = useState<SiapbosWorkspaceTab>('ringkasan');
 
   const [docReceipts, setDocReceipts] = useState<Record<string, VerifiedPaymentReceipt>>(() =>
     loadDocReceiptsMap()
@@ -1407,21 +1408,22 @@ export default function App() {
                   </p>
                   {(
                     [
-                      { id: 'master', label: '1. Master Data BOSP', icon: Building2 },
+                      { id: 'ringkasan', label: 'Beranda Kepala Sekolah', icon: LayoutDashboard },
+                      { id: 'master', label: '1. Profil & Pegawai', icon: Building2 },
                       {
                         id: 'rkas',
-                        label: '2. RKAS & Impor ARKAS',
+                        label: '2. Anggaran RKAS',
                         icon: FileSpreadsheet,
                         count: siapbosWorkspace.rkasItems.length,
                       },
                       {
                         id: 'transaksi',
-                        label: '3. Input Transaksi Tunggal',
+                        label: '3. Catat Belanja',
                         icon: Calculator,
                         count: siapbosWorkspace.transactions.length,
                       },
-                      { id: 'ledger', label: '4. BKU & Pembantu Kas', icon: BookOpen },
-                      { id: 'cetak', label: '5. Cetak Bundel SPJ', icon: Printer },
+                      { id: 'ledger', label: '4. Buku Kas & Pajak', icon: BookOpen },
+                      { id: 'cetak', label: '5. Cetak SPJ (1 Klik)', icon: Printer },
                     ] as Array<{
                       id: SiapbosWorkspaceTab;
                       label: string;
@@ -1659,15 +1661,17 @@ export default function App() {
                     <>
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
                       <span className="font-bold text-sky-900 truncate hidden sm:inline">
-                        {siapbosTab === 'master'
-                          ? 'Master Data & Pengaturan'
-                          : siapbosTab === 'rkas'
-                            ? 'RKAS & Impor ARKAS'
-                            : siapbosTab === 'transaksi'
-                              ? 'Input Transaksi Tunggal'
-                              : siapbosTab === 'ledger'
-                                ? 'BKU, Pembantu & Laporan'
-                                : 'Cetak Bundel SPJ (1 Klik)'}
+                        {siapbosTab === 'ringkasan'
+                          ? 'Beranda Kepala Sekolah'
+                          : siapbosTab === 'master'
+                            ? 'Profil Sekolah & Pegawai'
+                            : siapbosTab === 'rkas'
+                              ? 'Anggaran RKAS & Impor ARKAS'
+                              : siapbosTab === 'transaksi'
+                                ? 'Catat Belanja & Paket Cepat'
+                                : siapbosTab === 'ledger'
+                                  ? 'Buku Kas Umum & Pajak'
+                                  : 'Cetak SPJ (1 Klik)'}
                       </span>
                     </>
                   )}

@@ -313,6 +313,8 @@ export async function saveSuratAgendaToCloud(
     jenisDokumenSiapbos: entry.jenisDokumenSiapbos,
     siapbosTxId: entry.siapbosTxId,
     lampiranNama: entry.lampiranNama || '',
+    arsipUrl: entry.arsipUrl || '',
+    isiSuratResmi: entry.isiSuratResmi || '',
     createdAt: entry.createdAt || nowIso,
     updatedAt: nowIso,
   };
@@ -526,6 +528,8 @@ export async function saveSiapbosTransactionToCloud(
     kegiatanRapat: transaction.kegiatanRapat,
     dokumentasiPhotos: transaction.dokumentasiPhotos || [],
     checklistSpj: transaction.checklistSpj || defaultChecklistForTransactionType(jenisTransaksi),
+    letterId: transaction.letterId,
+    tanggalKirim: transaction.tanggalKirim,
     suratTugasNo,
     sppdNo,
     spkNo,
