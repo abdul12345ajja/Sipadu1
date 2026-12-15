@@ -12,6 +12,7 @@ import {
   Landmark,
   Loader2,
   Lock,
+  MessageCircle,
   Printer,
   School,
   Search,
@@ -19,7 +20,11 @@ import {
 } from 'lucide-react';
 import { useSchoolContext } from '../context/SchoolContext.tsx';
 import type { AuthUserSession, UserRole } from '../types/schoolAdmin.ts';
-import { APP_COPYRIGHT_FULL, APP_OFFICIAL_NAME } from '../utils/schoolGovernance.ts';
+import {
+  APP_COPYRIGHT_FULL,
+  APP_OFFICIAL_NAME,
+  getWhatsAppSupportPath,
+} from '../utils/schoolGovernance.ts';
 import { loadCredentialProof, saveCredentialProof } from '../utils/schoolStorage.ts';
 import type { ComplianceTab } from './ComplianceInfoModal.tsx';
 import { SiteFooter } from './SiteFooter.tsx';
@@ -410,6 +415,35 @@ export const AuthPortalPage: React.FC<AuthPortalPageProps> = ({
               </button>
             </div>
           )}
+
+          {/* Program Mitra Uji Coba Gratis (1 Semester untuk 5 Sekolah Pertama) & Garansi 100% */}
+          <div className="rounded-xl border border-amber-300 bg-amber-50/75 p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-bold text-[#0B192C]">
+                Program Mitra Uji Coba Penuh — Gratis 1 Semester
+              </span>
+              <span className="font-mono tabular-nums font-bold text-[#059669]">
+                Tersisa 3 dari 5 kuota
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-700 leading-relaxed">
+              Ingin aktivasi akun penuh GRATIS selama 1 semester untuk 5 guru, bendahara, atau
+              sekolah mitra pertama? Atau aktivasi pribadi mulai{' '}
+              <strong>Rp 35.000/semester</strong> dengan{' '}
+              <strong>Garansi Uang Kembali 100% Tanpa Potongan (7 Hari)</strong>.
+            </p>
+            <a
+              href={getWhatsAppSupportPath(
+                'Halo Admin SIPADU, saya sudah membuka halaman daftar/aktivasi akun dan ingin mengajukan Program Mitra Uji Coba Penuh GRATIS 1 Semester.'
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0B192C] hover:text-[#059669] hover:underline"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+              <span>Ajukan Aktivasi Mitra Uji Coba via WhatsApp →</span>
+            </a>
+          </div>
 
           {/* Segmented Tab Toggle */}
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">

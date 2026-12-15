@@ -528,31 +528,31 @@ export const ComplianceInfoModal: React.FC<ComplianceInfoModalProps> = ({
 
               <div className="space-y-3">
                 <section className="space-y-1">
-                  <h4 className="font-bold text-[#0B192C]">1. Sifat Produk Digital SIPADU</h4>
+                  <h4 className="font-bold text-[#0B192C]">
+                    1. Garansi Uang Kembali 100% — Tanpa Ribet, Tanpa Potongan (7 Hari)
+                  </h4>
                   <p>
-                    Seluruh dokumen dan paket lisensi pada {APP_OFFICIAL_NAME} merupakan produk
-                    layanan digital yang diaktifkan serta dapat langsung diakses secara instan
-                    setelah pembayaran terverifikasi. Oleh karena itu,{' '}
-                    <strong>
-                      produk digital atau paket langganan yang telah berhasil diaktifkan, dicetak,
-                      atau diunduh tidak dapat dibatalkan maupun dimintakan pengembalian dana
-                    </strong>{' '}
-                    dengan alasan perubahan preferensi pengguna.
+                    Kami menjamin seluruh hasil cetakan dokumen di{' '}
+                    <strong>{APP_OFFICIAL_NAME} (sipadu.my.id)</strong> rapi, terstruktur, dan
+                    sesuai format administrasi sekolah saat ini. Jika setelah membeli Anda merasa
+                    format dokumen berantakan, tidak bisa dipakai, atau tidak sesuai kebutuhan
+                    Anda, cukup hubungi admin dalam <strong>7 hari</strong> sejak transaksi dan uang
+                    Anda kami kembalikan <strong>100% penuh tanpa potongan</strong>.
                   </p>
                 </section>
 
                 <section className="space-y-1">
                   <h4 className="font-bold text-[#0B192C]">
-                    2. Garansi 100% Perbaikan Sistem &amp; Aktivasi Ulang
+                    2. Garansi Penyesuaian Format &amp; Aktivasi Ulang
                   </h4>
                   <p>
-                    Kami memberikan <strong>jaminan layanan 100% perbaikan dan aktivasi ulang</strong>{' '}
-                    apabila terjadi kondisi berikut:
+                    Selain jaminan pengembalian dana penuh dalam 7 hari, kami juga menyediakan
+                    perbaikan serta aktivasi ulang apabila terjadi kondisi berikut:
                   </p>
                   <ul className="list-disc pl-5 space-y-1">
                     <li>
-                      Pembayaran telah terdebet/berhasil pada kanal QRIS Resmi BRImerchant,
-                      namun status lisensi atau dokumen belum terbuka otomatis pada akun pengguna.
+                      Pembayaran telah berhasil, namun status lisensi atau dokumen belum terbuka
+                      otomatis pada akun pengguna.
                     </li>
                     <li>
                       Terjadi duplikasi pembayaran (double debit) pada nomor referensi atau pesanan
@@ -567,14 +567,14 @@ export const ComplianceInfoModal: React.FC<ComplianceInfoModalProps> = ({
 
                 <section className="space-y-1">
                   <h4 className="font-bold text-[#0B192C]">
-                    3. Prosedur Pengajuan Klaim &amp; Penyelesaian
+                    3. Prosedur Pengajuan Klaim &amp; Pengembalian Dana
                   </h4>
                   <p>
-                    Pelanggan dapat melaporkan kendala transaksi maksimal 3×24 jam setelah pembayaran
-                    dengan melampirkan bukti transfer/referensi pembayaran dan NPSN/email akun melalui{' '}
+                    Pelanggan dapat mengajukan klaim pengembalian dana atau penyesuaian format
+                    maksimal 7 hari kalender setelah pembayaran melalui{' '}
                     <a
                       href={getWhatsAppSupportPath(
-                        'Halo Admin SIPADU, saya ingin mengajukan konfirmasi transaksi/kendala layanan.'
+                        'Halo Admin SIPADU, saya ingin mengajukan Garansi Uang Kembali 100% / bantuan format dokumen.'
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -589,9 +589,8 @@ export const ComplianceInfoModal: React.FC<ComplianceInfoModalProps> = ({
                     >
                       {APP_SUPPORT_EMAIL}
                     </a>
-                    . Verifikasi dan aktivasi ulang diproses pada hari kerja yang sama (maksimal
-                    1×24 jam), atau pengembalian dana ke rekening asal dalam 3×24 jam hari kerja
-                    apabila kendala sistem tidak dapat diselesaikan.
+                    . Pengembalian dana 100% penuh diproses ke rekening asal maksimal 1×24 jam hari
+                    kerja tanpa potongan biaya apa pun.
                   </p>
                 </section>
               </div>

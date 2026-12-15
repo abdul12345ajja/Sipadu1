@@ -1199,6 +1199,18 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                 </div>
               )}
 
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[11px] text-emerald-950 space-y-1">
+                <p className="font-bold flex items-center gap-1.5 text-[#059669]">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Garansi Uang Kembali 100% — Tanpa Ribet, Tanpa Potongan (7 Hari)</span>
+                </p>
+                <p className="leading-relaxed text-slate-700">
+                  Jika hasil cetakan dokumen dirasa berantakan, tidak bisa dipakai, atau tidak
+                  sesuai kebutuhan sekolah Anda, hubungi Admin dalam 7 hari dan dana dikembalikan
+                  100% penuh.
+                </p>
+              </div>
+
               <div className="flex items-center justify-between gap-2 pt-2">
                 <button
                   type="button"

@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIPADU — Sistem Administrasi Pendidikan Terpadu (sipadu.my.id)</title>
+  <meta
+    name="description"
+    content="SIPADU (sipadu.my.id) adalah aplikasi SaaS untuk Kepala Sekolah, Guru, dan Operator Sekolah/Madrasah menyusun perangkat ajar Kurikulum Nasional dan dokumen resmi F4/A4 otomatis via NPSN 8 digit."
+  />
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              navy: '#1E3A8A',
+              blue: '#2563EB',
+              emerald: '#059669',
+              surface: '#F8FAFC',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      color: #0f172a;
+      background-color: #ffffff;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .watermark-contoh {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .watermark-contoh span {
+      transform: rotate(-28deg);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      font-size: 1.05rem;
+      color: rgba(30, 58, 138, 0.085);
+      border: 2px solid rgba(30, 58, 138, 0.09);
+      padding: 0.35rem 1.1rem;
+      border-radius: 0.375rem;
+      white-space: nowrap;
+    }
+
+    .faq-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.25s ease;
+    }
+
+    .faq-item[data-open="true"] .faq-content {
+      grid-template-rows: 1fr;
+    }
+
+    .faq-inner {
+      overflow: hidden;
+    }
+
+    .faq-item[data-open="true"] .faq-chevron {
+      transform: rotate(180deg);
+    }
+
+    @media print {
+      body > *:not(#sample-print-modal) {
+        display: none !important;
+      }
+      #sample-print-modal {
+        position: static !important;
+        inset: auto !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      #sample-print-modal .no-print {
+        display: none !important;
+      }
+      #sample-print-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- ==================== 1. NAVBAR (STICKY, LATAR BELAKANG BLUR TRANSPARAN) ==================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <!-- Kiri: Ikon logo modern + teks tebal SIPADU + subteks kecil -->
+      <a href="#top" class="flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-white shadow-sm">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5" />
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <span class="font-display block text-lg font-extrabold tracking-tight text-slate-900">SIPADU</span>
+          <span class="block text-[11px] font-medium text-slate-500 whitespace-nowrap">Administrasi Sekolah Terpadu</span>
+        </div>
+      </a>
+
+      <!-- Tengah: Link navigasi halus -->
+      <nav class="hidden items-center gap-7 lg:flex" aria-label="Navigasi Utama">
+        <a href="#fitur-utama" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Fitur Utama</a>
+        <a href="#contoh-dokumen" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Contoh Dokumen</a>
+        <a href="#cara-kerja" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Cara Kerja</a>
+        <a href="#paket-harga" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Paket Harga</a>
+        <a href="#faq" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">FAQ</a>
+      </nav>
+
+      <!-- Kanan: Tombol sekunder Masuk & tombol utama Coba Gratis + Mobile Hamburger -->
+      <div class="flex items-center gap-2.5">
+        <a
+          href="/masuk"
+          class="hidden sm:inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+        >
+          Masuk
+        </a>
+        <a
+          href="#contoh-dokumen"
+          class="hidden sm:inline-flex items-center justify-center rounded-lg bg-[#059669] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 whitespace-nowrap"
+        >
+          Coba Gratis
+        </a>
+        <button
+          id="mobile-menu-btn"
+          type="button"
+          aria-label="Buka menu navigasi"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+        >
+          <i data-lucide="menu" class="h-5 w-5" id="mobile-menu-icon-open"></i>
+          <i data-lucide="x" class="hidden h-5 w-5" id="mobile-menu-icon-close"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Menu Drawer -->
+    <div id="mobile-menu" class="hidden border-t border-slate-200 bg-white px-4 pb-5 pt-3 lg:hidden">
+      <nav class="flex flex-col gap-1.5" aria-label="Navigasi Seluler">
+        <a href="#fitur-utama" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Fitur Utama</a>
+        <a href="#contoh-dokumen" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Contoh Dokumen</a>
+        <a href="#cara-kerja" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Cara Kerja</a>
+        <a href="#paket-harga" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Paket Harga</a>
+        <a href="#faq" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">FAQ</a>
+      </nav>
+      <div class="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4">
+        <a href="/masuk" class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
+          Masuk
+        </a>
+        <a href="#contoh-dokumen" class="mobile-nav-link inline-flex items-center justify-center rounded-lg bg-[#059669] px-4 py-2.5 text-sm font-semibold text-white">
+          Coba Gratis
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ==================== 2. HERO SECTION (2 KOLOM DI DESKTOP) ==================== -->
+    <section class="relative overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-white to-white pt-10 pb-16 sm:pt-14 sm:pb-20">
+      <div class="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+        <!-- Kolom Kiri -->
+        <div class="lg:col-span-6">
+          <div class="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/85 px-3.5 py-1.5 text-xs font-semibold text-[#1E3A8A]">
+            <span>✨ Mendukung Kurikulum Nasional &amp; Sinkron Dapodik/EMIS</span>
+          </div>
+
+          <h1 class="font-display mt-5 text-3xl font-extrabold leading-[1.15] tracking-tight text-slate-900 sm:text-4xl lg:text-[2.75rem]">
+            Susun Perangkat Ajar Guru &amp; Dokumen Kepala Sekolah dalam Hitungan Menit.
+          </h1>
+
+          <p class="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+            Otomatis terisi data sekolah via <strong class="font-semibold text-slate-800">NPSN 8 digit</strong>, lengkap dengan kop surat dan logo kabupaten resmi dalam format cetak <strong class="font-semibold text-slate-800">F4/A4</strong> yang siap tanda tangan.
+          </p>
+
+          <div class="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
+            <a
+              href="/generator"
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#059669] px-6 py-3.5 text-sm font-bold text-white shadow-sm shadow-emerald-900/10 transition-colors hover:bg-emerald-700 whitespace-nowrap"
+            >
+              <span>Buat Dokumen Gratis</span>
+              <i data-lucide="arrow-right" class="h-4 w-4"></i>
+            </a>
+            <a
+              href="#contoh-dokumen"
+              class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#2563EB] hover:text-[#1E3A8A] whitespace-nowrap"
+            >
+              <i data-lucide="eye" class="h-4 w-4 text-[#2563EB]"></i>
+              <span>Lihat Contoh Hasil (PDF)</span>
+            </a>
+          </div>
+
+          <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-600 sm:text-sm">
+            <span>✓ Tersimpan otomatis di Cloud (Anti-Hilang)</span>
+            <span>✓ Bisa diedit &amp; diunduh ulang kapan saja</span>
+            <span>✓ Format Word (.docx) &amp; PDF</span>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: Ilustrasi UI Mockup Interaktif HTML/CSS -->
+        <div class="lg:col-span-6">
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/5 sm:p-5">
+            <!-- Window Top Bar -->
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-slate-200"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-slate-200"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-slate-200"></span>
+                <span class="ml-1.5 text-xs font-semibold text-slate-500">sipadu.my.id — Dashboard Sekolah</span>
+              </div>
+              <span class="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#059669]">
+                <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+                Data Terverifikasi
+              </span>
+            </div>
+
+            <!-- Kotak Simulasi Input NPSN: 1020xxxx -->
+            <div class="mt-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5">
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <label for="hero-npsn-input" class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Simulasi Sinkron NPSN (8 Digit)
+                </label>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="text-slate-400">Demo cepat:</span>
+                  <button type="button" data-npsn="10208412" class="npsn-preset rounded bg-white px-2 py-0.5 font-semibold text-[#2563EB] ring-1 ring-slate-200 transition-colors hover:bg-blue-50">SDN (1020xxxx)</button>
+                  <button type="button" data-npsn="20219384" class="npsn-preset rounded bg-white px-2 py-0.5 font-semibold text-[#2563EB] ring-1 ring-slate-200 transition-colors hover:bg-blue-50">SMPN</button>
+                  <button type="button" data-npsn="20581240" class="npsn-preset rounded bg-white px-2 py-0.5 font-semibold text-[#2563EB] ring-1 ring-slate-200 transition-colors hover:bg-blue-50">MTsN</button>
+                </div>
+              </div>
+              <div class="mt-2 flex gap-2">
+                <div class="relative flex-1">
+                  <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-400">NPSN:</span>
+                  <input
+                    id="hero-npsn-input"
+                    type="text"
+                    maxlength="8"
+                    value="10208412"
+                    placeholder="1020xxxx"
+                    aria-label="Masukkan NPSN 8 digit"
+                    class="tabular-nums w-full rounded-lg border border-slate-300 bg-white py-2 pl-14 pr-3 text-sm font-bold text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  />
+                </div>
+                <button
+                  id="hero-npsn-sync-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2563EB] whitespace-nowrap"
+                >
+                  <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+                  <span>Sinkron</span>
+                </button>
+              </div>
+              <p id="hero-sync-feedback" class="mt-2 text-[11px] font-medium text-[#059669]">
+                ✓ Tersinkron dengan Dapodik/EMIS — Kop surat &amp; logo daerah terpasang otomatis.
+              </p>
+              <div class="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                <div class="rounded-lg bg-white p-2.5 ring-1 ring-slate-200/80">
+                  <span class="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Satuan Pendidikan</span>
+                  <span id="hero-school-name" class="mt-0.5 block truncate font-bold text-slate-900">SDN 01 Harapan Bangsa</span>
+                </div>
+                <div class="rounded-lg bg-white p-2.5 ring-1 ring-slate-200/80">
+                  <span class="block text-[10px] font-medium uppercase tracking-wider text-slate-400">Wilayah Dinas / Kemenag</span>
+                  <span id="hero-school-region" class="mt-0.5 block truncate font-bold text-slate-900">Kab. Serdang Bedagai</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pratinjau Kartu Dokumen KSP - Format F4 Siap Cetak -->
+            <div class="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                  <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
+                    <i data-lucide="file-text" class="h-4 w-4"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Kurikulum Satuan Pendidikan (KSP) - Format F4 Siap Cetak</p>
+                    <p class="text-[11px] text-slate-500">Kop Surat &amp; Logo Kabupaten Resmi Terpasang</p>
+                  </div>
+                </div>
+                <span class="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#1E3A8A]">F4 • 21,5×33 cm</span>
+              </div>
+
+              <!-- Mini Kop Surat Resmi -->
+              <div class="mt-3 rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5">
+                <div class="flex items-center gap-3 border-b-2 border-slate-800 pb-2.5">
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-[#1E3A8A]">
+                    <i data-lucide="landmark" class="h-5 w-5"></i>
+                  </div>
+                  <div class="flex-1 text-center leading-tight">
+                    <p id="hero-kop-pemda" class="text-[10px] font-semibold uppercase tracking-wider text-slate-700">PEMERINTAH KABUPATEN SERDANG BEDAGAI • DINAS PENDIDIKAN</p>
+                    <p id="hero-kop-school" class="mt-0.5 text-xs font-extrabold uppercase text-slate-900">SDN 01 HARAPAN BANGSA</p>
+                    <p class="mt-0.5 text-[9px] text-slate-500">Jalan Pendidikan No. 14 • NPSN: <span id="hero-kop-npsn" class="tabular-nums font-semibold">10208412</span></p>
+                  </div>
+                </div>
+
+                <div class="mt-3 space-y-1 text-center">
+                  <p class="text-[11px] font-extrabold uppercase tracking-wide text-[#1E3A8A]">LEMBAR PENGESAHAN KURIKULUM SATUAN PENDIDIKAN</p>
+                  <p class="text-[10px] text-slate-600">Titik mangsa tanggal surat &amp; blok tanda tangan Kepala Sekolah serta Pengawas tertata otomatis.</p>
+                </div>
+
+                <div class="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-2.5 text-[10px] text-slate-700">
+                  <div>
+                    <p class="text-slate-500">Pengawas Pembina</p>
+                    <p class="mt-3 font-bold text-slate-900">Drs. Hendra Wijaya, M.Pd</p>
+                    <p class="tabular-nums text-[9px] text-slate-500">NIP. 19690412 199403 1 004</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-slate-500">Kepala Sekolah</p>
+                    <p id="hero-kop-principal" class="mt-3 font-bold text-slate-900">Hj. Siti Aminah, S.Pd., M.Pd</p>
+                    <p class="tabular-nums text-[9px] text-slate-500">NIP. 19750819 200012 2 002</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. SOCIAL PROOF / STATISTIK KEPERCAYAAN ==================== -->
+    <section class="border-y border-slate-200 bg-[#F8FAFC] py-8">
+      <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
+        <div class="flex items-center gap-4 rounded-xl bg-white p-4 ring-1 ring-slate-200/80">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
+            <i data-lucide="files" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <p class="font-display tabular-nums text-xl font-extrabold text-slate-900">22+ Jenis Dokumen</p>
+            <p class="text-xs font-medium text-slate-600">9 Dokumen Kepsek &amp; 13 Perangkat Guru</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 rounded-xl bg-white p-4 ring-1 ring-slate-200/80">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+            <i data-lucide="map-pinned" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <p class="font-display tabular-nums text-xl font-extrabold text-slate-900">514 Kabupaten/Kota</p>
+            <p class="text-xs font-medium text-slate-600">Database Kop Surat &amp; Logo Dinas Otomatis</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 rounded-xl bg-white p-4 ring-1 ring-slate-200/80">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[#1E3A8A]">
+            <i data-lucide="printer" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <p class="font-display text-xl font-extrabold text-slate-900">Standar F4 &amp; A4</p>
+            <p class="text-xs font-medium text-slate-600">Margin &amp; Titik Mangsa Tanda Tangan Rapi</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. FITUR UTAMA (2 KARTU BESAR BERDAMPINGAN) ==================== -->
+    <section id="fitur-utama" class="bg-white py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-3xl text-center">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Struktur Administrasi Terpadu</p>
+          <h2 class="font-display mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Semua Administrasi Sekolah dalam Satu Pintu
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Satu kali sinkronisasi profil sekolah menghubungkan kebutuhan dokumen strategis Kepala Sekolah dan perangkat mengajar harian seluruh Guru.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-8 lg:grid-cols-2">
+          <!-- Kartu 1: Paket Kepala Sekolah & Tim Pengembang (9 Dokumen) -->
+          <article class="flex flex-col rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm sm:p-8">
+            <div class="flex items-center gap-3.5">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#1E3A8A] text-white shadow-sm">
+                <i data-lucide="briefcase" class="h-6 w-6"></i>
+              </div>
+              <div>
+                <span class="inline-block rounded-md bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-[#1E3A8A]">Manajerial &amp; Pengawasan</span>
+                <h3 class="font-display mt-1 text-xl font-bold text-slate-900">
+                  Paket Kepala Sekolah &amp; Tim Pengembang (9 Dokumen)
+                </h3>
+              </div>
+            </div>
+
+            <p class="mt-4 text-sm leading-relaxed text-slate-600">
+              Dokumen tata kelola sekolah dan madrasah yang siap diperiksa pengawas pembina, dinas pendidikan, maupun asesor akreditasi:
+            </p>
+
+            <ul class="mt-6 space-y-3 text-sm text-slate-700">
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Kurikulum Satuan Pendidikan (KSP/KOM)</strong> lengkap BAB I–VII, Visi-Misi &amp; Lembar Pengesahan</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Rencana Kerja Jangka Menengah (RKJM)</strong> 4 tahun berbasis Rapor Pendidikan</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Rencana Kerja Tahunan (RKT) &amp; RKAS BOS</strong> selaras 8 Standar Nasional Pendidikan</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Program Supervisi Akademik &amp; Manajerial</strong> beserta instrumen telaah perangkat guru</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>SK Pembagian Tugas &amp; Kalender Pendidikan</strong>, SK Tim Pengembang Kurikulum, EDS &amp; Berita Acara Rapat</span>
+              </li>
+            </ul>
+
+            <div class="mt-auto pt-7">
+              <a href="/siapbos" class="inline-flex items-center gap-1.5 text-sm font-bold text-[#1E3A8A] hover:text-[#2563EB]">
+                <span>Buka Modul Kepala Sekolah &amp; SIAPBOS</span>
+                <i data-lucide="chevron-right" class="h-4 w-4"></i>
+              </a>
+            </div>
+          </article>
+
+          <!-- Kartu 2: Paket Guru Kelas & Mapel (13 Perangkat + Jadwal) -->
+          <article class="flex flex-col rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm sm:p-8">
+            <div class="flex items-center gap-3.5">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm">
+                <i data-lucide="book-open-check" class="h-6 w-6"></i>
+              </div>
+              <div>
+                <span class="inline-block rounded-md bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-[#059669]">Perangkat Ajar Kurikulum Nasional</span>
+                <h3 class="font-display mt-1 text-xl font-bold text-slate-900">
+                  Paket Guru Kelas &amp; Mapel (13 Perangkat + Jadwal)
+                </h3>
+              </div>
+            </div>
+
+            <p class="mt-4 text-sm leading-relaxed text-slate-600">
+              Dirancang khusus untuk Guru Wali Kelas maupun Guru Bidang Studi jenjang SD/MI, SMP/MTs, dan SMA/SMK/MA:
+            </p>
+
+            <ul class="mt-6 space-y-3 text-sm text-slate-700">
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Modul Ajar / RPP (Mendukung pendekatan Deep Learning)</strong> lengkap LKPD &amp; refleksi</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Alur Tujuan Pembelajaran (ATP) &amp; CP</strong> terstruktur sesuai fase dan elemen mapel</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Program Tahunan (Prota) &amp; Promes</strong> dengan sinkronisasi 100% jumlah jam pelajaran (JP)</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>KKTP &amp; Rubrik Asesmen</strong>, Bank Soal &amp; Kisi-kisi, Jurnal Mengajar, serta Daftar Nilai</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i>
+                <span><strong>Bonus Generator Jadwal Mengajar Anti-Bentrok</strong> otomatis terhitung beban jam per rombel</span>
+              </li>
+            </ul>
+
+            <div class="mt-auto pt-7">
+              <a href="/generator" class="inline-flex items-center gap-1.5 text-sm font-bold text-[#2563EB] hover:text-[#1E3A8A]">
+                <span>Susun Perangkat Guru Sekarang</span>
+                <i data-lucide="chevron-right" class="h-4 w-4"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. PRATINJAU KUALITAS DOKUMEN (DOCUMENT SHOWCASE) ==================== -->
+    <section id="contoh-dokumen" class="border-y border-slate-200 bg-[#F8FAFC] py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-3xl text-center">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#059669]">Uji Kualitas Tanpa Daftar</p>
+          <h2 class="font-display mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Intip Kerapian Hasil Dokumen Sebelum Berlangganan
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Periksa langsung tata letak kop surat, margin F4, keutuhan tabel anggaran, dan struktur perangkat ajar sebelum Anda mengaktifkan paket.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-8 md:grid-cols-3">
+          <!-- Dokumen 1: Sampul & Lembar Pengesahan KSP -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+            <div class="relative flex min-h-[290px] flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-inner">
+              <div class="watermark-contoh"><span>CONTOH RESMI</span></div>
+
+              <div>
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2 text-[10px] font-semibold text-slate-500">
+                  <span>KOP &amp; LOGO DINAS OTOMATIS</span>
+                  <span>F4 • 21,5×33 cm</span>
+                </div>
+                <div class="mt-4 flex items-center gap-2.5 border-b border-slate-800 pb-2.5">
+                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-300 bg-blue-50 text-[#1E3A8A]">
+                    <i data-lucide="landmark" class="h-4 w-4"></i>
+                  </div>
+                  <div class="text-left leading-tight">
+                    <p class="text-[9px] font-bold uppercase text-slate-500">PEMERINTAH KABUPATEN SERDANG BEDAGAI</p>
+                    <p class="text-[11px] font-extrabold uppercase text-slate-900">SMP NEGERI 3 NUSANTARA</p>
+                  </div>
+                </div>
+                <div class="mt-4 text-center">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-[#1E3A8A]">SAMPUL &amp; LEMBAR PENGESAHAN</p>
+                  <p class="mt-1 font-display text-sm font-extrabold text-slate-900">KURIKULUM SATUAN PENDIDIKAN (KSP)</p>
+                  <p class="text-[11px] text-slate-500">Tahun Ajaran 2025/2026</p>
+                </div>
+              </div>
+
+              <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50/90 p-3 text-[10px] text-slate-600">
+                <p class="font-bold text-slate-800">4 Blok Pengesahan Resmi</p>
+                <p class="mt-0.5">Komite Sekolah, Kepala Sekolah, Pengawas Pembina, dan Kepala Dinas Pendidikan/Kemenag.</p>
+              </div>
+            </div>
+
+            <div class="mt-5 flex flex-1 flex-col justify-between">
+              <div>
+                <h3 class="font-display text-lg font-bold text-slate-900">Sampul &amp; Lembar Pengesahan KSP</h3>
+                <p class="mt-1 text-sm text-slate-600">Menampilkan kop surat &amp; logo dinas otomatis sesuai kabupaten/kota sekolah Anda.</p>
+              </div>
+              <button
+                type="button"
+                data-sample="ksp"
+                class="open-sample-btn mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#2563EB] hover:bg-blue-50/50 hover:text-[#1E3A8A]"
+              >
+                <i data-lucide="file-down" class="h-4 w-4 text-[#2563EB]"></i>
+                <span>Unduh Contoh PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dokumen 2: Tabel RKT & RKAS BOS -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+            <div class="relative flex min-h-[290px] flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-inner">
+              <div class="watermark-contoh"><span>CONTOH RESMI</span></div>
+
+              <div>
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2 text-[10px] font-semibold text-slate-500">
+                  <span>TABEL ANGGARAN UTUH</span>
+                  <span>F4 • ANTI TERPOTONG</span>
+                </div>
+                <p class="mt-3 text-center text-xs font-extrabold uppercase text-slate-900">MATRIKS RKT &amp; RKAS DANA BOSP</p>
+                <div class="mt-3 overflow-hidden rounded-lg border border-slate-200">
+                  <table class="w-full text-left text-[10px]">
+                    <thead class="bg-[#1E3A8A] text-white">
+                      <tr>
+                        <th class="px-2 py-1.5 font-semibold">Program Prioritas</th>
+                        <th class="px-2 py-1.5 text-right font-semibold">Pagu BOS</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 tabular-nums text-slate-700">
+                      <tr>
+                        <td class="px-2 py-1.5">Pengembangan Perpustakaan</td>
+                        <td class="px-2 py-1.5 text-right font-semibold">Rp 18.400.000</td>
+                      </tr>
+                      <tr>
+                        <td class="px-2 py-1.5">Asesmen &amp; Bahan Ajar</td>
+                        <td class="px-2 py-1.5 text-right font-semibold">Rp 24.750.000</td>
+                      </tr>
+                      <tr>
+                        <td class="px-2 py-1.5">Pemeliharaan Sarpras Kelas</td>
+                        <td class="px-2 py-1.5 text-right font-semibold">Rp 15.200.000</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="mt-4 flex items-center justify-between text-[10px] font-semibold text-[#059669]">
+                <span>✓ Selaras Rapor Pendidikan</span>
+                <span>Presisi Cetak F4</span>
+              </div>
+            </div>
+
+            <div class="mt-5 flex flex-1 flex-col justify-between">
+              <div>
+                <h3 class="font-display text-lg font-bold text-slate-900">Tabel RKT &amp; RKAS BOS</h3>
+                <p class="mt-1 text-sm text-slate-600">Tabel anggaran rapi tanpa terpotong di kertas F4 lengkap dengan total otomatis.</p>
+              </div>
+              <button
+                type="button"
+                data-sample="rkas"
+                class="open-sample-btn mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#2563EB] hover:bg-blue-50/50 hover:text-[#1E3A8A]"
+              >
+                <i data-lucide="file-down" class="h-4 w-4 text-[#2563EB]"></i>
+                <span>Unduh Contoh PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dokumen 3: Modul Ajar Deep Learning -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+            <div class="relative flex min-h-[290px] flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-inner">
+              <div class="watermark-contoh"><span>CONTOH RESMI</span></div>
+
+              <div>
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2 text-[10px] font-semibold text-slate-500">
+                  <span>PERANGKAT AJAR GURU</span>
+                  <span>A4 • DEEP LEARNING</span>
+                </div>
+                <p class="mt-3 text-xs font-extrabold text-[#1E3A8A]">MODUL AJAR: MATEMATIKA FASE C</p>
+                <div class="mt-2.5 overflow-hidden rounded-lg border border-slate-200 text-[10px]">
+                  <table class="w-full text-left">
+                    <tbody class="divide-y divide-slate-200 text-slate-700">
+                      <tr class="bg-slate-50">
+                        <td class="w-24 px-2 py-1.5 font-bold text-slate-900">Tujuan</td>
+                        <td class="px-2 py-1.5">Pemecahan masalah pecahan kontekstual</td>
+                      </tr>
+                      <tr>
+                        <td class="px-2 py-1.5 font-bold text-slate-900">Langkah Inti</td>
+                        <td class="px-2 py-1.5">Mindful, Meaningful &amp; Joyful Learning</td>
+                      </tr>
+                      <tr class="bg-slate-50">
+                        <td class="px-2 py-1.5 font-bold text-slate-900">Asesmen</td>
+                        <td class="px-2 py-1.5">Rubrik observasi proses &amp; LKPD cetak</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="mt-4 flex items-center justify-between text-[10px] font-semibold text-[#2563EB]">
+                <span>✓ Siap Cetak Tanpa Edit Ulang</span>
+                <span>.DOCX &amp; .PDF</span>
+              </div>
+            </div>
+
+            <div class="mt-5 flex flex-1 flex-col justify-between">
+              <div>
+                <h3 class="font-display text-lg font-bold text-slate-900">Modul Ajar Deep Learning</h3>
+                <p class="mt-1 text-sm text-slate-600">Tabel langkah pembelajaran bermakna, asesmen formatif/sumatif, dan lembar kerja siswa.</p>
+              </div>
+              <button
+                type="button"
+                data-sample="modul"
+                class="open-sample-btn mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#2563EB] hover:bg-blue-50/50 hover:text-[#1E3A8A]"
+              >
+                <i data-lucide="file-down" class="h-4 w-4 text-[#2563EB]"></i>
+                <span>Unduh Contoh PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. CARA KERJA (3 LANGKAH MUDAH) ==================== -->
+    <section id="cara-kerja" class="bg-white py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl text-center">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Alur Praktis 3 Menit</p>
+          <h2 class="font-display mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Cara Kerja SIPADU dalam 3 Langkah Mudah
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Tanpa repot mengatur spasi, ukuran kertas, atau memindahkan logo berulang kali.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-8 md:grid-cols-3">
+          <div class="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1E3A8A] font-display text-lg font-extrabold text-white tabular-nums">
+              1
+            </div>
+            <h3 class="font-display mt-5 text-lg font-bold text-slate-900">Masukkan NPSN / Impor Dapodik</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              Identitas sekolah, kepala sekolah, hingga logo kabupaten otomatis terpasang.
+            </p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2563EB] font-display text-lg font-extrabold text-white tabular-nums">
+              2
+            </div>
+            <h3 class="font-display mt-5 text-lg font-bold text-slate-900">Pilih Dokumen &amp; Sesuaikan</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              Tentukan jenjang, fase/kelas, mata pelajaran, dan semester.
+            </p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#059669] font-display text-lg font-extrabold text-white tabular-nums">
+              3
+            </div>
+            <h3 class="font-display mt-5 text-lg font-bold text-slate-900">Unduh File Siap Cetak</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              Dapatkan file Word <strong class="font-semibold text-slate-800">.docx</strong> yang masih bisa diedit dan <strong class="font-semibold text-slate-800">PDF</strong> siap cetak F4/A4.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== JAMINAN KEAMANAN & PENYIMPANAN DATA (DATA SAFETY & AUTO-SAVE) ==================== -->
+    <section id="keamanan-data" class="border-t border-slate-200 bg-white py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-3xl text-center">
+          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-xs font-bold text-[#059669]">
+            <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+            <span>Jaminan Keamanan &amp; Penyimpanan Data</span>
+          </div>
+          <h2 class="font-display mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Data Tersimpan Aman, Bebas Rasa Takut Hilang
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Sistem SIPADU menyimpan seluruh progres inputan dan riwayat dokumen Anda secara otomatis di server cloud.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-6 md:grid-cols-3">
+          <!-- Kartu 1: Auto-Save Real-Time -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB] ring-1 ring-blue-100">
+              <i data-lucide="cloud-upload" class="h-5 w-5"></i>
+            </div>
+            <h3 class="font-display mt-5 text-lg font-bold text-slate-900">Auto-Save Real-Time</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              Lampu mati atau browser tertutup mendadak? Data identitas sekolah, guru, dan pengaturan jadwal Anda tetap tersimpan rapi di akun.
+            </p>
+          </div>
+
+          <!-- Kartu 2: Arsip & Edit Ulang Tanpa Batas -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-[#059669] ring-1 ring-emerald-100">
+              <i data-lucide="history" class="h-5 w-5"></i>
+            </div>
+            <h3 class="font-display mt-5 text-lg font-bold text-slate-900">Arsip &amp; Edit Ulang Tanpa Batas</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              Semua dokumen yang pernah Anda buat tersimpan di menu Riwayat Dokumen. Salah ketik nama atau NIP? Tinggal buka kembali, perbaiki, dan unduh ulang.
+            </p>
+          </div>
+
+          <!-- Kartu 3: Data Permanen Meski Token Berakhir -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-[#1E3A8A] ring-1 ring-indigo-100">
+              <i data-lucide="shield-check" class="h-5 w-5"></i>
+            </div>
+            <h3 class="font-display mt-5 text-lg font-bold text-slate-900">Data Permanen Meski Token Berakhir</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              Ketika masa aktif semester habis, data master sekolah Anda tidak dihapus. Anda cukup mengaktifkan token baru untuk melanjutkan semester berikutnya tanpa input ulang dari nol.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7. TABEL PAKET HARGA & TOKEN AKTIVASI (3 KOLOM) ==================== -->
+    <section id="paket-harga" class="border-y border-slate-200 bg-[#F8FAFC] py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-3xl text-center">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Paket Harga &amp; Token Aktivasi</p>
+          <h2 class="font-display mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Pilih Paket Sesuai Kebutuhan Guru atau Sekolah
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Mulai dari uji coba gratis, paket hemat pribadi guru per semester, hingga lisensi satu sekolah untuk seluruh pendidik.
+          </p>
+        </div>
+
+        <div class="mt-12 grid items-stretch gap-7 lg:grid-cols-3">
+          <!-- Paket Uji Coba (Gratis - Rp 0) -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div>
+              <span class="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Akses Awal</span>
+              <h3 class="font-display mt-4 text-xl font-bold text-slate-900">Paket Uji Coba</h3>
+              <p class="mt-1 text-sm text-slate-500">Uji sinkronisasi NPSN &amp; kerapian cetak</p>
+              <div class="mt-6 flex items-baseline gap-1.5">
+                <span class="font-display tabular-nums text-4xl font-extrabold text-slate-900">Rp 0</span>
+                <span class="text-sm font-medium text-slate-500">/ Gratis</span>
+              </div>
+            </div>
+
+            <ul class="mt-7 space-y-3 border-t border-slate-100 pt-6 text-sm text-slate-700">
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Cek sinkronisasi NPSN &amp; Kop Surat</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Generator Jadwal Mengajar Dasar</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>1x Unduh Contoh Dokumen</span></li>
+            </ul>
+
+            <div class="mt-auto pt-8">
+              <a
+                href="/generator"
+                class="inline-flex w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-800 transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A]"
+              >
+                Mulai Gratis
+              </a>
+            </div>
+          </div>
+
+          <!-- Paket Personal Guru (Paling Populer - Rp 35.000 / Semester - highlight border biru) -->
+          <div class="relative flex flex-col rounded-2xl border-2 border-[#2563EB] bg-white p-7 shadow-lg shadow-blue-900/10">
+            <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-[#2563EB] px-4 py-1 text-xs font-bold tracking-wide text-white shadow-sm whitespace-nowrap">
+              Paling Populer
+            </div>
+
+            <div>
+              <span class="inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#2563EB]">Token Pribadi Guru</span>
+              <h3 class="font-display mt-4 text-xl font-bold text-slate-900">Paket Personal Guru</h3>
+              <p class="mt-1 text-sm text-slate-500">Lengkap seluruh perangkat mengajar harian</p>
+              <div class="mt-6 flex items-baseline gap-1.5">
+                <span class="font-display tabular-nums text-4xl font-extrabold text-slate-900">Rp 35.000</span>
+                <span class="text-sm font-medium text-slate-500">/ Semester</span>
+              </div>
+            </div>
+
+            <ul class="mt-7 space-y-3 border-t border-slate-100 pt-6 text-sm text-slate-700">
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Akses penuh semua 13 Perangkat Ajar Guru</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Generator Jadwal Anti-Bentrok</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Unduh Word (.docx) &amp; PDF tanpa batas</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Bebas revisi selama 1 semester</span></li>
+            </ul>
+
+            <div class="mt-auto pt-8">
+              <a
+                href="/paket?plan=guru"
+                class="inline-flex w-full items-center justify-center rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#1E3A8A]"
+              >
+                Beli Token Guru
+              </a>
+            </div>
+          </div>
+
+          <!-- Paket Lengkap Sekolah All-in-One (Rp 199.000 / Tahun Ajaran) -->
+          <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+            <div>
+              <span class="inline-block rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-[#059669]">Lisensi Satu Sekolah</span>
+              <h3 class="font-display mt-4 text-xl font-bold text-slate-900">Paket Lengkap Sekolah All-in-One</h3>
+              <p class="mt-1 text-sm text-slate-500">Untuk Kepala Sekolah, Guru &amp; Operator</p>
+              <div class="mt-6 flex items-baseline gap-1.5">
+                <span class="font-display tabular-nums text-4xl font-extrabold text-slate-900">Rp 199.000</span>
+                <span class="text-sm font-medium text-slate-500">/ Tahun Ajaran</span>
+              </div>
+            </div>
+
+            <ul class="mt-7 space-y-3 border-t border-slate-100 pt-6 text-sm text-slate-700">
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Semua 9 Dokumen Kepala Sekolah</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Token akses untuk seluruh guru di sekolah tersebut</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Impor massal data Dapodik/EMIS</span></li>
+              <li class="flex items-start gap-2.5"><i data-lucide="check" class="mt-0.5 h-4 w-4 shrink-0 text-[#059669]"></i><span>Tersedia Invoice &amp; Kuitansi Resmi untuk SPJ Dana BOS</span></li>
+            </ul>
+
+            <div class="mt-auto pt-8">
+              <a
+                href="/paket?plan=sekolah"
+                class="inline-flex w-full items-center justify-center rounded-xl bg-[#059669] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+              >
+                Aktifkan Paket Sekolah
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 8. FAQ (ACCORDION INTERAKTIF) ==================== -->
+    <section id="faq" class="bg-white py-16 sm:py-20">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <div class="text-center">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Pertanyaan yang Sering Diajukan</p>
+          <h2 class="font-display mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Informasi Lengkap Seputar SIPADU
+          </h2>
+        </div>
+
+        <div class="mt-10 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+          <!-- FAQ 1 -->
+          <div class="faq-item" data-open="true">
+            <button
+              type="button"
+              aria-expanded="true"
+              class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left focus:outline-none focus-visible:bg-slate-50"
+            >
+              <span class="font-display text-base font-bold text-slate-900">Apa itu Kode Token Aktivasi SIPADU?</span>
+              <i data-lucide="chevron-down" class="faq-chevron h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                Kode Token Aktivasi SIPADU adalah kode lisensi unik yang langsung aktif setelah pembayaran terverifikasi. Cukup masukkan kode tersebut di dashboard untuk membuka akses unduhan penuh dokumen Word (.docx) dan PDF tanpa watermark, baik untuk akun pribadi guru maupun seluruh guru dalam satu NPSN pada Paket Sekolah.
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 2 -->
+          <div class="faq-item" data-open="false">
+            <button
+              type="button"
+              aria-expanded="false"
+              class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left focus:outline-none focus-visible:bg-slate-50"
+            >
+              <span class="font-display text-base font-bold text-slate-900">Apakah dokumen hasil unduhan masih bisa diedit di Microsoft Word?</span>
+              <i data-lucide="chevron-down" class="faq-chevron h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                Ya, sangat bisa. Selain menyediakan PDF siap cetak ukuran F4 maupun A4, SIPADU menghasilkan file <strong class="font-semibold text-slate-800">Microsoft Word (.docx)</strong> yang seluruh teks, tabel, dan kop suratnya tetap mudah disunting jika Bapak/Ibu ingin menambahkan lampiran lokal sekolah.
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 3 -->
+          <div class="faq-item" data-open="false">
+            <button
+              type="button"
+              aria-expanded="false"
+              class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left focus:outline-none focus-visible:bg-slate-50"
+            >
+              <span class="font-display text-base font-bold text-slate-900">Apakah pembelian Paket Sekolah bisa menggunakan Dana BOS?</span>
+              <i data-lucide="chevron-down" class="faq-chevron h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                Bisa, selama dianggarkan pada komponen langganan aplikasi/pengembangan administrasi sekolah di RKAS. Setiap aktivasi Paket Lengkap Sekolah otomatis menyediakan <strong class="font-semibold text-slate-800">Invoice dan Kuitansi Resmi</strong> (serta dokumen pendukung SPJ) yang dapat dilampirkan pada arsip bendahara sekolah.
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 4 -->
+          <div class="faq-item" data-open="false">
+            <button
+              type="button"
+              aria-expanded="false"
+              class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left focus:outline-none focus-visible:bg-slate-50"
+            >
+              <span class="font-display text-base font-bold text-slate-900">Di mana akses untuk Try Out CAT CPNS dan Ujian TKA?</span>
+              <i data-lucide="chevron-down" class="faq-chevron h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                Agar fokus tata kelola administrasi sekolah di halaman ini tetap rapi dan terjaga, layanan latihan <strong class="font-semibold text-slate-800">Try Out CAT CPNS</strong> dan <strong class="font-semibold text-slate-800">Ujian TKA</strong> disediakan pada portal khusus yang terpisah. Anda dapat mengaksesnya langsung melalui tautan berikut:
+                <div class="mt-3 flex flex-wrap gap-2.5">
+                  <a href="/cpns" class="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 py-2 text-xs font-bold text-[#1E3A8A] transition-colors hover:bg-blue-100">
+                    <i data-lucide="monitor-check" class="h-3.5 w-3.5"></i>
+                    Portal Try Out CAT CPNS (sipadu.my.id/cpns)
+                  </a>
+                  <a href="/tka" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3.5 py-2 text-xs font-bold text-[#059669] transition-colors hover:bg-emerald-100">
+                    <i data-lucide="graduation-cap" class="h-3.5 w-3.5"></i>
+                    Portal Ujian TKA (sipadu.my.id/tka)
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 5: Jaminan Keamanan & Penyimpanan Data Cloud -->
+          <div class="faq-item" data-open="false">
+            <button
+              type="button"
+              aria-expanded="false"
+              class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left focus:outline-none focus-visible:bg-slate-50"
+            >
+              <span class="font-display text-base font-bold text-slate-900">Apakah data yang sudah saya ketik bisa hilang jika browser tertutup atau masa token habis?</span>
+              <i data-lucide="chevron-down" class="faq-chevron h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                Tidak akan hilang. Seluruh data sekolah dan riwayat dokumen Anda tersimpan otomatis di database cloud SIPADU. Anda bisa keluar (logout), berganti perangkat laptop/HP, maupun memperpanjang token di semester berikutnya tanpa perlu mengetik ulang data dari awal.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 9. CATATAN INISIATOR / TENTANG SISTEM ==================== -->
+    <section class="border-t border-slate-200 bg-[#F8FAFC] py-14 sm:py-16">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <div class="rounded-2xl border border-slate-200 border-l-4 border-l-[#1E3A8A] bg-white p-6 shadow-sm sm:p-9">
+          <div class="flex items-start gap-4">
+            <div class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#1E3A8A] sm:flex">
+              <i data-lucide="quote" class="h-5 w-5"></i>
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-widest text-[#2563EB]">Catatan Inisiator</p>
+              <blockquote class="mt-3 font-display text-base font-semibold leading-relaxed text-slate-800 sm:text-lg">
+                “SIPADU dirancang berdasarkan pengalaman nyata mengelola administrasi sekolah dan perangkat ajar Kurikulum Nasional, agar rekan-rekan Guru dan Kepala Sekolah dapat fokus mengajar tanpa terbebani lembur teknis format dokumen.”
+              </blockquote>
+              <div class="mt-5 flex flex-col gap-0.5 border-t border-slate-100 pt-4">
+                <p class="font-display text-sm font-extrabold text-[#1E3A8A]">Abdul Patah Haris, S.Pd.I, Gr.</p>
+                <p class="text-xs font-medium text-slate-600">Inisiator &amp; Kurator Konten Pendidikan SIPADU</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 10. FOOTER PROFESIONAL (4 KOLOM + COPYRIGHT BAR) ==================== -->
+  <footer class="border-t border-slate-200 bg-slate-900 text-slate-300">
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
+        <!-- Kolom 1: Identitas -->
+        <div>
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5" />
+              </svg>
+            </div>
+            <div>
+              <span class="font-display block text-base font-extrabold text-white">SIPADU EduTech Indonesia</span>
+              <span class="block text-[11px] text-slate-400">sipadu.my.id</span>
+            </div>
+          </div>
+          <p class="mt-4 text-sm leading-relaxed text-slate-400">
+            Sistem Administrasi Pendidikan Terpadu — Diinisiasi oleh Abdul Patah Haris, S.Pd.I, Gr. bersama Tim Pengembang Teknologi Pendidikan untuk mempercepat efisiensi tata kelola sekolah dan madrasah di Indonesia.
+          </p>
+        </div>
+
+        <!-- Kolom 2: Produk -->
+        <div>
+          <h4 class="font-display text-sm font-bold uppercase tracking-wider text-white">Produk</h4>
+          <ul class="mt-4 space-y-2.5 text-sm">
+            <li><a href="/generator" class="transition-colors hover:text-white">Perangkat Ajar Guru</a></li>
+            <li><a href="/siapbos" class="transition-colors hover:text-white">Dokumen Kepala Sekolah</a></li>
+            <li><a href="/generator#jadwal" class="transition-colors hover:text-white">Generator Jadwal</a></li>
+            <li><a href="/cpns" class="transition-colors hover:text-white">Portal CAT CPNS &amp; TKA</a></li>
+          </ul>
+        </div>
+
+        <!-- Kolom 3: Bantuan & Legalitas -->
+        <div>
+          <h4 class="font-display text-sm font-bold uppercase tracking-wider text-white">Bantuan &amp; Legalitas</h4>
+          <ul class="mt-4 space-y-2.5 text-sm">
+            <li><a href="#paket-harga" class="transition-colors hover:text-white">Panduan Aktivasi Token</a></li>
+            <li><a href="#contoh-dokumen" class="transition-colors hover:text-white">Verifikasi Dokumen</a></li>
+            <li><a href="/syarat-ketentuan" class="transition-colors hover:text-white">Syarat &amp; Ketentuan</a></li>
+            <li><a href="/kebijakan-privasi" class="transition-colors hover:text-white">Kebijakan Privasi</a></li>
+          </ul>
+        </div>
+
+        <!-- Kolom 4: Layanan Pelanggan -->
+        <div>
+          <h4 class="font-display text-sm font-bold uppercase tracking-wider text-white">Layanan Pelanggan</h4>
+          <div class="mt-4 space-y-3 text-sm">
+            <a
+              href="/api/wa?text=Halo%20Helpdesk%20SIPADU%2C%20saya%20butuh%20bantuan%20mengenai%20administrasi%20sekolah."
+              class="inline-flex items-center gap-2 rounded-xl bg-[#059669] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-600"
+            >
+              <i data-lucide="message-circle" class="h-4 w-4"></i>
+              <span>WhatsApp Helpdesk Resmi</span>
+            </a>
+            <p class="text-slate-400">
+              Jam Operasional:<br />
+              <span class="font-semibold text-white">Senin–Sabtu 08.00–17.00 WIB</span>
+            </p>
+            <p class="text-slate-400">
+              Email:<br />
+              <a href="mailto:halo@sipadu.my.id" class="font-semibold text-white hover:underline">halo@sipadu.my.id</a>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Baris Paling Bawah (Copyright Bar) -->
+      <div class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-8 text-xs text-slate-400 sm:flex-row">
+        <p>© 2026 SIPADU EduTech Indonesia. Hak Cipta Dilindungi Undang-Undang.</p>
+        <p>Mendukung SD, MI, SMP, MTs, SMA, SMK &amp; MA di seluruh Indonesia.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL PRATINJAU & CETAK CONTOH PDF ==================== -->
+  <div
+    id="sample-print-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="sample-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 p-4 backdrop-blur-sm"
+  >
+    <div class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="no-print flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">Pratinjau Contoh Resmi (Format F4/A4)</p>
+          <h3 id="sample-modal-title" class="font-display text-base font-bold text-slate-900 sm:text-lg">Sampel Dokumen SIPADU</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="sample-print-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+          >
+            <i data-lucide="printer" class="h-4 w-4"></i>
+            <span>Cetak / Simpan PDF</span>
+          </button>
+          <button
+            id="sample-close-btn"
+            type="button"
+            aria-label="Tutup pratinjau"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+          >
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-y-auto bg-slate-100 p-4 sm:p-6">
+        <div id="sample-print-sheet" class="mx-auto max-w-2xl rounded-lg border border-slate-300 bg-white p-6 shadow-sm sm:p-10"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VANILLA JAVASCRIPT ==================== -->
+  <script>
+    (function () {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      // 1. Menu Mobile (Hamburger Menu) Toggle
+      var mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      var mobileMenu = document.getElementById('mobile-menu');
+      var iconOpen = document.getElementById('mobile-menu-icon-open');
+      var iconClose = document.getElementById('mobile-menu-icon-close');
+
+      function setMobileMenu(open) {
+        if (!mobileMenu || !mobileMenuBtn) return;
+        mobileMenu.classList.toggle('hidden', !open);
+        mobileMenuBtn.setAttribute('aria-expanded', String(open));
+        if (iconOpen && iconClose) {
+          iconOpen.classList.toggle('hidden', open);
+          iconClose.classList.toggle('hidden', !open);
+        }
+      }
+
+      if (mobileMenuBtn) {
+        mobileMenuBtn.addEventListener('click', function () {
+          setMobileMenu(mobileMenu.classList.contains('hidden'));
+        });
+      }
+
+      document.querySelectorAll('.mobile-nav-link').forEach(function (link) {
+        link.addEventListener('click', function () {
+          setMobileMenu(false);
+        });
+      });
+
+      // 2. Demo Simulasi NPSN pada Mockup Hero Interaktif
+      var schoolRegistry = {
+        '10208412': {
+          name: 'SDN 01 Harapan Bangsa',
+          region: 'Kab. Serdang Bedagai',
+          pemda: 'PEMERINTAH KABUPATEN SERDANG BEDAGAI • DINAS PENDIDIKAN',
+          principal: 'Hj. Siti Aminah, S.Pd., M.Pd',
+        },
+        '20219384': {
+          name: 'SMP Negeri 3 Nusantara',
+          region: 'Kota Bandung',
+          pemda: 'PEMERINTAH KOTA BANDUNG • DINAS PENDIDIKAN',
+          principal: 'Dr. Budi Santoso, M.Pd',
+        },
+        '20581240': {
+          name: 'MTs Negeri 2 Cendekia',
+          region: 'Kab. Sidoarjo',
+          pemda: 'KEMENTERIAN AGAMA RI • KABUPATEN SIDOARJO',
+          principal: 'H. Ahmad Fauzi, S.Ag., M.Pd.I',
+        },
+      };
+
+      var npsnInput = document.getElementById('hero-npsn-input');
+      var syncBtn = document.getElementById('hero-npsn-sync-btn');
+      var schoolNameEl = document.getElementById('hero-school-name');
+      var schoolRegionEl = document.getElementById('hero-school-region');
+      var kopPemdaEl = document.getElementById('hero-kop-pemda');
+      var kopSchoolEl = document.getElementById('hero-kop-school');
+      var kopNpsnEl = document.getElementById('hero-kop-npsn');
+      var kopPrincipalEl = document.getElementById('hero-kop-principal');
+      var syncFeedbackEl = document.getElementById('hero-sync-feedback');
+
+      function applyNpsnData(rawNpsn) {
+        var clean = String(rawNpsn || '').replace(/\D/g, '').slice(0, 8);
+        if (npsnInput) npsnInput.value = clean;
+
+        var record = schoolRegistry[clean] || {
+          name: clean.length === 8 ? 'Sekolah Terdaftar NPSN ' + clean : 'SDN 01 Harapan Bangsa',
+          region: clean.length === 8 ? 'Sinkron Dapodik/EMIS' : 'Kab. Serdang Bedagai',
+          pemda: clean.length === 8
+            ? 'PEMERINTAH KABUPATEN/KOTA • DINAS PENDIDIKAN'
+            : 'PEMERINTAH KABUPATEN SERDANG BEDAGAI • DINAS PENDIDIKAN',
+          principal: 'Kepala Sekolah Terverifikasi',
+        };
+
+        if (schoolNameEl) schoolNameEl.textContent = record.name;
+        if (schoolRegionEl) schoolRegionEl.textContent = record.region;
+        if (kopPemdaEl) kopPemdaEl.textContent = record.pemda;
+        if (kopSchoolEl) kopSchoolEl.textContent = record.name.toUpperCase();
+        if (kopNpsnEl) kopNpsnEl.textContent = clean || '10208412';
+        if (kopPrincipalEl) kopPrincipalEl.textContent = record.principal;
+        if (syncFeedbackEl) {
+          syncFeedbackEl.textContent =
+            '✓ Data ' + record.name + ' berhasil dimuat — Kop surat & logo dinas siap cetak.';
+        }
+      }
+
+      document.querySelectorAll('.npsn-preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyNpsnData(btn.getAttribute('data-npsn'));
+        });
+      });
+
+      if (syncBtn && npsnInput) {
+        syncBtn.addEventListener('click', function () {
+          applyNpsnData(npsnInput.value);
+        });
+        npsnInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            applyNpsnData(npsnInput.value);
+          }
+        });
+      }
+
+      // 3. FAQ Accordion Interaktif
+      var faqItems = document.querySelectorAll('.faq-item');
+      faqItems.forEach(function (item) {
+        var trigger = item.querySelector('.faq-trigger');
+        if (!trigger) return;
+        trigger.addEventListener('click', function () {
+          var isOpen = item.getAttribute('data-open') === 'true';
+          faqItems.forEach(function (other) {
+            other.setAttribute('data-open', 'false');
+            var otherBtn = other.querySelector('.faq-trigger');
+            if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+          });
+          if (!isOpen) {
+            item.setAttribute('data-open', 'true');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+
+      // 4. Pratinjau & Unduh Contoh PDF (Modal + Print)
+      var sampleTemplates = {
+        ksp: {
+          title: 'Sampul & Lembar Pengesahan Kurikulum Satuan Pendidikan (KSP)',
+          body:
+            '<div class="border-b-2 border-slate-900 pb-3 text-center">' +
+            '<p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">PEMERINTAH KABUPATEN SERDANG BEDAGAI • DINAS PENDIDIKAN</p>' +
+            '<p class="mt-0.5 text-base font-extrabold uppercase text-slate-900">SMP NEGERI 3 NUSANTARA</p>' +
+            '<p class="text-[11px] text-slate-500">NPSN: 20219384 • Jalan Pendidikan Nusantara No. 45</p>' +
+            '</div>' +
+            '<div class="mt-6 text-center">' +
+            '<p class="text-xs font-bold uppercase tracking-widest text-[#1E3A8A]">LEMBAR PENGESAHAN</p>' +
+            '<h4 class="mt-1 font-display text-lg font-extrabold text-slate-900">KURIKULUM SATUAN PENDIDIKAN (KSP)<br/>TAHUN AJARAN 2025/2026</h4>' +
+            '</div>' +
+            '<p class="mt-5 text-xs leading-relaxed text-slate-700 text-justify">' +
+            'Setelah memperhatikan pertimbangan Komite Sekolah, hasil analisis Rapor Pendidikan, dan verifikasi Tim Pengembang Kurikulum bersama Pengawas Pembina, maka Kurikulum Satuan Pendidikan (KSP) ditetapkan berlaku mulai Tahun Ajaran 2025/2026.' +
+            '</p>' +
+            '<div class="mt-8 grid grid-cols-2 gap-6 text-xs text-slate-800">' +
+            '<div><p>Menyetujui,<br/>Ketua Komite Sekolah</p><p class="mt-12 font-bold underline">Ir. H. Suryana Pratama</p></div>' +
+            '<div class="text-right"><p>Ditetapkan pada Juli 2025<br/>Kepala Sekolah</p><p class="mt-12 font-bold underline">Dr. Budi Santoso, M.Pd</p><p class="tabular-nums text-[11px]">NIP. 19740511 199903 1 006</p></div>' +
+            '</div>' +
+            '<div class="mt-8 border-t border-slate-200 pt-5 text-center text-xs text-slate-800">' +
+            '<p>Mengetahui / Mengesahkan,<br/>Kepala Dinas Pendidikan Kabupaten</p>' +
+            '<p class="mt-12 font-bold underline">Drs. H. Rahmat Hidayat, M.Si</p>' +
+            '<p class="tabular-nums text-[11px]">NIP. 19681004 199303 1 009</p>' +
+            '</div>',
+        },
+        rkas: {
+          title: 'Tabel RKT & Rencana Kegiatan dan Anggaran Sekolah (RKAS BOS)',
+          body:
+            '<div class="border-b-2 border-slate-900 pb-3 text-center">' +
+            '<p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">PEMERINTAH KABUPATEN SERDANG BEDAGAI • DINAS PENDIDIKAN</p>' +
+            '<p class="mt-0.5 text-base font-extrabold uppercase text-slate-900">SDN 01 HARAPAN BANGSA</p>' +
+            '<p class="text-[11px] text-slate-500">Lampiran Rencana Kerja Tahunan (RKT) &amp; Alokasi Dana BOSP</p>' +
+            '</div>' +
+            '<table class="mt-5 w-full border-collapse border border-slate-300 text-xs tabular-nums">' +
+            '<thead class="bg-[#1E3A8A] text-white">' +
+            '<tr><th class="border border-slate-300 px-3 py-2 text-left">Kode SNP</th><th class="border border-slate-300 px-3 py-2 text-left">Uraian Kegiatan Prioritas</th><th class="border border-slate-300 px-3 py-2 text-right">Pagu BOSP</th></tr>' +
+            '</thead>' +
+            '<tbody class="text-slate-700">' +
+            '<tr><td class="border border-slate-300 px-3 py-2 font-semibold">05.02</td><td class="border border-slate-300 px-3 py-2">Pengadaan Buku Teks Utama &amp; Pengayaan Perpustakaan</td><td class="border border-slate-300 px-3 py-2 text-right">Rp 18.400.000</td></tr>' +
+            '<tr><td class="border border-slate-300 px-3 py-2 font-semibold">03.05</td><td class="border border-slate-300 px-3 py-2">Pelaksanaan Asesmen Nasional, KKG &amp; Pengadaan ATK Pembelajaran</td><td class="border border-slate-300 px-3 py-2 text-right">Rp 24.750.000</td></tr>' +
+            '<tr><td class="border border-slate-300 px-3 py-2 font-semibold">05.08</td><td class="border border-slate-300 px-3 py-2">Pemeliharaan Ringan Ruang Kelas &amp; Sanitasi Sekolah</td><td class="border border-slate-300 px-3 py-2 text-right">Rp 15.200.000</td></tr>' +
+            '<tr class="bg-slate-50 font-bold text-slate-900"><td colspan="2" class="border border-slate-300 px-3 py-2 text-right">TOTAL ANGGARAN TERVERIFIKASI</td><td class="border border-slate-300 px-3 py-2 text-right">Rp 58.350.000</td></tr>' +
+            '</tbody>' +
+            '</table>' +
+            '<p class="mt-3 text-xs italic text-slate-600">Terbilang: Lima Puluh Delapan Juta Tiga Ratus Lima Puluh Ribu Rupiah.</p>' +
+            '<div class="mt-8 grid grid-cols-2 gap-6 text-xs text-slate-800">' +
+            '<div><p>Menyetujui,<br/>Kepala Sekolah</p><p class="mt-12 font-bold underline">Hj. Siti Aminah, S.Pd., M.Pd</p></div>' +
+            '<div class="text-right"><p>Bendahara Dana BOSP</p><p class="mt-14 font-bold underline">Rina Kartika, S.E</p></div>' +
+            '</div>',
+        },
+        modul: {
+          title: 'Modul Ajar Deep Learning — Matematika Fase C',
+          body:
+            '<div class="border-b-2 border-slate-900 pb-3">' +
+            '<p class="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">PERANGKAT AJAR KURIKULUM NASIONAL • FASE C</p>' +
+            '<h4 class="mt-1 font-display text-base font-extrabold text-slate-900">MODUL AJAR MATEMATIKA: OPERASI PECAHAN KONTEKSTUAL</h4>' +
+            '<p class="text-[11px] text-slate-500">Satuan Pendidikan: SDN 01 Harapan Bangsa • Alokasi: 2 × 35 Menit</p>' +
+            '</div>' +
+            '<div class="mt-4 space-y-3 text-xs leading-relaxed text-slate-700">' +
+            '<div class="rounded-lg border border-slate-200 bg-slate-50 p-3">' +
+            '<p class="font-bold text-slate-900">A. Tujuan Pembelajaran (TP)</p>' +
+            '<p class="mt-1">Peserta didik mampu membandingkan, menjumlahkan, dan memecahkan masalah kontekstual sehari-hari yang melibatkan pecahan berpenyebut berbeda dengan tepat.</p>' +
+            '</div>' +
+            '<div class="rounded-lg border border-slate-200 bg-slate-50 p-3">' +
+            '<p class="font-bold text-slate-900">B. Langkah Pembelajaran Bermakna (Mindful, Meaningful, Joyful)</p>' +
+            '<ul class="mt-1 list-disc space-y-1 pl-4">' +
+            '<li><strong>Pendahuluan (10 mnt):</strong> Pemantik masalah pembagian porsi bekal makanan kelas.</li>' +
+            '<li><strong>Kegiatan Inti (45 mnt):</strong> Eksplorasi media lipatan kertas pecahan &amp; diskusi LKPD proyek koperasi sekolah.</li>' +
+            '<li><strong>Penutup &amp; Refleksi (15 mnt):</strong> Presentasi solusi kelompok dan refleksi pemahaman siswa.</li>' +
+            '</ul>' +
+            '</div>' +
+            '<div class="rounded-lg border border-slate-200 bg-slate-50 p-3">' +
+            '<p class="font-bold text-slate-900">C. Asesmen &amp; LKPD Terlampir</p>' +
+            '<p class="mt-1">Rubrik penilaian kinerja kelompok (Skala 1–4) beserta 3 soal latihan bertingkat di lembar kerja siap cetak.</p>' +
+            '</div>' +
+            '</div>',
+        },
+      };
+
+      var modal = document.getElementById('sample-print-modal');
+      var modalTitle = document.getElementById('sample-modal-title');
+      var modalSheet = document.getElementById('sample-print-sheet');
+      var closeModalBtn = document.getElementById('sample-close-btn');
+      var printModalBtn = document.getElementById('sample-print-btn');
+
+      function openSampleModal(key) {
+        var tpl = sampleTemplates[key];
+        if (!tpl || !modal || !modalTitle || !modalSheet) return;
+        modalTitle.textContent = tpl.title;
+        modalSheet.innerHTML = tpl.body;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+      }
+
+      function closeSampleModal() {
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+      }
+
+      document.querySelectorAll('.open-sample-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openSampleModal(btn.getAttribute('data-sample'));
+        });
+      });
+
+      if (closeModalBtn) closeModalBtn.addEventListener('click', closeSampleModal);
+      if (modal) {
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) closeSampleModal();
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeSampleModal();
+      });
+      if (printModalBtn) {
+        printModalBtn.addEventListener('click', function () {
+          window.print();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

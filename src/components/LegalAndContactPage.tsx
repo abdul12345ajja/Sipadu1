@@ -297,26 +297,25 @@ export const LegalAndContactPage: React.FC<LegalAndContactPageProps> = ({
                 </p>
               </section>
 
-              <section className="space-y-2 rounded-xl bg-slate-50 border border-slate-200 p-5">
+              <section className="space-y-2 rounded-xl bg-emerald-50/60 border border-emerald-200 p-5">
                 <h2 className="text-base font-bold text-[#0B192C]">
-                  4. Kebijakan Pengembalian Dana (Refund Policy)
+                  4. Garansi Uang Kembali 100% — Tanpa Ribet, Tanpa Potongan (7 Hari)
                 </h2>
                 <ul className="list-disc pl-5 space-y-1.5">
                   <li>
-                    Karena produk bersifat <strong>akses layanan digital instan</strong> yang aktif
-                    begitu token/lisensi diterbitkan, dana transaksi yang telah berhasil digunakan
-                    untuk memulai sesi simulasi atau mengunduh/mencetak dokumen pada umumnya tidak
-                    dapat dibatalkan sepihak.
+                    <strong>Jaminan Mutu Dokumen:</strong> Kami menjamin seluruh hasil cetakan
+                    dokumen di <strong>sipadu.my.id</strong> rapi, terstruktur, dan sesuai format
+                    administrasi sekolah saat ini.
                   </li>
                   <li>
-                    <strong>Hak Refund Penuh (100%)</strong> diberikan apabila terjadi: (a)
-                    pembayaran ganda (double debit) untuk satu kode invoice yang sama, (b) kesalahan
-                    nominal kelebihan transfer yang terverifikasi mutasi rekening, atau (c) kegagalan
-                    aktivasi teknis dari sisi server SIPADU yang tidak terselesaikan dalam waktu 2x24
-                    jam kerja.
+                    <strong>Garansi Pengembalian Dana 100% Penuh:</strong> Jika setelah membeli
+                    Anda merasa format dokumen berantakan, tidak bisa dipakai, atau tidak sesuai
+                    kebutuhan Anda—serta apabila terjadi pembayaran ganda atau kendala aktivasi—cukup
+                    hubungi admin dalam <strong>7 hari</strong> sejak transaksi dan uang Anda kami
+                    kembalikan <strong>100% penuh tanpa potongan</strong>.
                   </li>
                   <li>
-                    Pengajuan refund dikirimkan melalui halaman{' '}
+                    Pengajuan klaim dapat dikirim melalui halaman{' '}
                     <button
                       type="button"
                       onClick={() => onNavigatePath('/contact')}
@@ -331,8 +330,8 @@ export const LegalAndContactPage: React.FC<LegalAndContactPageProps> = ({
                     >
                       {APP_MERCHANT_SUPPORT_EMAIL}
                     </a>{' '}
-                    dengan menyertakan Kode Pesanan (INV-SIP-...) serta bukti transfer. Proses
-                    pengembalian dana dilakukan dalam 3–5 hari kerja ke rekening asal pengirim.
+                    dengan menyertakan Kode Pesanan / bukti transfer. Pengembalian dana diproses ke
+                    rekening asal dalam 1×24 jam hari kerja tanpa potongan.
                   </li>
                 </ul>
               </section>
