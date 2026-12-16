@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   BookOpenCheck,
-  Building2,
   CheckCircle2,
+  ChevronDown,
+  CloudUpload,
   Download,
   Eye,
+  History,
   KeyRound,
   Landmark,
   MailCheck,
@@ -14,13 +16,14 @@ import {
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
-import {
-  PROMO_BADGE_TEXT,
-  isPromoActive,
-} from '../../shared/sipaduPackages.ts';
+import { PROMO_BADGE_TEXT, isPromoActive } from '../../shared/sipaduPackages.ts';
 import { getWhatsAppSupportPath } from '../utils/schoolGovernance.ts';
 import type { ComplianceTab } from './ComplianceInfoModal.tsx';
-import type { SampleDocKind } from './SampleDocumentPreviewModal.tsx';
+import {
+  SAMPLE_TABS,
+  SampleSheetDocumentContent,
+  type SampleDocKind,
+} from './SampleDocumentPreviewModal.tsx';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
 
 interface PublicLandingPageProps {
@@ -43,46 +46,126 @@ interface PublicLandingPageProps {
 
 const FEATURE_TAB_CATALOG = {
   guru: {
-    title: 'Ruang Guru & Kurikulum (Perangkat Ajar Nasional)',
+    title: 'Ruang Guru & Kurikulum — 13 Perangkat Ajar + 9 Dokumen Kepsek',
     subtitle:
-      'Sinkron otomatis dengan profil sekolah, NPSN 8 digit, & jenjang SD/MI, SMP/MTs, SMA/SMK/MA.',
+      'Cukup isi identitas sekolah / NPSN 8 digit sekali. Seluruh format F4/A4, kop surat resmi, hingga perhitungan jam mengajar otomatis sinkron tanpa edit manual.',
     items: [
-      'Dokumen 1 KSP / KOM Lengkap (BAB I–VII + 6 Lampiran & Lembar Pengesahan 4 Pejabat)',
-      'RKJM 4 Tahunan & RKT / RKAS Tahunan siap cetak kertas F4 / A4',
-      'Analisis Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), & Alur TP (ATP)',
-      'Program Tahunan (Prota) & Matriks Program Semester (Promes) sinkron JP otomatis',
-      'Modul Ajar Pembelajaran Mendalam (Memahami, Mengaplikasi, Merefleksi) + LKPD siap cetak',
-      'Kisi-kisi, Paket Soal Sumatif/Formatif, Rubrik KKTP, Jurnal Harian & Administrasi Wali Kelas',
-      'Jadwal Mengajar Pendidik tersedia Gratis (Rp 0) + Ekspor PDF Anti-Edit & Word (.docx)',
+      {
+        no: '01',
+        title: 'Modul Ajar Pembelajaran Mendalam + LKPD',
+        desc: 'Lengkap TP, langkah Memahami–Mengaplikasi–Merefleksi, KKTP, dan lembar kerja siap bagikan.',
+      },
+      {
+        no: '02',
+        title: 'Dokumen 1 KSP / KOM Lengkap (BAB I–VII)',
+        desc: 'Termasuk analisis Rapor Pendidikan, struktur JP, 6 Lampiran SK, serta Pengesahan 4 Pejabat.',
+      },
+      {
+        no: '03',
+        title: 'Prota, Promes & ATP Sinkron JP 100%',
+        desc: 'Alokasi pekan efektif dan total jam tatap muka otomatis klop antar dokumen.',
+      },
+      {
+        no: '04',
+        title: 'RKJM 4 Tahunan & RKT / RKAS BOS',
+        desc: 'Selaras 8 Standar Nasional Pendidikan dan kebutuhan pengawasan kepala sekolah.',
+      },
+      {
+        no: '05',
+        title: 'Bank Soal, Kisi-kisi & Jurnal Harian',
+        desc: 'Tersedia instrumen sumatif/formatif, administrasi wali kelas, serta rekap nilai.',
+      },
+      {
+        no: '06',
+        title: 'Jadwal Mengajar Anti-Bentrok (Gratis Rp 0)',
+        desc: 'Ekspor ke PDF anti-edit dan Word (.docx) yang tetap rapi dibuka di laptop mana saja.',
+      },
     ],
   },
   siapbos: {
-    title: 'SIAPBOS (17 Fitur & Dokumen SPJ Dana BOSP Otomatis)',
+    title: 'SIAPBOS — 1x Catat Belanja, 17 Berkas SPJ Siap Diperiksa Inspektorat',
     subtitle:
-      '1x catat transaksi belanja/honor/SPPD langsung menghasilkan satu bendel berkas siap cetak.',
+      'Dilengkapi jembatan impor Excel/CSV dari ARKAS Kemendikdasmen & e-RKAM V2 Kemenag Madrasah, serta kalkulator PPN/PPh otomatis.',
     items: [
-      'Beranda Kepala Sekolah (Anti-Pusing) & Pemeriksa Kesiapan Audit Inspektorat otomatis',
-      'Master Data Sekolah, Pejabat BOSP, Daftar Pegawai/Guru & Database Rekanan/Toko',
-      'Jembatan Impor Excel/CSV langsung dari ARKAS (Kemendikdasmen) & e-RKAM (Kemenag)',
-      'Auto-Pilot Kalkulator Pajak (PPN 11%/12%, PPh 21, PPh 22 > Rp 2jt, PPh 23) + Terbilang baku',
-      'Cetak Kuitansi Dinas BOSP, Surat Pesanan / SPK, Faktur Rekanan, BAPB, BAST, & SPMU',
-      'Daftar Penerimaan Honorarium (PPh 21 otomatis) & Surat Tugas + SPPD 3 Halaman Lengkap',
-      'Daftar Hadir/Notulen, BKU, Pembantu Tunai/Bank/Pajak, BA Penutupan Kas, Realisasi 12 Komponen, SPTJM & Bundel 1-Klik PDF',
+      {
+        no: '01',
+        title: 'Kuitansi Dinas BOSP & Terbilang Baku',
+        desc: 'Kode rekening otomatis beserta pemotongan PPN 11%/12%, PPh 21, PPh 22 (> Rp 2jt), & PPh 23.',
+      },
+      {
+        no: '02',
+        title: 'SPK, Faktur Rekanan, BAPB & BAST',
+        desc: 'Satu kali input transaksi belanja langsung melahirkan seluruh berkas pengadaan.',
+      },
+      {
+        no: '03',
+        title: 'Surat Tugas, SPPD 3 Halaman & Honorarium',
+        desc: 'Lengkap kolom I–V perjalanan dinas dan daftar penerimaan honor beserta potongan pajak.',
+      },
+      {
+        no: '04',
+        title: 'BKU, Pembantu Bank/Tunai/Pajak & BA Kas',
+        desc: 'Pembukuan bulanan dan berita acara penutupan kas terhitung otomatis tanpa selisih.',
+      },
+      {
+        no: '05',
+        title: 'Pemeriksa Kesiapan Audit Otomatis',
+        desc: 'Mendeteksi dini kekurangan lampiran, tanda tangan, atau kode belanja sebelum pemeriksaan.',
+      },
+      {
+        no: '06',
+        title: 'Bundel Audit 1-Klik PDF & Sinkron Operator',
+        desc: 'Setiap nomor SPK/SPPD langsung tercatat ke Buku Agenda Surat Keluar Operator tanpa ganda.',
+      },
     ],
   },
   operator: {
-    title: 'Ruang Operator Sekolah (Persuratan Masuk & Keluar Terintegrasi)',
-    subtitle: 'Terhubung langsung dengan SIAPBOS sehingga nomor surat keluar tidak pernah ganda.',
+    title: 'Ruang Operator Sekolah — Persuratan Masuk & Keluar Cloud',
+    subtitle:
+      'Semua agenda surat tersimpan rapi di Cloud Database sehingga aman saat ganti perangkat dan selalu sinkron dengan penomoran Bendahara SIAPBOS.',
     items: [
-      'Input Surat Masuk & Surat Keluar langsung tersimpan di Cloud Database (aman ganti perangkat)',
-      'Auto-Sync Buku Agenda & Laporan Surat bulanan/tahunan lengkap dengan filter & pencarian cepat',
-      'Penomoran otomatis lintas modul: SPK, Surat Tugas, SPPD & Pengantar SPJ dari SIAPBOS otomatis tercatat di Surat Keluar',
-      'Cetak Buku Agenda Surat Resmi (PDF F4/A4) & Ekspor laporan ke Excel (.xlsx)',
-      '4 Template Surat Cepat siap cetak: Ket. Aktif/Mutasi Siswa, Undangan Wali/Komite, Permohonan & Surat Tugas Umum',
-      'Unggah lampiran scan surat atau tautan arsip digital Google Drive pada setiap nomor agenda',
+      {
+        no: '01',
+        title: 'Register Surat Masuk & Disposisi KS',
+        desc: 'Catat pengirim, nomor agenda, sifat surat, disposisi kepala sekolah, dan lampiran arsip.',
+      },
+      {
+        no: '02',
+        title: 'Auto-Sync Nomor Keluar SIAPBOS',
+        desc: 'Nomor SPK, Surat Tugas, SPPD, & pengantar SPJ langsung terbukukan tanpa bentrok nomor.',
+      },
+      {
+        no: '03',
+        title: '4 Template Surat Cepat Siap Cetak',
+        desc: 'Surat Keterangan Aktif/Mutasi Siswa, Undangan Wali/Komite, Permohonan, & Surat Tugas.',
+      },
+      {
+        no: '04',
+        title: 'Cetak Buku Agenda F4 & Ekspor Excel (.xlsx)',
+        desc: 'Rekapitulasi surat bulanan dan tahunan siap cetak atau diunduh untuk laporan dinas.',
+      },
     ],
   },
 } as const;
+
+const LANDING_FAQS = [
+  {
+    q: 'Apakah contoh dokumen di atas benar-benar format asli hasil cetakan SIPADU?',
+    a: 'Ya. Tata letak F4/A4, kop surat berlogo daerah & tut wuri, struktur tabel, perhitungan pajak, hingga blok tanda tangan pejabat di pratinjau sama persis dengan PDF dan Word (.docx) yang diunduh pengguna.',
+  },
+  {
+    q: 'Apakah data yang sudah diketik aman jika browser tertutup atau ganti laptop?',
+    a: 'Aman 100%. SIPADU menyimpan seluruh profil sekolah, data guru, transaksi SPJ, dan riwayat dokumen secara real-time di Cloud. Anda juga bebas membuka kembali dan mengedit dokumen kapan saja.',
+  },
+  {
+    q: 'Bisakah guru atau bendahara membeli secara pribadi tanpa menunggu dana BOS?',
+    a: 'Sangat bisa. Paket Mandiri Guru mulai Rp 35.000/semester dan Paket Praktis Bendahara & Operator Rp 75.000/tahun dirancang agar terjangkau secara pribadi tanpa proses pengadaan yang berbelit.',
+  },
+  {
+    q: 'Bagaimana jika format dokumen tidak sesuai dengan arahan pengawas atau dinas daerah kami?',
+    a: 'Kami memberikan Garansi Uang Kembali 100% selama 7 hari tanpa potongan. Tim pengembang juga siap membantu penyesuaian format untuk Mitra Uji Coba dan sekolah pengguna.',
+  },
+];
 
 export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   isAuthenticated,
@@ -106,6 +189,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   const [activeFeatureTab, setActiveFeatureTab] = useState<'guru' | 'siapbos' | 'operator'>(
     'guru'
   );
+  const [inlineSample, setInlineSample] = useState<SampleDocKind>('modul');
+  const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
 
   const handleGoCatalog = () => {
     if (onOpenCatalog) {
@@ -136,10 +221,10 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   const activeFeatureSpec = FEATURE_TAB_CATALOG[activeFeatureTab];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
-      {/* Top Bar Contract: 3 Zones (Clickable Brand — 5 concise nav links — 1 Primary Action) */}
+    <div className="min-h-screen bg-white text-slate-900 flex flex-col">
+      {/* Top Bar Contract: 3 Clean Zones */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
             onClick={onGoHome}
@@ -150,19 +235,19 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
           <nav
             aria-label="Navigasi cepat portal terpadu SIPADU"
-            className="hidden md:flex items-center gap-5 lg:gap-6 text-xs lg:text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
           >
             <a
               href="#uji-sampel"
               className="text-[#059669] font-semibold hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Sampel Gratis
+              Contoh Dokumen
             </a>
             <a
-              href="#mitra-uji-coba"
+              href="#rincian-modul"
               className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Mitra Uji Coba
+              Fitur Terpadu
             </a>
             <a
               href="#harga-paket"
@@ -170,15 +255,6 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             >
               Harga Hemat
             </a>
-            {onOpenSiapbos && (
-              <button
-                type="button"
-                onClick={onOpenSiapbos}
-                className="font-bold text-sky-900 hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-              >
-                SIAPBOS
-              </button>
-            )}
             <span aria-hidden="true" className="text-slate-300 select-none">
               |
             </span>
@@ -218,9 +294,9 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         </div>
 
         {/* Mobile Quick Links for CPNS & TKA at Top */}
-        <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-2 flex items-center justify-between gap-3 text-xs">
+        <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-1.5 flex items-center justify-between gap-3 text-xs">
           <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
-            Portal Khusus:
+            Portal Ujian:
           </span>
           <div className="flex items-center gap-4">
             <a
@@ -249,276 +325,505 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         </div>
       </header>
 
-      {/* Promo Strip */}
+      {/* Subtle Promo Strip */}
       {promoVisible && (
-        <div className="bg-[#0B192C] text-white border-b border-[#D4AF37]/40">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs">
+        <div className="bg-[#0B192C] text-white border-b border-[#D4AF37]/30">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs">
             <span className="font-semibold text-[#D4AF37]">{PROMO_BADGE_TEXT}</span>
             <button
               type="button"
               onClick={handleGoCatalog}
-              className="inline-flex items-center gap-1.5 font-bold text-white hover:text-[#D4AF37] hover:underline whitespace-nowrap shrink-0 text-left sm:text-right"
+              className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-[#D4AF37] hover:underline whitespace-nowrap shrink-0 text-left sm:text-right"
             >
-              <span>Lihat Katalog Paket &amp; Aktivasi Instan →</span>
+              <span>Lihat Katalog Paket &amp; Token Aktivasi →</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Conversion Portal */}
-      <main className="flex-1 flex flex-col justify-center">
-        <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 lg:py-12 space-y-10">
-          {/* 1. HERO SECTION: FOKUS SOLUSI PRAKTIS UNTUK GURU, BENDAHARA & OPERATOR */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-9 lg:p-10 space-y-6">
-            <div className="max-w-5xl space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span className="font-semibold text-[#059669]">
-                  Aplikasi Web Otomatis Administrasi Sekolah · SD/MI, SMP/MTs, SMA/SMK/MA
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  Dikembangkan oleh{' '}
-                  <strong className="text-[#0B192C]">Abdul Patah Haris, S.Pd.I, Gr.</strong>
-                </span>
-              </div>
+      <main className="flex-1">
+        {/* ==================== 1. AIRY CENTERED HERO SECTION ==================== */}
+        <section className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-20">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
+            <div className="space-y-5">
+              <p className="text-xs sm:text-sm font-semibold text-[#059669]">
+                Aplikasi Web Otomatis Administrasi Sekolah · SD/MI, SMP/MTs, SMA/SMK/MA · Oleh{' '}
+                <span className="text-[#0B192C]">Abdul Patah Haris, S.Pd.I, Gr.</span>
+              </p>
 
-              <h1 className="text-[clamp(1.7rem,3.2vw,2.85rem)] font-extrabold tracking-tight text-[#0B192C] leading-[1.13] text-balance">
+              <h1 className="text-[clamp(1.95rem,4vw,3.3rem)] font-extrabold tracking-tight text-[#0B192C] leading-[1.13] text-balance max-w-4xl mx-auto">
                 Selesaikan Administrasi Kelas, SPJ BOSP, dan Persuratan Sekolah dalam Hitungan
                 Menit—Bukan Berminggu-minggu.
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-4xl">
-                Aplikasi web otomatis siap cetak: cukup sekali isi data, Modul Ajar guru, 17 berkas
-                SPJ SIAPBOS (Kuitansi, SPK, BAST, SPPD, BKU), dan Buku Agenda Surat Operator langsung
-                jadi &amp; tersimpan aman di Cloud.
+              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-3xl mx-auto">
+                Cukup sekali isi data sekolah atau NPSN 8 digit: Modul Ajar guru, 17 berkas SPJ
+                SIAPBOS (Kuitansi, SPK, BAST, SPPD, BKU), hingga Buku Agenda Surat Operator langsung
+                jadi rapi ukuran F4/A4 dan tersimpan aman di Cloud.
               </p>
             </div>
 
-            {/* 2 Tombol Aksi Utama (CTA) */}
-            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
+            {/* 2 Primary Conversion CTAs */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 pt-1">
               <a
                 href="#uji-sampel"
-                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap"
+                className="min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap"
               >
                 <Download className="w-4 h-4 shrink-0" />
                 <span>Coba Sampel Gratis Sekarang (Tanpa Daftar)</span>
               </a>
               <a
                 href="#mitra-uji-coba"
-                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
+                className="min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Daftar Program Mitra Uji Coba Gratis (Sisa 5 Kuota Sekolah)</span>
+                <span>Daftar Mitra Uji Coba Gratis (Sisa 3 Kuota)</span>
               </a>
             </div>
 
-            {/* Reassurance strip without pill clutter */}
-            <div className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-700">
-              <div className="flex items-start gap-2">
+            {/* Clean Typographic Trust Strip (No Pills, No Nested Boxes) */}
+            <div className="pt-8 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-6 text-left text-xs sm:text-sm text-slate-600 max-w-4xl mx-auto">
+              <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#0B192C]">Beli Pribadi Tanpa Birokrasi:</strong> Mulai Rp
-                  35.000/semester tanpa menunggu pencairan dana sekolah.
+                  <strong className="text-[#0B192C]">Beli Pribadi Mulai Rp 35rb:</strong> Tanpa
+                  menunggu pencairan dana sekolah atau ribet birokrasi SPJ.
                 </span>
               </div>
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#0B192C]">Cetak Presisi F4/A4 &amp; PDF/Word:</strong>{' '}
-                  Format rapi tinggal ganti nama sekolah &amp; guru.
+                  <strong className="text-[#0B192C]">Presisi F4/A4 (.pdf &amp; .docx):</strong> Kop
+                  surat, logo daerah, &amp; titik tanda tangan pejabat otomatis rapi.
                 </span>
               </div>
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#0B192C]">Garansi Uang Kembali 100%:</strong> Jika format
-                  tidak sesuai, dana kembali penuh dalam 7 hari.
+                  <strong className="text-[#0B192C]">Garansi Uang Kembali 100%:</strong> Berlaku 7
+                  hari penuh tanpa potongan jika format tidak sesuai.
                 </span>
               </div>
             </div>
           </div>
+        </section>
 
-          {/* 2. SECTION "UJI KUALITAS DOKUMEN GRATIS" (TANPA LOGIN) */}
-          <div
-            id="uji-sampel"
-            className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5 scroll-mt-20"
-          >
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-slate-200 pb-4">
-              <div className="space-y-1 max-w-3xl">
+        {/* ==================== 2. REVIU LANGSUNG & UNDUH SAMPEL NYATA (TANPA LOGIN) ==================== */}
+        <section
+          id="uji-sampel"
+          className="bg-[#F8FAFC] border-y border-slate-200 py-16 sm:py-20 scroll-mt-20"
+        >
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-2 max-w-3xl">
                 <p className="text-xs font-semibold text-[#059669]">
-                  Uji Kualitas Dokumen Gratis (Tanpa Login)
+                  Uji Kualitas Dokumen Gratis · Tanpa Pendaftaran
                 </p>
-                <h2 className="text-xl font-extrabold tracking-tight text-[#0B192C]">
-                  Unduh &amp; Cetak Sampel Nyata untuk Diuji ke Pengawas atau Bendahara Senior
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C] text-balance">
+                  Reviu Isi Lengkap Dokumen Siap Cetak Sebelum Membeli
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600">
-                  Klik salah satu kartu di bawah untuk langsung melihat pratinjau ukuran kertas
-                  F4/A4 dan mengunduh file PDF contoh tanpa perlu mendaftar.
+                <p className="text-sm sm:text-base text-slate-600">
+                  Bukan sekadar kop atau logo kosong—periksa langsung contoh utuh KSP, Modul Ajar
+                  + LKPD, Mini Bundel SIAPBOS, hingga Buku Agenda Operator untuk diuji ke pengawas
+                  atau bendahara senior.
                 </p>
               </div>
-              <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                Gratis · Tanpa Pendaftaran · Siap Cetak
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* Sampel 1 (Untuk Guru) */}
               <button
                 type="button"
-                onClick={() => onOpenSample('modul')}
-                className="text-left p-5 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 transition-colors flex flex-col justify-between gap-4"
+                onClick={() => onOpenSample(inlineSample)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-xs sm:text-sm font-bold text-[#0B192C] bg-white border border-slate-300 hover:border-[#0B192C] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <div className="space-y-1.5">
+                <Printer className="w-4 h-4 text-[#059669]" />
+                <span>Buka Layar Penuh &amp; Unduh PDF</span>
+              </button>
+            </div>
+
+            {/* 3 Spacious Sample Action Cards */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setInlineSample('modul');
+                  onOpenSample('modul');
+                }}
+                className="text-left p-6 rounded-2xl border border-slate-200 bg-white hover:border-[#059669] transition-colors flex flex-col justify-between gap-5"
+              >
+                <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#059669]">
                     <BookOpenCheck className="w-4 h-4 shrink-0" />
-                    <span>Sampel 1 (Untuk Guru)</span>
+                    <span>Sampel 1 · Untuk Guru &amp; Kurikulum</span>
                   </div>
-                  <p className="text-sm font-bold text-[#0B192C]">
-                    1 File Modul Ajar Kurikulum Merdeka Siap Cetak
-                  </p>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Rapi, lengkap Tujuan Pembelajaran (TP), Langkah Pembelajaran (Memahami,
-                    Mengaplikasi, Merefleksi), Asesmen KKTP, dan lembar LKPD siap cetak.
+                  <h3 className="text-base font-bold text-[#0B192C]">
+                    Modul Ajar Kurikulum Merdeka + LKPD Siap Cetak
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Lengkap identitas, CP/TP, skenario Memahami–Mengaplikasi–Merefleksi, rubrik
+                    KKTP 4 tingkat, hingga LKPD terisi &amp; pedoman skor.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#059669]">
                   <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pratinjau &amp; Unduh Sampel Guru (PDF) →</span>
+                  <span>Pratinjau &amp; Unduh PDF Guru →</span>
                 </span>
               </button>
 
-              {/* Sampel 2 (Untuk Bendahara / Staf TU) */}
               <button
                 type="button"
-                onClick={() => onOpenSample('siapbos')}
-                className="text-left p-5 rounded-xl border border-amber-300 bg-amber-50/60 hover:bg-amber-50 transition-colors flex flex-col justify-between gap-4"
+                onClick={() => {
+                  setInlineSample('siapbos');
+                  onOpenSample('siapbos');
+                }}
+                className="text-left p-6 rounded-2xl border border-slate-200 bg-white hover:border-amber-500 transition-colors flex flex-col justify-between gap-5"
               >
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-800">
                     <Landmark className="w-4 h-4 shrink-0" />
-                    <span>Sampel 2 (Untuk Bendahara / Staf TU)</span>
+                    <span>Sampel 2 · Untuk Bendahara / Staf TU</span>
                   </div>
-                  <p className="text-sm font-bold text-[#0B192C]">
-                    1 File PDF Mini Bundel SIAPBOS (1x Input)
-                  </p>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Contoh hasil cetak otomatis Kuitansi Dinas + PPN/PPh, SPK, BAPB Pemeriksaan,
-                    BAST, hingga Surat Tugas &amp; SPPD dari 1x input data.
+                  <h3 className="text-base font-bold text-[#0B192C]">
+                    Mini Bundel SPJ SIAPBOS (1x Input Jadi 5+ Berkas)
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Contoh cetak Kuitansi BOSP + PPN/PPh &amp; Terbilang, SPK, BAPB Pemeriksaan,
+                    BAST, hingga Surat Tugas &amp; SPPD Dinas.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B192C]">
                   <Printer className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pratinjau &amp; Unduh Mini Bundel SIAPBOS →</span>
+                  <span>Pratinjau &amp; Unduh Bundel SIAPBOS →</span>
                 </span>
               </button>
 
-              {/* Sampel 3 (Untuk Operator Sekolah) */}
               <button
                 type="button"
-                onClick={() => onOpenSample('operator')}
-                className="text-left p-5 rounded-xl border border-sky-200 bg-sky-50/60 hover:bg-sky-50 transition-colors flex flex-col justify-between gap-4"
+                onClick={() => {
+                  setInlineSample('operator');
+                  onOpenSample('operator');
+                }}
+                className="text-left p-6 rounded-2xl border border-slate-200 bg-white hover:border-[#1D4ED8] transition-colors flex flex-col justify-between gap-5"
               >
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#1D4ED8]">
                     <MailCheck className="w-4 h-4 shrink-0" />
-                    <span>Sampel 3 (Untuk Operator Sekolah)</span>
+                    <span>Sampel 3 · Untuk Operator Sekolah</span>
                   </div>
-                  <p className="text-sm font-bold text-[#0B192C]">
-                    1 File Format Buku Agenda Surat Masuk &amp; Keluar Otomatis
-                  </p>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Menampilkan Buku Agenda terintegrasi dengan nomor SPK/SPPD dari SIAPBOS tanpa
-                    input ganda, beserta contoh Template Surat Cepat.
+                  <h3 className="text-base font-bold text-[#0B192C]">
+                    Buku Agenda Surat &amp; Surat Keterangan Resmi
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Nomor SPK dan SPPD dari SIAPBOS otomatis masuk register tanpa input ganda,
+                    lengkap contoh surat aktif siswa siap tanda tangan.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1D4ED8]">
                   <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pratinjau &amp; Unduh Sampel Operator (PDF) →</span>
+                  <span>Pratinjau &amp; Unduh PDF Operator →</span>
                 </span>
               </button>
             </div>
-          </div>
 
-          {/* 3. PROGRAM "MITRA UJI COBA GRATIS" (VALIDASI & TESTIMONI NYATA) */}
-          <div
-            id="mitra-uji-coba"
-            className="rounded-2xl bg-[#0B192C] text-white border-2 border-[#D4AF37] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 scroll-mt-20"
-          >
-            <div className="space-y-3 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span className="font-bold text-[#D4AF37]">
-                  Program Validasi &amp; Pendampingan Awal
-                </span>
-                <span aria-hidden="true" className="text-slate-500">
-                  ·
-                </span>
-                <span className="font-mono tabular-nums font-bold text-emerald-300">
-                  Tersisa 3 dari 5 kuota
-                </span>
+            {/* Inline Live Paper Review Showcase */}
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Pilih dokumen untuk direviu langsung"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {SAMPLE_TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = inlineSample === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setInlineSample(tab.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#0B192C] text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            active ? 'text-[#D4AF37]' : 'text-slate-500'
+                          }`}
+                        />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenSample(inlineSample)}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cetak / Unduh PDF Sampel Ini</span>
+                </button>
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white text-balance">
-                Program Mitra Uji Coba Penuh — Gratis untuk 5 Sekolah Pertama
-              </h2>
-
-              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                Kami membuka akses penuh GRATIS selama 1 semester untuk 5 guru, bendahara, atau
-                sekolah mitra pertama yang bersedia menguji sistem kami dan memberikan masukan format
-                dokumen sesuai pengawas daerah Anda.
-              </p>
-
-              {/* Progress indicator for quota */}
-              <div className="max-w-sm space-y-1.5 pt-1">
-                <div className="flex justify-between text-[11px] font-mono tabular-nums text-slate-300">
-                  <span>2 Sekolah Terdaftar</span>
-                  <span className="text-[#D4AF37] font-bold">Tersisa 3 dari 5 kuota</span>
-                </div>
-                <div className="h-2 rounded-full bg-white/15 overflow-hidden">
-                  <div className="h-full w-2/5 bg-[#D4AF37] rounded-full" />
-                </div>
+              <div className="bg-slate-100/80 p-4 sm:p-8 max-h-[560px] overflow-y-auto">
+                <SampleSheetDocumentContent kind={inlineSample} />
               </div>
             </div>
-
-            <div className="flex flex-col items-stretch sm:items-start lg:items-end gap-2.5 shrink-0">
-              <a
-                href={whatsappMitraUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
-              >
-                <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>Ajukan Sekolah Anda Jadi Mitra Uji Coba (via WhatsApp)</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => onOpenAuth('register')}
-                className="text-xs font-semibold text-emerald-300 hover:text-white hover:underline text-center lg:text-right py-1"
-              >
-                Atau Daftar Akun Uji Coba Sekarang →
-              </button>
-            </div>
           </div>
+        </section>
 
-          {/* 4. SKEMA HARGA TERJANGKAU & AMAN (TANPA RIBET BIROKRASI BOS) */}
-          <div id="harga-paket" className="space-y-6 scroll-mt-20">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div className="space-y-1 max-w-3xl">
-                <p className="text-xs font-semibold text-[#059669]">
-                  Tanpa Ribet Birokrasi BOS · Cocok untuk Pembelian Pribadi &amp; Sekolah Swasta
+        {/* ==================== 3. RINCIAN MODUL TERPADU (RINGAN, TERSTRUKTUR, BERSIH) ==================== */}
+        <section id="rincian-modul" className="bg-white py-16 sm:py-20 scroll-mt-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-slate-200 pb-6">
+              <div className="space-y-2 max-w-3xl">
+                <p className="text-xs font-semibold text-[#1D4ED8]">
+                  Satu Ekosistem Terpadu · Kemendikdasmen (ARKAS) &amp; Kemenag (e-RKAM V2 Madrasah)
                 </p>
-                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B192C]">
-                  Skema Harga Terjangkau &amp; Aman (Aktivasi Langsung)
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C]">
+                  Semua Ruang Kerja Sekolah dalam Satu Akun Ringan
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">
+                  {activeFeatureSpec.subtitle}
+                </p>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Pilih ruang kerja SIPADU"
+                className="inline-flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0"
+              >
+                {(
+                  [
+                    { id: 'guru', label: 'Guru & Kepsek (22 Dokumen)' },
+                    { id: 'siapbos', label: 'SIAPBOS (17 SPJ)' },
+                    { id: 'operator', label: 'Operator (Persuratan)' },
+                  ] as const
+                ).map((tab) => {
+                  const active = activeFeatureTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActiveFeatureTab(tab.id)}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                        active
+                          ? 'bg-[#0B192C] text-white'
+                          : 'text-slate-700 hover:text-[#0B192C] hover:bg-white/70'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {activeFeatureSpec.items.map((item) => (
+                <article
+                  key={item.no}
+                  className="p-6 rounded-2xl border border-slate-200 bg-[#F8FAFC]/70 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-[#1D4ED8]">{item.no}.</span>
+                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
+                  </div>
+                  <h3 className="text-base font-bold text-[#0B192C] leading-snug">{item.title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.desc}</p>
+                </article>
+              ))}
+            </div>
+
+            {/* Direct Workspace Entry Bar */}
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onEnterSipadu}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors whitespace-nowrap"
+                >
+                  <span>Buka Generator Guru &amp; Kepsek</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+                {onOpenSiapbos && (
+                  <button
+                    type="button"
+                    onClick={onOpenSiapbos}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
+                  >
+                    <Landmark className="w-4 h-4 shrink-0" />
+                    <span>Coba Demo SIAPBOS (/siapbos)</span>
+                  </button>
+                )}
+                {onOpenOperatorSurat && (
+                  <button
+                    type="button"
+                    onClick={onOpenOperatorSurat}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#0B192C] bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors whitespace-nowrap"
+                  >
+                    <MailCheck className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+                    <span>Ruang Operator (/operator)</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4 text-xs">
+                <button
+                  type="button"
+                  onClick={() => onOpenSample('ksp')}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#059669] hover:underline"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Pratinjau Dokumen 1 KSP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenTokenValidation}
+                  className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-[#0B192C] hover:underline"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Validasi Token</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ==================== 4. PROGRAM MITRA UJI COBA GRATIS & KEAMANAN CLOUD ==================== */}
+        <section
+          id="mitra-uji-coba"
+          className="bg-[#F8FAFC] border-y border-slate-200 py-16 sm:py-20 scroll-mt-20"
+        >
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            {/* Mitra Uji Coba Card */}
+            <div className="rounded-2xl bg-[#0B192C] text-white border border-[#D4AF37]/60 p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+              <div className="space-y-3.5 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span className="font-bold text-[#D4AF37]">
+                    Program Validasi &amp; Pendampingan Awal
+                  </span>
+                  <span aria-hidden="true" className="text-slate-500">
+                    ·
+                  </span>
+                  <span className="font-mono tabular-nums font-bold text-emerald-300">
+                    Tersisa 3 dari 5 kuota sekolah
+                  </span>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white text-balance">
+                  Program Mitra Uji Coba Penuh — Gratis 1 Semester untuk 5 Sekolah Pertama
+                </h2>
+
+                <p className="text-sm text-slate-200 leading-relaxed">
+                  Akses penuh seluruh modul Guru, Kepala Sekolah, Bendahara SIAPBOS, dan Operator
+                  selama 1 semester penuh bagi 5 sekolah/guru mitra pertama yang bersedia memberi
+                  masukan kesesuaian format dari pengawas daerah Anda.
+                </p>
+
+                <div className="max-w-sm space-y-1.5 pt-1">
+                  <div className="flex justify-between text-[11px] font-mono tabular-nums text-slate-300">
+                    <span>2 Sekolah Terdaftar</span>
+                    <span className="text-[#D4AF37] font-bold">Sisa 3 Kuota</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/15 overflow-hidden">
+                    <div className="h-full w-2/5 bg-[#D4AF37] rounded-full" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-stretch sm:items-start lg:items-end gap-3 shrink-0">
+                <a
+                  href={whatsappMitraUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Ajukan Sekolah Jadi Mitra (WhatsApp)</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('register')}
+                  className="text-xs font-semibold text-emerald-300 hover:text-white hover:underline text-center lg:text-right"
+                >
+                  Atau Daftar Akun Uji Coba Sekarang →
+                </button>
+              </div>
+            </div>
+
+            {/* 3 Cloud Data Safety Highlights */}
+            <div className="space-y-6">
+              <div className="max-w-2xl space-y-1.5">
+                <p className="text-xs font-semibold text-[#059669]">
+                  Jaminan Keamanan &amp; Penyimpanan Data
+                </p>
+                <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B192C]">
+                  Data Tersimpan Aman, Bebas Rasa Takut Hilang
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-2.5">
+                  <CloudUpload className="w-5 h-5 text-[#1D4ED8]" />
+                  <h4 className="text-base font-bold text-[#0B192C]">Auto-Save Real-Time</h4>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Lampu mati atau browser tertutup mendadak? Data identitas sekolah, guru, dan
+                    jadwal Anda tetap tersimpan rapi di akun cloud.
+                  </p>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-2.5">
+                  <History className="w-5 h-5 text-[#059669]" />
+                  <h4 className="text-base font-bold text-[#0B192C]">
+                    Arsip &amp; Edit Ulang Tanpa Batas
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Semua dokumen tersimpan di Riwayat Dokumen. Salah ketik nama atau NIP? Tinggal
+                    buka kembali, perbaiki, lalu unduh ulang.
+                  </p>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-2.5">
+                  <ShieldCheck className="w-5 h-5 text-[#0B192C]" />
+                  <h4 className="text-base font-bold text-[#0B192C]">
+                    Data Permanen Meski Token Berakhir
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Saat masa semester habis, data master sekolah tidak dihapus. Cukup aktifkan token
+                    baru tanpa perlu mengetik ulang dari nol.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ==================== 5. SKEMA HARGA TERJANGKAU & GARANSI 100% ==================== */}
+        <section id="harga-paket" className="bg-white py-16 sm:py-20 scroll-mt-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <p className="text-xs font-semibold text-[#059669]">
+                  Tanpa Birokrasi BOS · Aktivasi Instan
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C]">
+                  Skema Harga Transparan &amp; Hemat
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 max-w-md">
-                Mulai seharga secangkir kopi per bulan. Pembelian pribadi guru/bendahara tidak
-                memerlukan proses SPJ atau menunggu pencairan dana sekolah.
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md">
+                Mulai seharga secangkir kopi per bulan. Bisa dibeli pribadi guru/bendahara atau
+                kolektif untuk satu sekolah.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-              {/* Paket 1: Paket Mandiri Guru — Perangkat Ajar */}
-              <article className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+              {/* Paket 1: Mandiri Guru */}
+              <article className="bg-white border border-slate-200 rounded-2xl p-7 flex flex-col justify-between gap-6">
                 <div className="space-y-4">
                   <div className="space-y-1">
                     <span className="text-xs font-semibold text-[#059669]">
@@ -529,8 +834,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     </h3>
                   </div>
 
-                  {/* Interactive Semester vs Tahun selector */}
-                  <div className="space-y-2 pb-4 border-b border-slate-100">
+                  <div className="space-y-2.5 pb-4 border-b border-slate-100">
                     <div
                       role="tablist"
                       aria-label="Pilih masa aktif Paket Mandiri Guru"
@@ -571,33 +875,22 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                         / {guruBillingCycle === 'semester' ? 'Semester' : 'Tahun'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                      Pilihan tersedia: Rp 35.000 / Semester atau Rp 50.000 / Tahun
-                    </p>
                   </div>
 
-                  <ul className="space-y-2.5 text-xs text-slate-700">
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                       <span>
-                        Akses penuh generator Modul Ajar, ATP, Prota, Promes, Jurnal Mengajar, &amp;
-                        Bank Soal untuk jenjang/mapel pilihan.
+                        Akses penuh Modul Ajar, ATP, Prota, Promes, Jurnal, &amp; Bank Soal.
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                      <span>
-                        Format rapi tinggal ganti nama sekolah &amp; guru, tersimpan di Cloud.
-                      </span>
+                      <span>Unduh format PDF F4/A4 &amp; Word (.docx) siap cetak.</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                      <span>
-                        <em>
-                          Cocok untuk pembelian pribadi guru tanpa perlu menunggu pencairan dana
-                          sekolah.
-                        </em>
-                      </span>
+                      <span>Tersimpan di Cloud tanpa menunggu pencairan dana sekolah.</span>
                     </li>
                   </ul>
                 </div>
@@ -607,7 +900,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     href={whatsappGuruUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors"
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>
@@ -625,8 +918,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </div>
               </article>
 
-              {/* Paket 2: Paket Praktis Bendahara & Operator — SIAPBOS + Persuratan (Paling Laris) */}
-              <article className="bg-[#0B192C] text-white border-2 border-[#D4AF37] rounded-2xl p-6 flex flex-col justify-between gap-6 shadow-[0_20px_48px_-18px_rgba(11,25,44,0.5)]">
+              {/* Paket 2: Praktis Bendahara & Operator (Featured) */}
+              <article className="bg-[#0B192C] text-white border-2 border-[#D4AF37] rounded-2xl p-7 flex flex-col justify-between gap-6">
                 <div className="space-y-4">
                   <div className="space-y-1">
                     <span className="text-xs font-bold text-[#D4AF37]">
@@ -644,28 +937,24 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     <span className="text-xs text-slate-300"> / Tahun (Setara Rp 6.250/bln)</span>
                   </div>
 
-                  <ul className="space-y-2.5 text-xs text-slate-200">
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-200">
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                       <span>
-                        Akses penuh <strong>17 Fitur SIAPBOS</strong> (1x input cetak Kuitansi, SPK,
-                        Faktur, BAPB, BAST, SPMU, Honor, SPPD, BKU, SPTJM, Impor ARKAS/e-RKAM,
-                        Kalkulator Pajak, &amp; Cetak Bundel 1-Klik).
+                        Akses penuh <strong>17 Fitur SIAPBOS</strong> (Kuitansi, SPK, BAPB, BAST,
+                        SPMU, Honor, SPPD, BKU, SPTJM, Impor ARKAS/e-RKAM &amp; Bundel 1-Klik).
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                       <span>
                         Akses penuh <strong>Ruang Operator</strong> (Surat Masuk &amp; Keluar
-                        terintegrasi nomor otomatis + Template Surat Mutasi/Undangan).
+                        sinkron otomatis + Template Surat Cepat).
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                      <span>
-                        Penyimpanan Cloud Online aman (buka dari laptop/HP mana saja tanpa takut
-                        data hilang).
-                      </span>
+                      <span>Cloud Online aman dibuka dari laptop bendahara maupun operator.</span>
                     </li>
                   </ul>
                 </div>
@@ -686,21 +975,21 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                       onClick={onOpenSiapbos}
                       className="w-full py-1.5 text-xs font-semibold text-amber-200 hover:text-white hover:underline"
                     >
-                      Coba Demo Ruang SIAPBOS Sekarang →
+                      Coba Demo Ruang SIAPBOS →
                     </button>
                   )}
                 </div>
               </article>
 
-              {/* Paket 3: Paket Yayasan / Sekolah Swasta — All-In-One 1 Sekolah */}
-              <article className="bg-white border border-slate-300 rounded-2xl p-6 flex flex-col justify-between gap-6">
+              {/* Paket 3: Yayasan / Sekolah Swasta */}
+              <article className="bg-white border border-slate-200 rounded-2xl p-7 flex flex-col justify-between gap-6">
                 <div className="space-y-4">
                   <div className="space-y-1">
                     <span className="text-xs font-semibold text-[#1D4ED8]">
-                      Kas Internal Sekolah Swasta / Yayasan
+                      Kolektif Sekolah / Yayasan
                     </span>
                     <h3 className="text-lg font-bold text-[#0B192C]">
-                      Paket Yayasan / Sekolah Swasta — All-In-One 1 Sekolah
+                      Paket Yayasan / Sekolah — All-In-One 1 Sekolah
                     </h3>
                   </div>
 
@@ -711,26 +1000,26 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     <span className="text-xs text-slate-500"> / Tahun · Unlimited Akun</span>
                   </div>
 
-                  <ul className="space-y-2.5 text-xs text-slate-700">
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
                       <span>
-                        Berlaku untuk <strong>1 Sekolah Swasta / Yayasan</strong> (Unlimited akun
-                        untuk seluruh Guru, Bendahara, dan Operator).
+                        Unlimited akun untuk seluruh Guru, Kepala Sekolah, Bendahara &amp; Operator
+                        dalam 1 sekolah.
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
                       <span>
-                        Akses seluruh modul Perangkat Ajar + SIAPBOS (17 dokumen SPJ) + Ruang
-                        Operator Persuratan.
+                        Akses lengkap semua 22 dokumen + SIAPBOS (17 SPJ) + Persuratan + Word
+                        (.docx).
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
                       <span>
-                        Prioritas bantuan teknis penyesuaian format &amp; pendampingan langsung via
-                        WhatsApp.
+                        Disertai Invoice &amp; Kuitansi resmi + prioritas pendampingan format
+                        daerah.
                       </span>
                     </li>
                   </ul>
@@ -741,38 +1030,37 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     href={whatsappYayasanUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors"
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>Aktifkan Paket Yayasan / Swasta (Rp 350rb)</span>
+                    <span>Aktifkan Paket Sekolah (Rp 350rb/Thn)</span>
                   </a>
                   <button
                     type="button"
-                    onClick={() => onOpenAuth('register')}
+                    onClick={handleGoCatalog}
                     className="w-full py-1.5 text-xs font-semibold text-slate-600 hover:text-[#0B192C] hover:underline"
                   >
-                    Daftar Akun Sekolah Sekarang →
+                    Bandingkan Semua Paket Lengkap →
                   </button>
                 </div>
               </article>
             </div>
 
-            {/* 5. KOTAK "GARANSI UANG KEMBALI 100% TANPA POTONGAN" (RISK REVERSAL) */}
-            <div className="rounded-2xl border-2 border-[#059669] bg-gradient-to-br from-emerald-50 via-white to-amber-50/70 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-2.5 max-w-4xl">
+            {/* 100% Risk-Reversal Guarantee Strip */}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-3xl">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#059669]">
                   <RotateCcw className="w-4 h-4 shrink-0" />
-                  <span>Jaminan Kepuasan Pengguna (Berlaku 7 Hari Setelah Aktivasi)</span>
+                  <span>Garansi Kepuasan Pengguna · Berlaku 7 Hari Setelah Aktivasi</span>
                 </div>
-                <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B192C]">
+                <h3 className="text-xl font-extrabold tracking-tight text-[#0B192C]">
                   Garansi Uang Kembali 100% — Tanpa Ribet, Tanpa Potongan
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                  Kami menjamin seluruh hasil cetakan dokumen di{' '}
-                  <strong>SIPADU.MY.ID</strong> rapi, terstruktur, dan sesuai format administrasi
-                  sekolah saat ini. Jika setelah membeli Anda merasa format dokumen berantakan,
-                  tidak bisa dipakai, atau tidak sesuai kebutuhan Anda, cukup hubungi admin dalam{' '}
-                  <strong>7 hari</strong> dan uang Anda kami kembalikan <strong>100% penuh</strong>.
+                  Jika setelah membeli Anda merasa hasil cetakan tidak rapi, tidak terbaca pengawas,
+                  atau tidak sesuai kebutuhan sekolah Anda, cukup hubungi admin dalam{' '}
+                  <strong>7 hari</strong> dan dana Anda kami kembalikan <strong>100% penuh</strong>
+                  .
                 </p>
               </div>
               <div className="flex flex-col gap-2 shrink-0">
@@ -783,283 +1071,96 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                   className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap"
                 >
                   <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>Tanya Jaminan &amp; Aktivasi (WhatsApp)</span>
+                  <span>Tanya Jaminan &amp; Aktivasi</span>
                 </a>
                 <button
                   type="button"
                   onClick={() => onOpenCompliance('refund')}
                   className="text-xs font-semibold text-[#0B192C] hover:underline text-center"
                 >
-                  Baca Kebijakan Garansi Lengkap →
+                  Baca Kebijakan Garansi →
                 </button>
               </div>
             </div>
           </div>
+        </section>
 
-          {/* 6. DAFTAR ISI FITUR LENGKAP (3 TAB INTERAKTIF) */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-4">
-              <div className="space-y-1">
-                <h2 className="text-xl font-bold tracking-tight text-[#0B192C]">
-                  Rincian Fitur Aplikasi Web SIPADU (Cetak Otomatis Real-Time)
+        {/* ==================== 6. FAQ RINGKAS & CATATAN INISIATOR ==================== */}
+        <section className="bg-[#F8FAFC] border-t border-slate-200 py-16 sm:py-20">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            {/* Compact Interactive FAQ */}
+            <div className="space-y-6">
+              <div className="text-center space-y-1.5">
+                <p className="text-xs font-semibold text-[#1D4ED8]">Tanya Jawab (FAQ)</p>
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C]">
+                  Pertanyaan yang Sering Diajukan
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600">
-                  Pilih ruang kerja di bawah untuk melihat daftar dokumen siap cetak yang langsung
-                  dihasilkan sistem.
-                </p>
               </div>
 
-              <div
-                role="tablist"
-                aria-label="Pilih rincian modul sekolah"
-                className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0"
-              >
-                {(
-                  [
-                    { id: 'guru', label: 'Ruang Guru (Perangkat Ajar)' },
-                    { id: 'siapbos', label: 'SIAPBOS (17 Fitur SPJ BOSP)' },
-                    { id: 'operator', label: 'Ruang Operator (Persuratan)' },
-                  ] as const
-                ).map((tab) => {
-                  const active = activeFeatureTab === tab.id;
+              <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+                {LANDING_FAQS.map((item, idx) => {
+                  const isOpen = openFaqIdx === idx;
                   return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setActiveFeatureTab(tab.id)}
-                      className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#0B192C] text-white'
-                          : 'text-slate-700 hover:text-[#0B192C] hover:bg-white/60'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
+                    <div key={item.q}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaqIdx(isOpen ? -1 : idx)}
+                        className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 transition-colors"
+                      >
+                        <span className="text-sm sm:text-base font-bold text-[#0B192C]">
+                          {item.q}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="px-6 pb-5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                          {item.a}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-4 space-y-3">
-                <h3 className="text-base font-bold text-[#0B192C]">{activeFeatureSpec.title}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {activeFeatureSpec.subtitle}
+            {/* Clean Initiator Note (No Thick Left Border) */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-7 sm:p-9 space-y-4">
+              <p className="text-xs font-bold text-[#1D4ED8]">Catatan Inisiator SIPADU</p>
+              <blockquote className="text-base sm:text-lg font-semibold leading-relaxed text-[#0B192C]">
+                “SIPADU dirancang berdasarkan pengalaman nyata mengelola kelas, administrasi kepala
+                sekolah, serta pertanggungjawaban dana sekolah, agar rekan-rekan Guru, Bendahara,
+                dan Operator tidak lagi lembur memformat tabel setiap akhir semester.”
+              </blockquote>
+              <div className="pt-3 border-t border-slate-100">
+                <p className="text-sm font-bold text-[#0B192C]">
+                  Abdul Patah Haris, S.Pd.I, Gr.
                 </p>
-                <div className="pt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      activeFeatureTab === 'siapbos' && onOpenSiapbos
-                        ? onOpenSiapbos()
-                        : activeFeatureTab === 'operator' && onOpenOperatorSurat
-                          ? onOpenOperatorSurat()
-                          : onEnterSipadu()
-                    }
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-lg transition-colors whitespace-nowrap"
-                  >
-                    <span>
-                      Buka Ruang{' '}
-                      {activeFeatureTab === 'guru'
-                        ? 'Guru'
-                        : activeFeatureTab === 'siapbos'
-                          ? 'SIAPBOS'
-                          : 'Operator'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenSample(
-                        activeFeatureTab === 'siapbos'
-                          ? 'siapbos'
-                          : activeFeatureTab === 'operator'
-                            ? 'operator'
-                            : 'modul'
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0B192C] bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Lihat Sampel PDF</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {activeFeatureSpec.items.map((item) => (
-                  <div
-                    key={item}
-                    className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-800 leading-relaxed"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                    <span>{item}</span>
-                  </div>
-                ))}
+                <p className="text-xs text-slate-600">
+                  Inisiator &amp; Perancang Sistem Kurikulum SIPADU (sipadu.my.id)
+                </p>
               </div>
             </div>
           </div>
-
-          {/* 7. EXISTING CORE PORTAL CARD: SIPADU WORKSPACE (CPNS & TKA diakses lewat tautan di atas) */}
-          <article className="rounded-2xl bg-[#0B192C] text-white border border-[#D4AF37]/45 p-6 sm:p-8 shadow-[0_22px_54px_-22px_rgba(11,25,44,0.45)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-4 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#D4AF37] text-[#0B192C] flex items-center justify-center shrink-0">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
-                    Kurikulum Nasional · SD/MI, SMP/MTs, SMA/SMK/MA
-                  </span>
-                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-snug">
-                    SIPADU — Sistem Perangkat Ajar &amp; Administrasi Sekolah/Madrasah Digital
-                  </h2>
-                </div>
-              </div>
-
-              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                Layanan otomatis penyusunan KSP/KOM, RKJM, RKT, CP, TP, ATP, Prota, Promes, Modul
-                Ajar, dan Bank Soal untuk jenjang SD/MI, SMP/MTs, SMA/SMK/MA sesuai Kurikulum
-                Nasional (Format F4/A4, Kop Surat Resmi, Sinkronisasi NPSN).
-              </p>
-
-              <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs text-slate-200">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                  <span>
-                    9 Dokumen Kepala Sekolah/Madrasah (KSP/KOM 7 Bab + 6 Lampiran, RKJM, RKT,
-                    RKAS BOS)
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                  <span>
-                    13 Perangkat Pembelajaran Guru &amp; Wali Kelas + Jadwal Mengajar Gratis
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                  <span>
-                    Sinkronisasi NPSN 8 Digit, Impor Dapodik/EMIS, Logo Kabupaten &amp; Kop Surat
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="flex flex-col items-stretch lg:items-end gap-3 shrink-0 lg:min-w-[270px]">
-              <button
-                type="button"
-                onClick={onEnterSipadu}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
-              >
-                <span>Masuk Workspace Sekolah &amp; Guru</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </button>
-
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 text-xs text-slate-300">
-                <button
-                  type="button"
-                  onClick={() => onOpenSample('ksp')}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#D4AF37] hover:underline"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Lihat Contoh Dokumen KSP/KOM</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenTokenValidation}
-                  className="inline-flex items-center gap-1 font-medium text-slate-300 hover:text-white hover:underline"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>Validasi Token</span>
-                </button>
-              </div>
-            </div>
-          </article>
-
-          {/* 8. FEATURED MODULE CARD: SIAPBOS & RUANG OPERATOR */}
-          {onOpenSiapbos && (
-            <article className="rounded-2xl bg-gradient-to-br from-[#0B192C] via-[#0F294A] to-[#0C3559] text-white border-2 border-[#D4AF37]/60 p-6 sm:p-7 shadow-[0_22px_50px_-20px_rgba(11,25,44,0.5)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-3.5 max-w-3xl">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#D4AF37] text-[#0B192C] flex items-center justify-center shrink-0">
-                    <Landmark className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
-                      Khusus Bendahara &amp; Operator · Kendali BOSP Tanpa Pusing
-                    </p>
-                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
-                      SIAPBOS — 1x Catat Belanja, 17 Berkas SPJ Siap Diperiksa Inspektorat
-                    </h2>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  Tersedia <strong>Beranda Kepala Sekolah (Anti-Pusing)</strong>,{' '}
-                  <strong>Pemeriksa Kesiapan Audit Otomatis</strong>, dan{' '}
-                  <strong>Demo Simulasi Sekolah 1-Klik</strong> untuk langsung melihat hasil SPJ
-                  jadi lengkap (Kuitansi, SPK, Faktur, BAPB, BAST, SPMU, BKU, Pajak, &amp; BA Kas).
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
-                  <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
-                    <div className="font-bold text-[#D4AF37]">Paket Belanja Cepat</div>
-                    <div className="text-[11px] text-slate-200">
-                      ATK, Honor, SPPD, Rapat &amp; Servis siap isi dalam hitungan detik
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
-                    <div className="font-bold text-emerald-300">Auto-Pilot Pajak BOSP</div>
-                    <div className="text-[11px] text-slate-200">
-                      PPN 11%, PPh 21, PPh 22 (&gt;2jt) &amp; PPh 23 otomatis terhitung rapi
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-2">
-                    <div className="font-bold text-sky-200">Cek Kesiapan Audit</div>
-                    <div className="text-[11px] text-slate-200">
-                      Peringatan dini berkas kurang lengkap &amp; sinkron nomor ke Operator
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={onOpenSiapbos}
-                  className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl shadow-[0_10px_26px_-10px_rgba(212,175,55,0.45)] transition-colors whitespace-nowrap"
-                >
-                  <span>Coba Demo Ruang SIAPBOS (/siapbos)</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenSample('siapbos')}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-amber-200 bg-white/5 hover:bg-white/15 border border-amber-300/40 rounded-xl transition-colors whitespace-nowrap"
-                >
-                  <Eye className="w-3.5 h-3.5 shrink-0" />
-                  <span>Lihat Mini Bundel SPJ (F4)</span>
-                </button>
-                {onOpenOperatorSurat && (
-                  <button
-                    type="button"
-                    onClick={onOpenOperatorSurat}
-                    className="min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl transition-colors whitespace-nowrap"
-                  >
-                    <MailCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                    <span>Ruang Operator &amp; Surat (/operator)</span>
-                  </button>
-                )}
-              </div>
-            </article>
-          )}
-
         </section>
       </main>
+
+      {/* Floating WhatsApp CS Button */}
+      <a
+        href={getWhatsAppSupportPath(
+          'Halo Admin SIPADU, saya tertarik dengan aplikasi administrasi sekolah dan ingin tanya cara aktivasi token.'
+        )}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-[#059669] px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition-transform hover:scale-105 hover:bg-emerald-700"
+      >
+        <MessageCircle className="w-5 h-5 shrink-0" />
+        <span className="hidden sm:inline">Tanya Admin / Beli Token</span>
+      </a>
 
       {/* Unified Site Footer Across All Pages */}
       <SiteFooter
