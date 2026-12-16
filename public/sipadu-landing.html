@@ -145,12 +145,15 @@
       </a>
 
       <!-- Tengah: Link navigasi halus -->
-      <nav class="hidden items-center gap-7 lg:flex" aria-label="Navigasi Utama">
+      <nav class="hidden items-center gap-6 lg:flex" aria-label="Navigasi Utama">
         <a href="#fitur-utama" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Fitur Utama</a>
         <a href="#contoh-dokumen" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Contoh Dokumen</a>
         <a href="#cara-kerja" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Cara Kerja</a>
         <a href="#paket-harga" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Paket Harga</a>
         <a href="#faq" class="text-sm font-medium text-slate-600 transition-colors hover:text-[#1E3A8A] whitespace-nowrap">FAQ</a>
+        <span aria-hidden="true" class="text-slate-300 select-none">|</span>
+        <a href="/cpns" class="text-sm font-semibold text-[#2563EB] transition-colors hover:text-[#1E3A8A] whitespace-nowrap">Simulasi CPNS</a>
+        <a href="/tka" class="text-sm font-semibold text-[#059669] transition-colors hover:text-emerald-700 whitespace-nowrap">Ujian TKA</a>
       </nav>
 
       <!-- Kanan: Tombol sekunder Masuk & tombol utama Coba Gratis + Mobile Hamburger -->
@@ -189,6 +192,10 @@
         <a href="#cara-kerja" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Cara Kerja</a>
         <a href="#paket-harga" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Paket Harga</a>
         <a href="#faq" class="mobile-nav-link rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">FAQ</a>
+        <div class="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2">
+          <a href="/cpns" class="rounded-lg bg-blue-50 px-3 py-2 text-center text-xs font-bold text-[#1E3A8A]">Simulasi CPNS →</a>
+          <a href="/tka" class="rounded-lg bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-[#059669]">Ujian TKA →</a>
+        </div>
       </nav>
       <div class="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4">
         <a href="/masuk" class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
@@ -355,6 +362,24 @@
                     <p class="tabular-nums text-[9px] text-slate-500">NIP. 19750819 200012 2 002</p>
                   </div>
                 </div>
+              </div>
+
+              <!-- Tombol Aksi Cepat di Bawah Blok Tanda Tangan Mini -->
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <a
+                  href="/generator"
+                  class="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                >
+                  <i data-lucide="file-plus-2" class="h-3.5 w-3.5"></i>
+                  <span>Buat Dokumen Ini Sekarang</span>
+                </a>
+                <a
+                  href="#paket-harga"
+                  class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-[#1E3A8A] transition-colors hover:border-[#2563EB] hover:bg-blue-50"
+                >
+                  <span>Pilih Paket Token</span>
+                  <i data-lucide="arrow-right" class="h-3 w-3"></i>
+                </a>
               </div>
             </div>
           </div>
@@ -856,7 +881,9 @@
 
             <div class="mt-auto pt-8">
               <a
-                href="/paket?plan=guru"
+                href="https://wa.me/6281234567890?text=Halo%20Admin%20SIPADU%2C%20saya%20ingin%20beli%20Token%20Paket%20Personal%20Guru%20(Rp%2035.000)."
+                target="_blank"
+                rel="noopener noreferrer"
                 class="inline-flex w-full items-center justify-center rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#1E3A8A]"
               >
                 Beli Token Guru
@@ -885,7 +912,9 @@
 
             <div class="mt-auto pt-8">
               <a
-                href="/paket?plan=sekolah"
+                href="https://wa.me/6281234567890?text=Halo%20Admin%20SIPADU%2C%20saya%20ingin%20aktivasi%20Paket%20Lengkap%20Sekolah%20(Rp%20199.000)%20beserta%20kuitansi%20resmi."
+                target="_blank"
+                rel="noopener noreferrer"
                 class="inline-flex w-full items-center justify-center rounded-xl bg-[#059669] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
               >
                 Aktifkan Paket Sekolah
@@ -1400,5 +1429,16 @@
       }
     })();
   </script>
+
+  <!-- Floating WhatsApp CS Button -->
+  <a
+    href="https://wa.me/6281234567890?text=Halo%20Admin%20SIPADU%2C%20saya%20tertarik%20dengan%20aplikasi%20administrasi%20sekolah%20dan%20ingin%20tanya%20cara%20aktivasi%20token."
+    target="_blank"
+    rel="noopener noreferrer"
+    class="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full bg-[#059669] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/20 transition-transform hover:scale-105 hover:bg-emerald-700"
+  >
+    <i data-lucide="message-circle" class="h-5 w-5"></i>
+    <span class="hidden sm:inline">Tanya Admin / Beli Token</span>
+  </a>
 </body>
 </html>

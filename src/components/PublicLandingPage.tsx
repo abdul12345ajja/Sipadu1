@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
-  BarChart3,
   BookOpenCheck,
   Building2,
   CheckCircle2,
   Download,
   Eye,
-  GraduationCap,
   KeyRound,
   Landmark,
   MailCheck,
@@ -15,7 +13,6 @@ import {
   Printer,
   RotateCcw,
   ShieldCheck,
-  Target,
 } from 'lucide-react';
 import {
   PROMO_BADGE_TEXT,
@@ -93,9 +90,9 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onEnterSipadu,
   onOpenAuth,
   onOpenCpns,
-  onOpenSkb,
+  onOpenSkb: _onOpenSkb,
   onOpenTka,
-  onOpenTkaExaminer,
+  onOpenTkaExaminer: _onOpenTkaExaminer,
   onOpenSiapbos,
   onOpenOperatorSurat,
   onOpenCatalog,
@@ -153,7 +150,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
           <nav
             aria-label="Navigasi cepat portal terpadu SIPADU"
-            className="hidden md:flex items-center gap-6 text-xs lg:text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-5 lg:gap-6 text-xs lg:text-sm font-medium text-slate-600"
           >
             <a
               href="#uji-sampel"
@@ -182,13 +179,31 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 SIAPBOS
               </button>
             )}
-            <button
-              type="button"
-              onClick={onOpenCpns}
-              className="hover:text-[#059669] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            <span aria-hidden="true" className="text-slate-300 select-none">
+              |
+            </span>
+            <a
+              href="/cpns"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenCpns();
+              }}
+              className="font-semibold text-[#1D4ED8] hover:text-[#059669] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              CAT CPNS
-            </button>
+              Simulasi CPNS
+            </a>
+            {onOpenTka && (
+              <a
+                href="/tka"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenTka();
+                }}
+                className="font-semibold text-[#1D4ED8] hover:text-[#059669] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                Ujian TKA
+              </a>
+            )}
           </nav>
 
           <div className="flex items-center shrink-0">
@@ -199,6 +214,37 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             >
               {isAuthenticated ? 'Buka Workspace' : 'Masuk / Daftar'}
             </button>
+          </div>
+        </div>
+
+        {/* Mobile Quick Links for CPNS & TKA at Top */}
+        <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-2 flex items-center justify-between gap-3 text-xs">
+          <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+            Portal Khusus:
+          </span>
+          <div className="flex items-center gap-4">
+            <a
+              href="/cpns"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenCpns();
+              }}
+              className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+            >
+              Simulasi CPNS →
+            </a>
+            {onOpenTka && (
+              <a
+                href="/tka"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenTka();
+                }}
+                className="font-semibold text-[#059669] hover:underline whitespace-nowrap"
+              >
+                Ujian TKA →
+              </a>
+            )}
           </div>
         </div>
       </header>
@@ -857,177 +903,82 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             </div>
           </div>
 
-          {/* 7. EXISTING CORE PORTAL CARDS (SIPADU WORKSPACE + CAT SKD CPNS 2026) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            {/* LEFT CARD (Navy & Royal Gold): SIPADU — Sistem Perangkat Ajar & Administrasi Sekolah/Madrasah Digital */}
-            <article className="rounded-2xl bg-[#0B192C] text-white border border-[#D4AF37]/45 p-6 sm:p-8 shadow-[0_22px_54px_-22px_rgba(11,25,44,0.45)] flex flex-col justify-between gap-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
-                  <div className="w-11 h-11 rounded-xl bg-[#D4AF37] text-[#0B192C] flex items-center justify-center shrink-0">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-semibold text-[#D4AF37] text-right">
+          {/* 7. EXISTING CORE PORTAL CARD: SIPADU WORKSPACE (CPNS & TKA diakses lewat tautan di atas) */}
+          <article className="rounded-2xl bg-[#0B192C] text-white border border-[#D4AF37]/45 p-6 sm:p-8 shadow-[0_22px_54px_-22px_rgba(11,25,44,0.45)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-4 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-[#D4AF37] text-[#0B192C] flex items-center justify-center shrink-0">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
                     Kurikulum Nasional · SD/MI, SMP/MTs, SMA/SMK/MA
                   </span>
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-snug">
+                    SIPADU — Sistem Perangkat Ajar &amp; Administrasi Sekolah/Madrasah Digital
+                  </h2>
                 </div>
-
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-snug">
-                  SIPADU — Sistem Perangkat Ajar &amp; Administrasi Sekolah/Madrasah Digital
-                </h2>
-
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  Layanan otomatis penyusunan KSP/KOM, RKJM, RKT, CP, TP, ATP, Prota, Promes, Modul
-                  Ajar, dan Bank Soal untuk jenjang SD/MI, SMP/MTs, SMA/SMK/MA sesuai Kurikulum
-                  Nasional (Format F4/A4, Kop Surat Resmi, Sinkronisasi NPSN).
-                </p>
-
-                <ul className="space-y-2 pt-2 text-xs text-slate-200">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                    <span>
-                      9 Dokumen Kepala Sekolah/Madrasah (KSP/KOM 7 Bab + 6 Lampiran, RKJM, RKT,
-                      RKAS BOS)
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                    <span>
-                      13 Perangkat Pembelajaran Guru &amp; Wali Kelas + Jadwal Mengajar Gratis
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                    <span>
-                      Sinkronisasi NPSN 8 Digit, Impor Dapodik/EMIS, Logo Kabupaten &amp; Kop Surat
-                    </span>
-                  </li>
-                </ul>
               </div>
 
-              <div className="space-y-3 pt-4 border-t border-white/15">
+              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                Layanan otomatis penyusunan KSP/KOM, RKJM, RKT, CP, TP, ATP, Prota, Promes, Modul
+                Ajar, dan Bank Soal untuk jenjang SD/MI, SMP/MTs, SMA/SMK/MA sesuai Kurikulum
+                Nasional (Format F4/A4, Kop Surat Resmi, Sinkronisasi NPSN).
+              </p>
+
+              <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs text-slate-200">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+                  <span>
+                    9 Dokumen Kepala Sekolah/Madrasah (KSP/KOM 7 Bab + 6 Lampiran, RKJM, RKT,
+                    RKAS BOS)
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+                  <span>
+                    13 Perangkat Pembelajaran Guru &amp; Wali Kelas + Jadwal Mengajar Gratis
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+                  <span>
+                    Sinkronisasi NPSN 8 Digit, Impor Dapodik/EMIS, Logo Kabupaten &amp; Kop Surat
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="flex flex-col items-stretch lg:items-end gap-3 shrink-0 lg:min-w-[270px]">
+              <button
+                type="button"
+                onClick={onEnterSipadu}
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
+              >
+                <span>Masuk Workspace Sekolah &amp; Guru</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 text-xs text-slate-300">
                 <button
                   type="button"
-                  onClick={onEnterSipadu}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors"
+                  onClick={() => onOpenSample('ksp')}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#D4AF37] hover:underline"
                 >
-                  <span>Masuk Workspace Sekolah &amp; Guru</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Lihat Contoh Dokumen KSP/KOM</span>
                 </button>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-                  <button
-                    type="button"
-                    onClick={() => onOpenSample('ksp')}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#D4AF37] hover:underline"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Lihat Contoh Dokumen KSP/KOM</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenTokenValidation}
-                    className="inline-flex items-center gap-1 font-medium text-slate-300 hover:text-white hover:underline"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>Validasi Token</span>
-                  </button>
-                </div>
-              </div>
-            </article>
-
-            {/* RIGHT CARD (Emerald & Blue): SIMULASI TRY OUT CAT SKD CPNS 2026 */}
-            <article className="rounded-2xl bg-white text-slate-900 border border-emerald-600/35 p-6 sm:p-8 shadow-[0_22px_54px_-22px_rgba(5,150,105,0.22)] flex flex-col justify-between gap-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#059669] to-[#1D4ED8] text-white flex items-center justify-center shrink-0">
-                    <GraduationCap className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-semibold text-[#1D4ED8] text-right">
-                    Standar Resmi BKN · TWK · TIU · TKP
-                  </span>
-                </div>
-
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0B192C] leading-snug">
-                  SIMULASI TRY OUT CAT SKD CPNS 2026
-                </h2>
-
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Sistem simulasi ujian berbasis komputer (CAT) berstandar BKN lengkap dengan
-                  kisi-kisi resmi TWK, TIU, TKP, pengatur waktu otomatis, analisis nilai ambang
-                  batas, serta pembahasan soal mendalam.
-                </p>
-
-                <ul className="space-y-2 pt-2 text-xs text-slate-700">
-                  <li className="flex items-start gap-2">
-                    <Target className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                    <span>
-                      <strong>TWK (Ambang Batas 65):</strong> Nasionalisme, Integritas, Bela
-                      Negara, Pilar Negara &amp; Bahasa Negara
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Target className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
-                    <span>
-                      <strong>TIU (Ambang Batas 80):</strong> Kemampuan Verbal, Numerik, dan
-                      Penalaran Figural
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Target className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                    <span>
-                      <strong>TKP (Ambang Batas 166):</strong> Skoring bobot 1–5 &amp; pembahasan
-                      soal mendalam tiap nomor
-                    </span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={onOpenCpns}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-gradient-to-r from-[#059669] to-[#1D4ED8] hover:from-emerald-700 hover:to-blue-800 rounded-xl shadow-[0_10px_26px_-10px_rgba(5,150,105,0.45)] transition-all"
+                  onClick={onOpenTokenValidation}
+                  className="inline-flex items-center gap-1 font-medium text-slate-300 hover:text-white hover:underline"
                 >
-                  <span>Masuk Ruang Simulasi CAT CPNS</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Validasi Token</span>
                 </button>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#059669]">
-                    <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Akses Simulasi SKD + SKB Adaptif</span>
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {onOpenTka && (
-                      <button
-                        type="button"
-                        onClick={onOpenTka}
-                        className="font-bold text-[#0B192C] hover:underline"
-                      >
-                        Ujian TKA Adaptif (/tka) →
-                      </button>
-                    )}
-                    {onOpenSkb && (
-                      <button
-                        type="button"
-                        onClick={onOpenSkb}
-                        className="font-bold text-[#059669] hover:underline"
-                      >
-                        Simulasi CAT SKB (/skb) →
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onOpenCpns}
-                      className="font-semibold text-[#1D4ED8] hover:underline"
-                    >
-                      Rute /cpns →
-                    </button>
-                  </div>
-                </div>
               </div>
-            </article>
-          </div>
+            </div>
+          </article>
 
           {/* 8. FEATURED MODULE CARD: SIAPBOS & RUANG OPERATOR */}
           {onOpenSiapbos && (
@@ -1107,66 +1058,6 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             </article>
           )}
 
-          {/* 9. FEATURED MODULE CARD: UJIAN TKA ADAPTIF (TES KEMAMPUAN AKADEMIK) */}
-          {onOpenTka && (
-            <article className="rounded-2xl bg-white text-slate-900 border-2 border-[#1D4ED8]/35 p-6 sm:p-7 shadow-[0_18px_42px_-20px_rgba(29,78,216,0.22)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-3 max-w-3xl">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center shrink-0">
-                    <BarChart3 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
-                      Modul Asesmen Siswa · SD/MI, SMP/MTs, SMA/SMK/MA
-                    </p>
-                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0B192C]">
-                      UJIAN TKA ADAPTIF — TES KEMAMPUAN AKADEMIK (40 SOAL HOTS)
-                    </h2>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Simulasi asesmen <strong>Numerasi &amp; Literasi</strong> berbasis level kognitif{' '}
-                  <strong>C4–C6 (HOTS)</strong> dengan mesin adaptif otomatis (mulai Level 2, naik
-                  jika benar hingga Level 4, turun jika salah), pengawasan layar penuh ketat
-                  anti-tab-switch &amp; anti-screenshot, serta Sertifikat Hasil Simulasi TKA
-                  (SHTKA) otomatis.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-700 font-medium">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
-                    <span>40 Soal HOTS Adaptif (60 Menit) + SHTKA Otomatis</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                    <span>Wajib Fullscreen + Watermark + Deteksi 3 Pelanggaran</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={onOpenTka}
-                  className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-blue-800 rounded-xl shadow-[0_10px_26px_-10px_rgba(29,78,216,0.45)] transition-colors whitespace-nowrap"
-                >
-                  <span>Ruang Peserta (/tka)</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </button>
-                {onOpenTkaExaminer && (
-                  <button
-                    type="button"
-                    onClick={onOpenTkaExaminer}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-extrabold text-[#0B192C] bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors whitespace-nowrap"
-                  >
-                    <span>Ruang Penguji (/tka/penguji)</span>
-                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                  </button>
-                )}
-              </div>
-            </article>
-          )}
         </section>
       </main>
 
