@@ -86,14 +86,21 @@ export interface TeacherMasterEntry {
   tugasTambahan?: string;
   jtm?: number;
   teacherType?: TeacherType;
+  pangkatGolongan?: string;
+  statusKepegawaian?: string;
 }
 
 export interface StudentMasterEntry {
   id: string;
   nisn: string;
+  nis?: string;
   namaSiswa: string;
   jenisKelamin: 'L' | 'P';
   kelasRombel: string;
+  tempatLahir?: string;
+  tanggalLahir?: string;
+  namaOrangTua?: string;
+  alamat?: string;
 }
 
 export interface TeacherRoleInput {

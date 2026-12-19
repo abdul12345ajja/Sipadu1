@@ -14,6 +14,7 @@ import {
   FileText,
   Landmark,
   LayoutDashboard,
+  Percent,
   Plus,
   Printer,
   RotateCcw,
@@ -64,12 +65,20 @@ import {
   buildSiapbosDemoWorkspace,
   evaluateSiapbosAuditReadiness,
 } from '../utils/siapbosDemo.ts';
-import { SiapBosCatalogBuilder } from './SiapBosCatalogBuilder.tsx';
+import {
+  SiapBosCatalogBuilder,
+  type SiapbosCatalogPrefill,
+} from './SiapBosCatalogBuilder.tsx';
 import { SiapBosDocumentPreviewer } from './SiapBosDocumentPreviewer.tsx';
 import type { SiapbosDocKind } from './SiapBosPrintBundle.tsx';
+import {
+  SiapBosTaxCalculator,
+  type TaxCalculatorApplyPayload,
+} from './SiapBosTaxCalculator.tsx';
 
 export type SiapbosWorkspaceTab =
   | 'katalog'
+  | 'pajak'
   | 'ringkasan'
   | 'master'
   | 'rkas'
@@ -113,6 +122,7 @@ export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
   };
   const [savingCloud, setSavingCloud] = useState(false);
   const [manualTaxMode, setManualTaxMode] = useState(false);
+  const [kuitansiPrefill, setKuitansiPrefill] = useState<SiapbosCatalogPrefill | null>(null);
   const [statusBanner, setStatusBanner] = useState<{ tone: 'success' | 'info' | 'error'; text: string } | null>(
     null
   );
@@ -929,6 +939,7 @@ export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
       <div className="no-print flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
           { id: 'katalog' as const, label: 'Katalog Dokumen (11)', icon: FileText },
+          { id: 'pajak' as const, label: 'Kalkulator Pajak BOS', icon: Percent },
           { id: 'ringkasan' as const, label: 'Beranda Kepala Sekolah', icon: LayoutDashboard },
           { id: 'master' as const, label: '1. Profil & Pegawai', icon: Building2 },
           { id: 'rkas' as const, label: `2. Anggaran RKAS (${workspace.rkasItems.length})`, icon: FileSpreadsheet },
@@ -990,6 +1001,60 @@ export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
           onChangePaperSize={updatePaperSize}
           isAdminMode={Boolean(isAdminMode)}
           onNotice={onNotice}
+          onOpenTaxCalculator={() => setActiveTab('pajak')}
+          initialPrefill={kuitansiPrefill}
+        />
+      )}
+
+      {/* ==================== TAB PAJAK: KALKULATOR PAJAK BOS OTOMATIS ==================== */}
+      {activeTab === 'pajak' && (
+        <SiapBosTaxCalculator
+          workspace={workspace}
+          schoolSettings={schoolSettings}
+          kopSurat={kopSurat}
+          paperSize={paperSize}
+          onNotice={onNotice}
+          onApplyToKuitansi={(payload: TaxCalculatorApplyPayload) => {
+            setKuitansiPrefill({
+              docId: 'kuitansi',
+              seq: Date.now(),
+              values: {
+                nomorBukti: payload.nomorBukti,
+                rekanan: payload.rekanan,
+                uraianTransaksi: payload.uraian,
+                nominalBruto: String(payload.nominalBruto),
+                ppnMode: payload.ppnModeLabel,
+                pphMode: payload.pphModeLabel,
+                tahunAnggaran: String(workspace.profile.tahunAnggaran || 2026),
+              },
+            });
+            setActiveTab('katalog');
+            setStatusBanner({
+              tone: 'success',
+              text: `Hasil perhitungan pajak (${formatRupiah(payload.nominalBruto)}) berhasil disalin ke pratinjau Kuitansi resmi.`,
+            });
+          }}
+          onApplyToTransaction={(payload: TaxCalculatorApplyPayload) => {
+            setEditingTxId(null);
+            setManualTaxMode(true);
+            setTxJenis(payload.jenisTransaksi);
+            setTxNomorBukti(payload.nomorBukti);
+            setTxUraian(payload.uraian);
+            setTxItems([]);
+            setTxHonorRows([]);
+            setTxManualBruto(payload.nominalBruto);
+            setTxModePpn(payload.modePpn);
+            setTxPpnRate(payload.ppnRate);
+            setTxApplyPph21(payload.applyPph21);
+            setTxApplyPph22(payload.applyPph22);
+            setTxApplyPph23(payload.applyPph23);
+            setTxRekananNpwp(payload.rekananBerNpwp);
+            setActiveTab('transaksi');
+            setStatusBanner({
+              tone: 'success',
+              text: `Nominal & pajak (${formatRupiah(payload.nominalBruto)}) berhasil dikirim ke formulir Catat Belanja (BKU). Silakan periksa lalu klik Simpan Transaksi.`,
+            });
+          }}
         />
       )}
 

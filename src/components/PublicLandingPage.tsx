@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BookOpenCheck,
   CheckCircle2,
-  ChevronDown,
   CloudUpload,
   Download,
   Eye,
@@ -24,6 +23,8 @@ import {
   SampleSheetDocumentContent,
   type SampleDocKind,
 } from './SampleDocumentPreviewModal.tsx';
+import { CostEfficiencySection } from './CostEfficiencySection.tsx';
+import { SipaduFaqSection } from './SipaduFaqSection.tsx';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
 import { SipaduGuaranteeSection } from './SipaduGuaranteeSection.tsx';
 
@@ -149,25 +150,6 @@ const FEATURE_TAB_CATALOG = {
   },
 } as const;
 
-const LANDING_FAQS = [
-  {
-    q: 'Apakah contoh dokumen di atas benar-benar format asli hasil cetakan SIPADU?',
-    a: 'Ya. Tata letak F4/A4, kop surat berlogo daerah & tut wuri, struktur tabel, perhitungan pajak, hingga blok tanda tangan pejabat di pratinjau sama persis dengan PDF dan Word (.docx) yang diunduh pengguna.',
-  },
-  {
-    q: 'Apakah data yang sudah diketik aman jika browser tertutup atau ganti laptop?',
-    a: 'Aman 100%. SIPADU menyimpan seluruh profil sekolah, data guru, transaksi SPJ, dan riwayat dokumen secara real-time di Cloud. Anda juga bebas membuka kembali dan mengedit dokumen kapan saja.',
-  },
-  {
-    q: 'Bisakah guru atau bendahara membeli secara pribadi tanpa menunggu dana BOS?',
-    a: 'Sangat bisa. Paket Mandiri Guru mulai Rp 35.000/semester dan Paket Praktis Bendahara & Operator Rp 75.000/tahun dirancang agar terjangkau secara pribadi tanpa proses pengadaan yang berbelit.',
-  },
-  {
-    q: 'Bagaimana jika format dokumen tidak sesuai dengan arahan pengawas atau dinas daerah kami?',
-    a: 'Kami memberikan Garansi Uang Kembali 100% selama 7 hari tanpa potongan. Tim pengembang juga siap membantu penyesuaian format untuk Mitra Uji Coba dan sekolah pengguna.',
-  },
-];
-
 export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   isAuthenticated,
   onGoHome,
@@ -191,7 +173,6 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
     'guru'
   );
   const [inlineSample, setInlineSample] = useState<SampleDocKind>('operator');
-  const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
 
   const handleGoCatalog = () => {
     if (onOpenCatalog) {
@@ -262,6 +243,12 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             >
               Harga Hemat
             </a>
+            <a
+              href="#faq"
+              className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              FAQ
+            </a>
             <span aria-hidden="true" className="text-slate-300 select-none">
               |
             </span>
@@ -313,6 +300,9 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </a>
           <a href="#harga-paket" className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0">
             Harga
+          </a>
+          <a href="#faq" className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0">
+            FAQ
           </a>
           <span aria-hidden="true" className="text-slate-300 select-none shrink-0">|</span>
           <a
@@ -1160,48 +1150,18 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
+        {/* ==================== 6B. SIMULASI EFISIENSI BIAYA SEKOLAH ==================== */}
+        <section className="bg-[#F8FAFC] border-t border-slate-200 py-14 sm:py-16">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <CostEfficiencySection id="simulasi-efisiensi" />
+          </div>
+        </section>
+
         {/* ==================== 7. FAQ RINGKAS & CATATAN INISIATOR ==================== */}
         <section className="bg-white border-t border-slate-200 py-16 sm:py-20">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-            {/* Compact Interactive FAQ */}
-            <div className="space-y-6">
-              <div className="text-center space-y-1.5">
-                <p className="text-xs font-semibold text-[#1D4ED8]">Tanya Jawab (FAQ)</p>
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C]">
-                  Pertanyaan yang Sering Diajukan
-                </h2>
-              </div>
-
-              <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-[#F8FAFC]">
-                {LANDING_FAQS.map((item, idx) => {
-                  const isOpen = openFaqIdx === idx;
-                  return (
-                    <div key={item.q}>
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenFaqIdx(isOpen ? -1 : idx)}
-                        className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 transition-colors"
-                      >
-                        <span className="text-sm sm:text-base font-bold text-[#0B192C]">
-                          {item.q}
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
-                            isOpen ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </button>
-                      {isOpen && (
-                        <div className="px-6 pb-5 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                          {item.a}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Official Interactive FAQ Accordion */}
+            <SipaduFaqSection id="faq" />
 
             {/* Clean Initiator Note (No Thick Left Border) */}
             <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 sm:p-9 space-y-4">

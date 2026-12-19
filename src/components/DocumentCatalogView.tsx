@@ -16,6 +16,7 @@ import type {
   UserRole,
 } from '../types/schoolAdmin.ts';
 import { TIER_INFO } from '../utils/schoolPricing.ts';
+import { ThreeStepWorkflowBar } from './ThreeStepWorkflowBar.tsx';
 
 interface DocumentCatalogViewProps {
   role: UserRole;
@@ -67,6 +68,13 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
 
   return (
     <section className="space-y-5">
+      <ThreeStepWorkflowBar
+        currentStep={1}
+        step1Label="Pilih Dokumen"
+        step2Label="Pilih Data / Sampel"
+        step3Label="Cetak / Unduh"
+      />
+
       {/* Filter & Search Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
@@ -251,7 +259,9 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
                     className="flex-1 min-w-[125px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0F294A] hover:bg-[#173B69] rounded-lg transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <Eye className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isSubjectBlocked ? 'Pratinjau Terkunci' : 'Lihat Detail / Pratinjau'}</span>
+                    <span>
+                      {isSubjectBlocked ? 'Pratinjau Terkunci' : 'Lihat Pratinjau / Contoh Hasil'}
+                    </span>
                   </button>
 
                   <button

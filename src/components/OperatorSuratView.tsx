@@ -9,6 +9,7 @@ import {
   FileCheck,
   FileSpreadsheet,
   FileText,
+  GraduationCap,
   Inbox,
   Landmark,
   Lock,
@@ -22,6 +23,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -48,11 +50,14 @@ import {
   deleteSuratAgendaFromCloud,
   saveSuratAgendaToCloud,
 } from '../utils/siapbosClient.ts';
+import { formatStudentGenderLabel, formatStudentTtl } from '../utils/masterDataExcel.ts';
+import { MasterDataUploadPanel } from './MasterDataUploadPanel.tsx';
 import { OperatorLetterLiveSheet } from './OperatorLetterLiveSheet.tsx';
 import {
   OperatorSamplePackView,
   type OperatorSampleSubTab,
 } from './OperatorSamplePackView.tsx';
+import { ThreeStepWorkflowBar } from './ThreeStepWorkflowBar.tsx';
 
 const SAMPLE_SUBTAB_TO_CATALOG: Partial<Record<OperatorSampleSubTab, string>> = {
   dispensasi: 'dispensasi_siswa',
@@ -99,16 +104,24 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
   onOpenSiapbos,
   onNotice,
 }) => {
-  const { schoolSettings, kopSurat, masterTeachers, paperSize, updatePaperSize } =
-    useSchoolContext();
+  const {
+    schoolSettings,
+    kopSurat,
+    masterTeachers,
+    masterStudents,
+    paperSize,
+    updatePaperSize,
+  } = useSchoolContext();
   const todayIso = new Date().toISOString().slice(0, 10);
   const currentYear = String(new Date().getFullYear());
   const masterCtx = useMemo(() => buildLetterMasterContext(schoolSettings), [schoolSettings]);
 
   // Default to the clear categorized Letter Catalog so buyers immediately see all available letters!
-  const [activeTab, setActiveTab] = useState<'katalog' | 'keluar' | 'masuk' | 'agenda' | 'contoh'>(
-    'katalog'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'katalog' | 'keluar' | 'masuk' | 'agenda' | 'contoh' | 'master'
+  >('katalog');
+  const [studentPickerQuery, setStudentPickerQuery] = useState('');
+  const [teacherPickerQuery, setTeacherPickerQuery] = useState('');
   const [marginMode, setMarginMode] = useState<'normal' | 'narrow'>('narrow');
   const [mobileBuilderPane, setMobileBuilderPane] = useState<'form' | 'preview'>('form');
   const [sampleFocusTab, setSampleFocusTab] = useState<OperatorSampleSubTab>('dispensasi');
@@ -318,17 +331,91 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     setMobileBuilderPane(mode === 'sample' ? 'preview' : 'form');
   };
 
+  const filteredPickerStudents = useMemo(() => {
+    const q = studentPickerQuery.trim().toLowerCase();
+    if (!q) return masterStudents.slice(0, 80);
+    return masterStudents
+      .filter((s) =>
+        `${s.namaSiswa} ${s.nisn} ${s.nis || ''} ${s.kelasRombel}`.toLowerCase().includes(q)
+      )
+      .slice(0, 80);
+  }, [masterStudents, studentPickerQuery]);
+
+  const filteredPickerTeachers = useMemo(() => {
+    const q = teacherPickerQuery.trim().toLowerCase();
+    if (!q) return masterTeachers.slice(0, 80);
+    return masterTeachers
+      .filter((t) =>
+        `${t.namaGuru} ${t.nikNip} ${t.mataPelajaran} ${t.pangkatGolongan || ''}`
+          .toLowerCase()
+          .includes(q)
+      )
+      .slice(0, 80);
+  }, [masterTeachers, teacherPickerQuery]);
+
+  const handleSelectStudentFromMaster = (studentId: string) => {
+    const student = masterStudents.find((s) => s.id === studentId);
+    if (!student) return;
+    setManualBodyOverride(null);
+    const ttl = formatStudentTtl(student);
+    const genderLabel = formatStudentGenderLabel(student.jenisKelamin);
+    const nisNisnCombined = [student.nis, student.nisn].filter(Boolean).join(' / ');
+
+    setDynamicValues((prev) => {
+      if (activeCatalogItem.id === 'dispensasi_siswa') {
+        const line = `${student.namaSiswa} | ${student.nisn || '-'} | ${student.kelasRombel || '-'} | [Cabang Lomba]`;
+        if (!prev.siswa1?.trim()) {
+          return { ...prev, siswa1: line };
+        }
+        return { ...prev, siswa2: line };
+      }
+
+      return {
+        ...prev,
+        namaSiswa: student.namaSiswa || prev.namaSiswa || '',
+        nisn: student.nisn || prev.nisn || '',
+        nis: student.nis || prev.nis || '',
+        nisNisn: nisNisnCombined || prev.nisNisn || '',
+        kelas: student.kelasRombel || prev.kelas || '',
+        kelasTujuan: student.kelasRombel || prev.kelasTujuan || '',
+        ttl: ttl || prev.ttl || '',
+        jenisKelamin: genderLabel || prev.jenisKelamin || 'Laki-laki',
+        namaOrtu: student.namaOrangTua || prev.namaOrtu || '',
+        alamat: student.alamat || prev.alamat || '',
+      };
+    });
+    setFormFeedback({
+      tone: 'success',
+      text: `Data siswa "${student.namaSiswa}" berhasil diisi otomatis.`,
+    });
+  };
+
   const handleSelectTeacherFromMaster = (teacherId: string) => {
     const teacher = masterTeachers.find((t) => t.id === teacherId);
     if (!teacher) return;
     setManualBodyOverride(null);
+    const pangkatStatus = [
+      teacher.pangkatGolongan,
+      teacher.statusKepegawaian ? `(${teacher.statusKepegawaian})` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     setDynamicValues((prev) => ({
       ...prev,
       namaPegawai: teacher.namaGuru || prev.namaPegawai || '',
       nipPegawai: teacher.nikNip || prev.nipPegawai || '',
+      pangkatPegawai: teacher.pangkatGolongan || pangkatStatus || prev.pangkatPegawai || '',
+      pangkatGol: pangkatStatus || teacher.pangkatGolongan || prev.pangkatGol || '',
       jabatanPegawai: teacher.mataPelajaran || prev.jabatanPegawai || 'Guru',
       jabatan: teacher.mataPelajaran || prev.jabatan || 'Guru',
+      ...(activeCatalogItem.id === 'spt_tu' && !prev.koordinatorTu?.trim()
+        ? { koordinatorTu: teacher.namaGuru }
+        : {}),
     }));
+    setFormFeedback({
+      tone: 'success',
+      text: `Data guru/PTK "${teacher.namaGuru}" berhasil diisi otomatis.`,
+    });
   };
 
   const handleEditEntry = (entry: SuratAgendaEntry) => {
@@ -535,6 +622,25 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
         </div>
       </div>
 
+      {/* Simple 3-Step Workflow Bar */}
+      <ThreeStepWorkflowBar
+        currentStep={
+          activeTab === 'katalog'
+            ? 1
+            : activeTab === 'master' || activeTab === 'keluar'
+              ? 2
+              : 3
+        }
+        onStepClick={(step) => {
+          if (step === 1) setActiveTab('katalog');
+          else if (step === 2) setActiveTab('keluar');
+          else {
+            setActiveTab('keluar');
+            setMobileBuilderPane('preview');
+          }
+        }}
+      />
+
       {/* Navigation Tabs */}
       <div className="no-print flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         <button
@@ -548,6 +654,21 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
         >
           <FileText className="w-3.5 h-3.5" />
           <span>1. Katalog Jenis Surat ({OPERATOR_LETTER_CATALOG.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('master')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === 'master'
+              ? 'bg-[#0F294A] text-white'
+              : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>
+            Upload Data Master ({masterStudents.length} Siswa · {masterTeachers.length} Guru)
+          </span>
         </button>
 
         <button
@@ -728,7 +849,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Lihat Contoh</span>
+                          <span>Lihat Pratinjau / Contoh Hasil</span>
                         </button>
                         <button
                           type="button"
@@ -868,24 +989,112 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 </div>
               </div>
 
-              {/* Optional Teacher Picker from Master */}
-              {activeCatalogItem.usesTeacherPicker && masterTeachers.length > 0 && (
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Pilih Cepat Guru dari Data Master (Opsional)
-                  </label>
-                  <select
-                    defaultValue=""
-                    onChange={(e) => handleSelectTeacherFromMaster(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="">-- Pilih guru untuk isi Nama &amp; NIP otomatis --</option>
-                    {masterTeachers.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.namaGuru} {t.nikNip ? `(${t.nikNip})` : ''}
-                      </option>
-                    ))}
-                  </select>
+              {/* 1-Click Searchable Student Picker from Master Data */}
+              {activeCatalogItem.usesStudentPicker && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                      <GraduationCap className="w-4 h-4 text-emerald-700" />
+                      <span>Pilih Nama Siswa (Isi Otomatis 1 Klik)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('master')}
+                      className="text-[11px] font-semibold text-emerald-800 hover:underline"
+                    >
+                      Upload Excel Siswa
+                    </button>
+                  </div>
+                  {masterStudents.length === 0 ? (
+                    <p className="text-[11px] text-slate-600">
+                      Belum ada data master siswa. Klik <strong>Upload Excel Siswa</strong> untuk
+                      mengunggah sekali saja lalu pilih nama siswa otomatis.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="search"
+                          value={studentPickerQuery}
+                          onChange={(e) => setStudentPickerQuery(e.target.value)}
+                          placeholder="Ketik nama siswa, NISN, atau kelas..."
+                          className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white"
+                        />
+                      </div>
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          handleSelectStudentFromMaster(e.target.value);
+                        }}
+                        className="w-full px-3 py-2 text-xs border border-emerald-300 rounded-lg bg-white font-medium text-slate-800"
+                      >
+                        <option value="">
+                          -- Pilih dari {filteredPickerStudents.length} siswa untuk isi otomatis --
+                        </option>
+                        {filteredPickerStudents.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.namaSiswa} — {s.kelasRombel}
+                            {s.nisn ? ` (NISN ${s.nisn})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* 1-Click Searchable Teacher Picker from Master Data */}
+              {activeCatalogItem.usesTeacherPicker && (
+                <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F294A]">
+                      <Users className="w-4 h-4 text-blue-700" />
+                      <span>Pilih Nama Guru / PTK (Isi Otomatis 1 Klik)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('master')}
+                      className="text-[11px] font-semibold text-blue-800 hover:underline"
+                    >
+                      Upload Excel Guru
+                    </button>
+                  </div>
+                  {masterTeachers.length === 0 ? (
+                    <p className="text-[11px] text-slate-600">
+                      Belum ada data master guru/PTK. Klik <strong>Upload Excel Guru</strong> untuk
+                      mengunggah sekali saja lalu pilih nama guru otomatis.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="search"
+                          value={teacherPickerQuery}
+                          onChange={(e) => setTeacherPickerQuery(e.target.value)}
+                          placeholder="Ketik nama guru, NIP/NUPTK, atau mapel..."
+                          className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-blue-300 rounded-lg bg-white"
+                        />
+                      </div>
+                      <select
+                        value=""
+                        onChange={(e) => handleSelectTeacherFromMaster(e.target.value)}
+                        className="w-full px-3 py-2 text-xs border border-blue-300 rounded-lg bg-white font-medium text-slate-800"
+                      >
+                        <option value="">
+                          -- Pilih dari {filteredPickerTeachers.length} guru/PTK untuk isi otomatis --
+                        </option>
+                        {filteredPickerTeachers.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.namaGuru}
+                            {t.nikNip ? ` (${t.nikNip})` : ''}
+                            {t.mataPelajaran ? ` — ${t.mataPelajaran}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -1709,6 +1918,14 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
             setSampleFocusTab(subTab);
             openCatalogLetter(found, 'sample');
           }}
+        />
+      )}
+
+      {/* ==================== TAB 6: UPLOAD DATA MASTER SISWA & GURU ==================== */}
+      {activeTab === 'master' && (
+        <MasterDataUploadPanel
+          onGoToLetters={() => setActiveTab('katalog')}
+          onNotice={onNotice}
         />
       )}
 

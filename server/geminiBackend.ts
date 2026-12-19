@@ -285,6 +285,9 @@ async function generateStructuredJSON<T>(
   throw finalErr;
 }
 
+const EYD_V_STANDARD_INSTRUCTION =
+  'Gunakan 100% Bahasa Indonesia baku sesuai EYD V / PUEBI dan Tata Naskah Dinas Resmi: kalimat lengkap, lugas, santun, dan tidak ambigu; DILARANG menggunakan singkatan tidak resmi (seperti yg, utk, dgn, dll., dkk., dsb., tgl., s.d.) atau bahasa gaul/informal.';
+
 function getSystemInstructionForInput(input: TeacherInput): string {
   const madrasah = isMadrasahJenjang(input.jenjang);
   const regulation = madrasah ? KMA_1503_REGULATION : KEPKA_046_REGULATION;
@@ -300,7 +303,7 @@ function getSystemInstructionForInput(input: TeacherInput): string {
 ATURAN WAJIB:
 1. Gunakan istilah resmi "8 Dimensi Profil Lulusan" (${DELAPAN_DIMENSI_PROFIL_LULUSAN.join(', ')}). JANGAN menggunakan "Profil Pelajar Pancasila" atau "P3/PPP".
 2. Terapkan kerangka Pembelajaran Mendalam: ${DEEP_LEARNING_STAGES.join(', ')}.
-3. Tulis bahasa Indonesia akademik yang ringkas, padat, langsung pada inti, dan valid JSON tanpa elipsis ("dst.") atau pemotongan array.${madrasahBlock}${religionBlock}`;
+3. ${EYD_V_STANDARD_INSTRUCTION} Valid JSON tanpa elipsis ("dst.") atau pemotongan array.${madrasahBlock}${religionBlock}`;
 }
 
 export async function runStage1Server(input: TeacherInput): Promise<Stage1Output> {
@@ -994,7 +997,7 @@ export async function runKokurikulerStage1Server(
   const regulation = madrasah ? KMA_1503_REGULATION : KEPKA_046_REGULATION;
   const systemInstruction = `Anda adalah Koordinator & Ahli Projek Penguatan Profil Lulusan (P5 / P5RA) Kurikulum Merdeka (${regulation}).
 Gunakan 8 Dimensi Profil Lulusan (${DELAPAN_DIMENSI_PROFIL_LULUSAN.join(', ')})${madrasah ? ` serta Nilai Rahmatan lil 'Alamin (${NILAI_MODERASI_RAHMATAN_LIL_ALAMIN.slice(0, 6).join(', ')})` : ''}.
-Tulis dalam bahasa Indonesia operasional, ringkas-padat, valid JSON.`;
+${EYD_V_STANDARD_INSTRUCTION} Valid JSON.`;
 
   const prompt = `Susun BAGIAN 1 MODUL PROJEK KOKURIKULER (${madrasah ? 'P5RA Madrasah' : 'P5 Sekolah Umum'}):
 - Satuan Pendidikan: ${input.satuanPendidikan} (${input.jenjang} / ${input.fase} / ${input.kelas})
@@ -1033,7 +1036,7 @@ export async function runKokurikulerStage2Server(
 
   const madrasah = isMadrasahJenjang(input.jenjang);
   const regulation = madrasah ? KMA_1503_REGULATION : KEPKA_046_REGULATION;
-  const systemInstruction = `Anda adalah Ahli Asesmen Projek P5/P5RA Kurikulum Merdeka (${regulation}). Susun instrumen asesmen, refleksi, dan LKPD Projek 5 tahap yang praktis & valid JSON.`;
+  const systemInstruction = `Anda adalah Ahli Asesmen Projek P5/P5RA Kurikulum Merdeka (${regulation}). Susun instrumen asesmen, refleksi, dan LKPD Projek 5 tahap yang praktis & valid JSON. ${EYD_V_STANDARD_INSTRUCTION}`;
 
   const dimensiRingkas = (stage1.pemetaanDimensi ?? [])
     .map((d) => `${d.dimensi} (${d.subElemen})`)
@@ -1065,7 +1068,7 @@ export async function runEkstrakurikulerStage1Server(
   assertObject(input, 'input');
   const madrasah = isMadrasahJenjang(input.jenjang);
   const regulation = madrasah ? KMA_1503_REGULATION : KEPKA_046_REGULATION;
-  const systemInstruction = `Anda adalah Pembina & Ahli Manajemen Ekstrakurikuler Sekolah/Madrasah Indonesia (${regulation}). Susun dokumen Program Tahunan Ekstrakurikuler yang resmi, terstruktur, operasional, dan valid JSON.`;
+  const systemInstruction = `Anda adalah Pembina & Ahli Manajemen Ekstrakurikuler Sekolah/Madrasah Indonesia (${regulation}). Susun dokumen Program Tahunan Ekstrakurikuler yang resmi, terstruktur, operasional, dan valid JSON. ${EYD_V_STANDARD_INSTRUCTION}`;
 
   const prompt = `Susun BAGIAN 1 PROGRAM TAHUNAN EKSTRAKURIKULER (Kata Pengantar, Bab I Pendahuluan, Bab II Struktur & Silabus):
 - Satuan Pendidikan: ${input.satuanPendidikan} (Jenjang ${input.jenjang})
@@ -1100,7 +1103,7 @@ export async function runEkstrakurikulerStage2Server(
   assertObject(s1, 'stage1');
 
   const madrasah = isMadrasahJenjang(input.jenjang);
-  const systemInstruction = `Anda adalah Pembina Ekstrakurikuler berpengalaman. Susun Program Kerja, Time Schedule 1 Tahun (Juli–Juni), Inventaris, RAB realistis dalam Rupiah, Rubrik Rapor, dan Lampiran dalam JSON valid.`;
+  const systemInstruction = `Anda adalah Pembina Ekstrakurikuler berpengalaman. Susun Program Kerja, Time Schedule 1 Tahun (Juli–Juni), Inventaris, RAB realistis dalam Rupiah, Rubrik Rapor, dan Lampiran dalam JSON valid. ${EYD_V_STANDARD_INSTRUCTION}`;
 
   const silabusRingkas = (s1.bab2StrukturDanMateri?.silabusMateri ?? [])
     .map((m) => `${m.no}. [${m.tingkat}] ${m.materiPokok}`)

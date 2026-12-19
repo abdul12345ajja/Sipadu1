@@ -573,25 +573,87 @@ function buildBlocksForTemplate(
             { label: 'Periode RKJM (4 Tahun)', value: blankOr(ctx.principalDocs.periodeRkjm, DOTS) },
             { label: 'Status Akreditasi', value: akreditasi },
             { label: 'Jumlah PTK & Peserta Didik', value: `${teacherCountDisplay} · ${studentCountDisplay}` },
+            { label: `${term.kepalaLabel} Penanggung Jawab`, value: `${headName} (NIP. ${headNip})` },
             ...(ctx.kopSurat.includeRegulationRef && regulationLabel
               ? [{ label: 'Rujukan Regulasi', value: regulationLabel }]
               : []),
           ],
         },
-        ...(ctx.principalDocs.rkjmRingkasan.trim()
-          ? [
-              {
-                id: 'rkjm-prose',
-                kind: 'prose' as const,
-                title: 'Arah Kebijakan & Sasaran Strategis 4 Tahunan',
-                paragraphs: [ctx.principalDocs.rkjmRingkasan.trim()],
-              },
-            ]
-          : []),
+        {
+          id: 'rkjm-kata-pengantar',
+          kind: 'prose',
+          title: 'KATA PENGANTAR',
+          centeredTitle: true,
+          pageBreakBefore: true,
+          headerLines: { line1: 'KATA PENGANTAR', line2: `RENCANA KERJA JANGKA MENENGAH (RKJM) ${schoolName.toUpperCase()}` },
+          paragraphs: [
+            `Puji syukur ke hadirat Tuhan Yang Maha Esa atas rahmat dan hidayah-Nya sehingga dokumen Rencana Kerja Jangka Menengah (RKJM) ${schoolName} periode 4 (empat) tahunan ini dapat disusun secara sistematis, partisipatif, dan berbasis data mutu pendidikan.`,
+            `Dokumen ini menjadi pedoman strategis dalam mengarahkan seluruh kebijakan akademik, penguatan kompetensi pendidik dan tenaga kependidikan, pemenuhan sarana prasarana, serta tata kelola keuangan yang transparan dan akuntabel selama empat tahun ke depan.`,
+            `Ucapan terima kasih dan penghargaan disampaikan kepada seluruh dewan guru, tenaga kependidikan, Komite ${term.satuanLabel}, pengawas pembina, serta pemangku kepentingan yang telah memberikan masukan konstruktif. Semoga dokumen ini benar-benar bermanfaat dalam meningkatkan mutu layanan pendidikan di ${schoolName}.`,
+          ],
+        },
+        {
+          id: 'rkjm-bab1',
+          kind: 'prose',
+          title: 'BAB I. PENDAHULUAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB I.', line2: 'PENDAHULUAN' },
+          paragraphs: [],
+          subsections: [
+            {
+              heading: 'A. Latar Belakang',
+              paragraphs: [
+                `Perubahan kebijakan pendidikan nasional, dinamika kebutuhan peserta didik, serta tuntutan peningkatan capaian literasi, numerasi, dan karakter menuntut ${schoolName} memiliki peta jalan pembangunan yang terukur dalam rentang empat tahun. Perencanaan jangka menengah berbasis data Rapor Pendidikan memastikan setiap program dan penganggaran selaras dengan akar masalah yang paling berdampak terhadap kualitas belajar peserta didik.`,
+              ],
+            },
+            {
+              heading: 'B. Landasan Hukum',
+              numberedItems: term.landasanHukumList.slice(0, 6),
+            },
+            {
+              heading: 'C. Tujuan dan Sasaran Strategis',
+              bulletItems: [
+                `Menetapkan arah pengembangan mutu ${term.satuanLabel.toLowerCase()} secara berkelanjutan berbasis 8 Standar Nasional Pendidikan.`,
+                'Menyelaraskan program prioritas Rapor Pendidikan dengan alokasi sumber daya dan perencanaan pembiayaan RKAS BOS.',
+                'Menyediakan indikator capaian tahunan yang objektif bagi evaluasi kinerja kepala satuan pendidikan, pendidik, dan tenaga kependidikan.',
+                `Sasaran meliputi seluruh rombongan belajar (${studentCountDisplay}), PTK (${teacherCountDisplay}), Komite ${term.satuanLabel}, serta ekosistem lingkungan belajar.`,
+              ],
+            },
+          ],
+        },
+        {
+          id: 'rkjm-bab2',
+          kind: 'prose',
+          title: 'BAB II. PEMBAHASAN & ANALISIS STRATEGIS 4 TAHUNAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS STRATEGIS' },
+          paragraphs: [
+            ctx.principalDocs.rkjmRingkasan.trim() ||
+              `Berdasarkan hasil refleksi dan analisis kebutuhan ${schoolName}, fokus pembangunan empat tahunan diarahkan pada penguatan pembelajaran mendalam, transformasi kepemimpinan instruksional, revitalisasi budaya baca-tulis-hitung, serta digitalisasi tata kelola administrasi dan pelaporan keuangan.`,
+          ],
+          subsections: [
+            {
+              heading: 'A. Kendala Strategis di Lapangan',
+              bulletItems: [
+                'Variasi tingkat penguasaan pendidik terhadap asesmen formatif berdiferensiasi dan pemanfaatan perangkat ajar digital.',
+                'Keterbatasan ketersediaan sarana pendukung praktik pembelajaran kontekstual serta pemeliharaan rutin ruang belajar.',
+                'Perlunya peningkatan konsistensi keterlibatan orang tua/wali dalam pendampingan literasi dan pembiasaan karakter di rumah.',
+              ],
+            },
+            {
+              heading: 'B. Solusi, Tindak Lanjut & Rekomendasi Jangka Menengah',
+              bulletItems: [
+                'Mengaktifkan komunitas belajar (Kombel) secara terjadwal dua kali per bulan untuk berbagi praktik baik dan telaah modul ajar.',
+                'Mengalokasikan anggaran pemeliharaan dan pengadaan sarana prioritas secara bertahap pada RKAS BOS tahunan sesuai skala urgensi.',
+                `Memperkuat kemitraan strategis dengan Komite ${term.satuanLabel}, pengawas pembina, serta forum ${term.isMadrasah ? 'KKG/MGMP Madrasah' : 'KKG/MGMP'} setempat.`,
+              ],
+            },
+          ],
+        },
         {
           id: 'rkjm-tbl',
           kind: 'table',
-          title: 'Peta Strategis 4 Tahunan Berbasis 8 Standar Nasional Pendidikan',
+          title: 'Tabel 2.1 Peta Strategis 4 Tahunan Berbasis 8 Standar Nasional Pendidikan',
           columns: ['No', 'Standar Nasional', 'Sasaran Strategis 4 Tahun', 'Indikator Ketercapaian', 'Sumber Dana'],
           rows: [
             ['1', 'Standar Isi & Proses', `Penguatan pembelajaran mendalam dan kurikulum kontekstual ${term.satuanLabel.toLowerCase()}`, '100% pendidik menyusun ATP & Modul Ajar aktif', 'BOS Reguler'],
@@ -601,6 +663,17 @@ function buildBlocksForTemplate(
             ['5', 'Standar Pengelolaan & Pembiayaan', `Tata kelola administrasi ${term.satuanLabel.toLowerCase()} & pelaporan keuangan transparan`, 'RKAS dan pelaporan BOS tepat waktu & akuntabel', 'BOS Reguler'],
           ],
         },
+        {
+          id: 'rkjm-bab3',
+          kind: 'prose',
+          title: 'BAB III. PENUTUP & KESIMPULAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB III.', line2: 'PENUTUP DAN KESIMPULAN' },
+          paragraphs: [
+            `Rencana Kerja Jangka Menengah (RKJM) ${schoolName} merupakan komitmen bersama seluruh warga satuan pendidikan untuk mewujudkan layanan belajar yang bermutu, inklusif, aman, dan berdaya saing. Keberhasilan pelaksanaan program memerlukan kedisiplinan dalam monitoring, evaluasi berkala setiap akhir semester, serta penyesuaian taktis berbasis bukti nyata.`,
+            `Demikian dokumen RKJM ini ditetapkan sebagai acuan penyusunan Rencana Kerja Tahunan (RKT) dan RKAS BOS selama empat tahun mendatang. Tembusan dokumen ini disampaikan kepada Dinas Pendidikan/Kantor Kemenag setempat, Pengawas Pembina, dan Komite ${term.satuanLabel}.`,
+          ],
+        },
       ];
 
     case 'ks-rkt':
@@ -608,31 +681,91 @@ function buildBlocksForTemplate(
         {
           id: 'rkt-meta',
           kind: 'keyvalue',
-          title: 'Identitas Rencana Kerja Tahunan (RKT)',
+          title: 'Identitas Rencana Kerja & Laporan Program Tahunan (RKT)',
           rows: [
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
             { label: `${term.kepalaLabel} Penanggung Jawab`, value: `${headName} (NIP. ${headNip})` },
+            { label: 'Jumlah PTK & Peserta Didik', value: `${teacherCountDisplay} · ${studentCountDisplay}` },
             ...(ctx.kopSurat.includeRegulationRef && regulationLabel
               ? [{ label: 'Rujukan Regulasi', value: regulationLabel }]
               : []),
           ],
         },
-        ...(ctx.principalDocs.rktRingkasan.trim()
-          ? [
-              {
-                id: 'rkt-prose',
-                kind: 'prose' as const,
-                title: 'Prioritas Program Kerja Tahun Berjalan',
-                paragraphs: [ctx.principalDocs.rktRingkasan.trim()],
-              },
-            ]
-          : []),
+        {
+          id: 'rkt-kata-pengantar',
+          kind: 'prose',
+          title: 'KATA PENGANTAR',
+          centeredTitle: true,
+          pageBreakBefore: true,
+          headerLines: { line1: 'KATA PENGANTAR', line2: `PROGRAM KERJA & RENCANA KERJA TAHUNAN (RKT) ${tahunAjaran}` },
+          paragraphs: [
+            `Segala puji syukur dipanjatkan kepada Tuhan Yang Maha Esa karena dokumen Rencana Kerja Tahunan (RKT) dan Program Kerja ${term.kepalaLabel} ${schoolName} Tahun Pelajaran ${tahunAjaran} dapat diselesaikan dengan baik sebagai penjabaran operasional dari RKJM.`,
+            `Program kerja ini memadukan hasil evaluasi kinerja tahun sebelumnya, rekomendasi Rapor Pendidikan, serta kebutuhan riil peserta didik dan pendidik agar setiap kegiatan terlaksana efektif, tepat sasaran, dan dapat dipertanggungjawabkan secara administratif maupun keuangan.`,
+          ],
+        },
+        {
+          id: 'rkt-bab1',
+          kind: 'prose',
+          title: 'BAB I. PENDAHULUAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB I.', line2: 'PENDAHULUAN' },
+          paragraphs: [],
+          subsections: [
+            {
+              heading: 'A. Latar Belakang',
+              paragraphs: [
+                `Sebagai pemimpin pembelajaran sekaligus manajer satuan pendidikan, ${term.kepalaLabel} wajib merumuskan program kerja tahunan yang sistematis guna menjamin kesinambungan layanan kurikulum, kesiswaan, pendidik dan tenaga kependidikan, sarana prasarana, serta akuntabilitas pembiayaan Dana BOS/BOSP sepanjang Tahun Pelajaran ${tahunAjaran}.`,
+              ],
+            },
+            {
+              heading: 'B. Dasar Hukum',
+              numberedItems: term.landasanHukumList.slice(0, 6),
+            },
+            {
+              heading: 'C. Tujuan dan Sasaran',
+              bulletItems: [
+                'Mengoperasionalkan target strategis RKJM menjadi agenda kerja bulanan dan semesteran yang terukur.',
+                'Menyelaraskan jadwal supervisi akademik, asesmen satuan pendidikan, serta pelaporan SPJ keuangan.',
+                'Memastikan pembagian tanggung jawab yang jelas antara pimpinan, koordinator program, pendidik, bendahara, dan operator.',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'rkt-bab2',
+          kind: 'prose',
+          title: 'BAB II. PEMBAHASAN PROGRAM, KENDALA & TINDAK LANJUT',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS PROGRAM KERJA' },
+          paragraphs: [
+            ctx.principalDocs.rktRingkasan.trim() ||
+              `Pelaksanaan program kerja ${schoolName} pada Tahun Pelajaran ${tahunAjaran} berfokus pada lima pilar utama: (1) Kurikulum & Pembelajaran Mendalam, (2) Penguatan Karakter & Kesiswaan, (3) Supervisi Klinis & Penilaian Kinerja Guru (PKG), (4) Asesmen Mutu Satuan Pendidikan, serta (5) Tata Kelola Sarana Prasarana & Keuangan BOS yang transparan.`,
+          ],
+          subsections: [
+            {
+              heading: 'A. Analisis Kendala Pelaksanaan di Lapangan',
+              bulletItems: [
+                'Jadwal kegiatan lintas bidang kerap berdekatan pada pertengahan dan akhir semester sehingga menuntut penyesuaian kalender kerja.',
+                'Keterbatasan waktu pendampingan individu guru saat pelaksanaan projek kokurikuler dan asesmen sumatif.',
+                'Tantangan penyesuaian administrasi SPJ BOS agar seluruh bukti pajak dan dokumen pendukung sinkron tepat waktu.',
+              ],
+            },
+            {
+              heading: 'B. Strategi Solusi & Rekomendasi Tindak Lanjut',
+              bulletItems: [
+                'Menetapkan matriks jadwal terpadu dan rapat koordinasi bulanan awal pekan untuk meminimalkan benturan agenda.',
+                `Membentuk tim kerja kolaboratif (${wakasekOk ? `${wakaPrefix} bidang terkait` : 'koordinator kurikulum, kesiswaan, dan sarpras'}) dengan uraian tugas tertulis.`,
+                'Menerapkan pencatatan kas, pajak, dan arsip surat dinas secara digital agar pelaporan semester maupun tahunan selalu siap diperiksa.',
+              ],
+            },
+          ],
+        },
         {
           id: 'rkt-tbl',
           kind: 'table',
-          title: `Matriks Program Kerja Operasional Tahun Pelajaran ${tahunAjaran}`,
+          title: `Tabel 2.1 Matriks Program Kerja Operasional Tahun Pelajaran ${tahunAjaran}`,
           columns: ['No', 'Bidang Program', 'Kegiatan Operasional Tahunan', 'Target Waktu', 'Penanggung Jawab'],
           rows: [
             [
@@ -645,13 +778,24 @@ function buildBlocksForTemplate(
             [
               '2',
               'Kesiswaan & Karakter',
-              `Pelaksanaan MPLS/${term.isMadrasah ? 'MATSAMA' : 'MPLS'}, kokurikuler ${term.isMadrasah ? 'P5RA' : 'P5'}, dan ekstrakurikuler`,
+              `Pelaksanaan ${term.isMadrasah ? 'MATSAMA' : 'MPLS'}, kokurikuler ${term.isMadrasah ? 'P5RA' : 'P5'}, dan ekstrakurikuler`,
               'Juli – Juni',
               wakasekOk ? `${wakaPrefix} Kesiswaan` : 'Koordinator Kesiswaan & Pembina Karakter',
             ],
             ['3', 'Supervisi & PKG', 'Supervisi akademik kelas (Pra, Observasi, Pasca) & penilaian PKG', 'September & Maret', headName],
             ['4', 'Asesmen Satuan Pendidikan', 'Penyelenggaraan Sumatif Tengah Semester, SAS/SAT, & ANBK', 'Sept, Des, Mar, Jun', 'Panitia Asesmen'],
             ['5', 'Sarana & Keuangan', 'Penyusunan RKAS BOS, pemeliharaan kelas, dan pelaporan KIB', 'Januari & Desember', wakasekOk ? `Bendahara BOS & ${wakaPrefix} Sarpras` : 'Bendahara BOS & Pengurus Barang'],
+          ],
+        },
+        {
+          id: 'rkt-bab3',
+          kind: 'prose',
+          title: 'BAB III. PENUTUP & KESIMPULAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB III.', line2: 'PENUTUP DAN KESIMPULAN' },
+          paragraphs: [
+            `Dengan tersusunnya Program Kerja dan Rencana Kerja Tahunan (RKT) Tahun Pelajaran ${tahunAjaran}, seluruh unsur di ${schoolName} memiliki arah kerja yang jelas, terukur, dan terkoordinasi. Evaluasi capaian akan dilakukan secara berkala pada setiap akhir semester untuk memperbaiki kekurangan serta memperkuat praktik baik.`,
+            `Semoga Tuhan Yang Maha Esa senantiasa melimpahkan kemudahan dan keberkahan bagi seluruh upaya peningkatan mutu pendidikan di ${schoolName}.`,
           ],
         },
       ];
@@ -1610,14 +1754,18 @@ function buildBlocksForTemplate(
         {
           id: 'sk-struktur-org',
           kind: 'table',
-          title: `Struktur Organisasi ${term.satuanLabel} (Jenjang ${docJenjang})`,
+          title: `LAMPIRAN I — Struktur Organisasi ${term.satuanLabel} (Jenjang ${docJenjang})`,
+          pageBreakBefore: true,
+          headerLines: { line1: 'LAMPIRAN I:', line2: `STRUKTUR ORGANISASI ${schoolName.toUpperCase()}` },
           columns: ['Jabatan Struktural', 'Nama Pejabat / Pendidik', 'NIK / NIP', 'Keterangan Tugas'],
           rows: structuralRows,
         },
         {
           id: 'sk-tbl',
           kind: 'table',
-          title: 'Lampiran Daftar Pembagian Tugas Mengajar & JTM',
+          title: 'LAMPIRAN II — Daftar Pembagian Tugas Mengajar & JTM',
+          pageBreakBefore: true,
+          headerLines: { line1: 'LAMPIRAN II:', line2: `DAFTAR PEMBAGIAN TUGAS MENGAJAR & JTM TAHUN PELAJARAN ${tahunAjaran}` },
           columns: ['No', 'Kode', 'Nama Guru', 'NIK / NIP', 'Mata Pelajaran & Kelas', 'Jabatan / Tugas Tambahan', 'JTM'],
           rows:
             teachers.length > 0
@@ -1785,7 +1933,7 @@ function buildBlocksForTemplate(
         {
           id: 'pkg-meta',
           kind: 'keyvalue',
-          title: 'Identitas Pelaksanaan Supervisi Klinis & PKG',
+          title: 'Identitas Laporan Supervisi Akademik, Manajerial & PKG',
           rows: [
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
@@ -1798,9 +1946,76 @@ function buildBlocksForTemplate(
           ],
         },
         {
+          id: 'pkg-kata-pengantar',
+          kind: 'prose',
+          title: 'KATA PENGANTAR',
+          centeredTitle: true,
+          pageBreakBefore: true,
+          headerLines: { line1: 'KATA PENGANTAR', line2: `LAPORAN SUPERVISI AKADEMIK, MANAJERIAL & PKG` },
+          paragraphs: [
+            `Puji syukur ke hadirat Tuhan Yang Maha Esa atas terlaksananya program Supervisi Akademik, Supervisi Manajerial, dan Penilaian Kinerja Guru (PKG) di ${schoolName} pada Tahun Pelajaran ${tahunAjaran} Semester ${ctx.semester}.`,
+            `Laporan ini disusun sebagai bentuk akuntabilitas kepemimpinan pembelajaran sekaligus instrumen pembinaan profesional berkelanjutan untuk memastikan setiap proses belajar di kelas berjalan efektif, berpusat pada peserta didik, dan sesuai standar nasional pendidikan.`,
+          ],
+        },
+        {
+          id: 'pkg-bab1',
+          kind: 'prose',
+          title: 'BAB I. PENDAHULUAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB I.', line2: 'PENDAHULUAN' },
+          paragraphs: [],
+          subsections: [
+            {
+              heading: 'A. Latar Belakang',
+              paragraphs: [
+                `Peningkatan mutu hasil belajar peserta didik sangat ditentukan oleh kualitas interaksi pedagogik di ruang kelas dan ketertiban administrasi pembelajaran. Melalui supervisi klinis yang meliputi tahap pra-observasi, observasi kelas, dan pasca-observasi, ${term.kepalaLabel} dapat memetakan kekuatan mengajar sekaligus memberikan umpan balik yang konstruktif, objektif, dan berorientasi solusi.`,
+              ],
+            },
+            {
+              heading: 'B. Dasar Hukum',
+              numberedItems: term.landasanHukumList.slice(0, 5),
+            },
+            {
+              heading: 'C. Tujuan dan Sasaran',
+              bulletItems: [
+                'Menilai kesesuaian perencanaan (Modul Ajar/ATP/KKTP) dengan praktik pelaksanaan pembelajaran di kelas.',
+                'Mengukur capaian kinerja guru secara objektif melalui instrumen skala 1–4 pada tahap pra, observasi, dan pasca-observasi.',
+                'Menyusun rencana tindak lanjut pembinaan profesional guru serta program pendampingan komunitas belajar.',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'pkg-bab2',
+          kind: 'prose',
+          title: 'BAB II. PEMBAHASAN & ANALISIS HASIL SUPERVISI',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS HASIL SUPERVISI' },
+          paragraphs: [
+            `Berdasarkan rangkaian pengamatan dokumen perencanaan, pelaksanaan pembelajaran tatap muka, serta wawancara reflektif pasca-observasi pada ${blankOr(ctx.principalDocs.supervisiNamaGuru, 'pendidik yang disupervisi')}, diperoleh gambaran umum kinerja dengan skor akhir ${rated.length > 0 ? `${finalScore.toFixed(1)} (Predikat: ${predikat})` : 'sebagaimana tercantum pada instrumen penilaian berikut'}.`,
+          ],
+          subsections: [
+            {
+              heading: 'A. Analisis Kekuatan & Kendala Lapangan',
+              bulletItems: [
+                'Kekuatan: kesiapan administrasi inti, penguasaan materi pokok, serta penciptaan suasana kelas yang kondusif.',
+                'Kendala: diferensiasi instruksional bagi peserta didik dengan kecepatan belajar beragam serta pemanfaatan asesmen formatif secara real-time masih perlu dioptimalkan.',
+              ],
+            },
+            {
+              heading: 'B. Tindak Lanjut & Rekomendasi Pembinaan',
+              bulletItems: [
+                'Melakukan sesi coaching individual serta berbagi praktik baik pada forum komunitas belajar sekolah/madrasah.',
+                'Menyediakan contoh rubrik KKTP dan lembar asesmen formatif singkat untuk mempermudah pemetaan capaian belajar per pertemuan.',
+                'Menjadwalkan supervisi tindak lanjut pada siklus semester berikutnya guna memverifikasi peningkatan kualitas pembelajaran.',
+              ],
+            },
+          ],
+        },
+        {
           id: 'pkg-tbl',
           kind: 'table',
-          title: 'Instrumen Penilaian Pra-Observasi, Observasi, dan Pasca-Observasi (Skor 1–4)',
+          title: 'Tabel 2.1 Instrumen Penilaian Pra-Observasi, Observasi, dan Pasca-Observasi (Skor 1–4)',
           columns: ['No', 'Tahap Supervisi', 'Indikator Penilaian', 'Skor (1–4)', 'Catatan & Rekomendasi'],
           rows: scores.map((s, idx) => [
             String(idx + 1),
@@ -1810,6 +2025,17 @@ function buildBlocksForTemplate(
             blankOr(s.catatan, '-'),
           ]),
         },
+        {
+          id: 'pkg-bab3',
+          kind: 'prose',
+          title: 'BAB III. KESIMPULAN & PENUTUP',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB III.', line2: 'KESIMPULAN DAN PENUTUP' },
+          paragraphs: [
+            `Pelaksanaan Supervisi Akademik, Manajerial, dan Penilaian Kinerja Guru (PKG) di ${schoolName} berjalan tertib, objektif, dan berorientasi pada perbaikan mutu pembelajaran berkelanjutan. Hasil analisis ini menjadi rujukan langsung dalam penyusunan program pengembangan keprofesian berkelanjutan (PKB) dan perencanaan kegiatan peningkatan kompetensi pada RKT/RKAS berikutnya.`,
+            `Demikian laporan ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya.`,
+          ],
+        },
       ];
     }
 
@@ -1818,18 +2044,87 @@ function buildBlocksForTemplate(
         {
           id: 'eds-meta',
           kind: 'keyvalue',
-          title: `Identitas Evaluasi Diri ${term.satuanLabel} (EDS) & Sarana Prasarana`,
+          title: `Identitas Laporan Evaluasi Diri ${term.satuanLabel} (EDS) & Sarana Prasarana`,
           rows: [
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
             { label: 'Status Akreditasi', value: akreditasi },
+            { label: `${term.kepalaLabel} Penanggung Jawab`, value: `${headName} (NIP. ${headNip})` },
+          ],
+        },
+        {
+          id: 'eds-kata-pengantar',
+          kind: 'prose',
+          title: 'KATA PENGANTAR',
+          centeredTitle: true,
+          pageBreakBefore: true,
+          headerLines: { line1: 'KATA PENGANTAR', line2: `LAPORAN EVALUASI DIRI ${term.satuanLabel.toUpperCase()} (EDS)` },
+          paragraphs: [
+            `Puji syukur ke hadirat Tuhan Yang Maha Esa karena Laporan Evaluasi Diri ${term.satuanLabel} (EDS) berbasis Rapor Pendidikan dan Rekapitulasi Sarana Prasarana (KIB) ${schoolName} Tahun Pelajaran ${tahunAjaran} dapat disusun secara lengkap dan objektif.`,
+            `Dokumen ini merupakan landasan utama dalam Perencanaan Berbasis Data (PBD) agar setiap program perbaikan mutu, penguatan kompetensi PTK, serta belanja operasional BOS/BOSP benar-benar menjawab akar persoalan di satuan pendidikan.`,
+          ],
+        },
+        {
+          id: 'eds-bab1',
+          kind: 'prose',
+          title: 'BAB I. PENDAHULUAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB I.', line2: 'PENDAHULUAN' },
+          paragraphs: [],
+          subsections: [
+            {
+              heading: 'A. Latar Belakang',
+              paragraphs: [
+                `Sistem penjaminan mutu internal menuntut ${schoolName} melakukan refleksi tahunan yang jujur dan terukur terhadap delapan standar nasional pendidikan serta indikator prioritas Rapor Pendidikan. Melalui analisis capaian literasi, numerasi, karakter, iklim keamanan, serta kondisi sarana prasarana, pimpinan dapat mengambil keputusan strategis berbasis bukti nyata.`,
+              ],
+            },
+            {
+              heading: 'B. Dasar Hukum',
+              numberedItems: term.landasanHukumList.slice(0, 5),
+            },
+            {
+              heading: 'C. Tujuan dan Sasaran',
+              bulletItems: [
+                'Mengidentifikasi capaian layanan pendidikan yang sudah baik serta indikator prioritas yang memerlukan intervensi segera.',
+                'Menetapkan akar masalah beserta rencana tindak lanjut PBD yang realistis dan terukur.',
+                'Memutakhirkan kondisi aset/sarana prasarana (KIB-A, KIB-B, KIB-C) sebagai bahan perencanaan pemeliharaan rutin dan pengadaan.',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'eds-bab2',
+          kind: 'prose',
+          title: 'BAB II. PEMBAHASAN & ANALISIS CAPAIAN EDS / RAPOR PENDIDIKAN',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS CAPAIAN' },
+          paragraphs: [
+            `Berdasarkan pemetaan awal Rapor Pendidikan dan tinjauan lapangan terhadap iklim belajar di ${schoolName}, indikator Literasi (A.1), Numerasi (A.2), Indeks Karakter (A.3), serta Kualitas Pembelajaran (D.1) menjadi prioritas utama perbaikan berkelanjutan. Pemeliharaan aset dan peralatan pembelajaran turut dianalisis agar mendukung kelancaran kegiatan belajar mengajar.`,
+          ],
+          subsections: [
+            {
+              heading: 'A. Kendala & Akar Masalah Utama',
+              bulletItems: [
+                'Sebagian peserta didik membutuhkan pendampingan lebih intensif pada pemahaman bacaan inferensial dan soal pemecahan masalah numerasi.',
+                'Variasi pemanfaatan hasil asesmen diagnostik awal dalam merancang kelompok belajar diferensiasi.',
+                'Sebagian sarana pendukung ruang kelas dan perangkat TIK memerlukan jadwal pemeliharaan preventif yang teratur.',
+              ],
+            },
+            {
+              heading: 'B. Solusi Nyata & Rekomendasi Tindak Lanjut PBD',
+              bulletItems: [
+                'Menjalankan program pembiasaan literasi 15 menit terpandu serta klinik numerasi kontekstual setiap pekan.',
+                'Mengoptimalkan komunitas belajar pendidik untuk merancang asesmen formatif dan tindak lanjut remedial/pengayaan.',
+                'Mengintegrasikan daftar prioritas perbaikan sarana KIB-B dan KIB-C ke dalam penyusunan RKAS BOS tahun berjalan.',
+              ],
+            },
           ],
         },
         {
           id: 'eds-tbl',
           kind: 'table',
-          title: 'Matriks Indikator Rapor Pendidikan & Tindak Lanjut PBD',
+          title: 'Tabel 2.1 Matriks Indikator Rapor Pendidikan & Tindak Lanjut PBD',
           columns: ['Indikator Prioritas', `Capaian ${term.satuanLabel}`, 'Akar Masalah', 'Rencana Tindak Lanjut PBD'],
           rows: [
             ['A.1 Kemampuan Literasi', DOTS, 'Perlu pemetaan kecakapan membaca pemahaman', 'Penguatan pojok baca & literasi lintas mapel'],
@@ -1841,12 +2136,23 @@ function buildBlocksForTemplate(
         {
           id: 'kib-tbl',
           kind: 'table',
-          title: `Ringkasan Kartu Inventaris Barang (KIB) Sarpras ${term.satuanLabel}`,
+          title: `Tabel 2.2 Ringkasan Kartu Inventaris Barang (KIB) Sarpras ${term.satuanLabel}`,
           columns: ['Kode KIB', 'Jenis Aset / Barang', 'Jumlah', 'Kondisi', 'Keterangan'],
           rows: [
             ['KIB-A', `Tanah & Lingkungan ${term.satuanLabel}`, DOTS, DOTS, 'Sesuai sertifikat/dokumen aset resmi'],
             ['KIB-B', 'Peralatan & Mesin (Komputer, Proyektor, Meubelair)', DOTS, DOTS, 'Rekap inventaris barang operasional'],
             ['KIB-C', 'Gedung & Bangunan (Ruang Kelas, Lab, Perpustakaan)', DOTS, DOTS, 'Kondisi kelayakan bangunan satuan pendidikan'],
+          ],
+        },
+        {
+          id: 'eds-bab3',
+          kind: 'prose',
+          title: 'BAB III. KESIMPULAN & PENUTUP',
+          pageBreakBefore: true,
+          headerLines: { line1: 'BAB III.', line2: 'KESIMPULAN DAN PENUTUP' },
+          paragraphs: [
+            `Laporan Evaluasi Diri ${term.satuanLabel} (EDS) ini memberikan potret menyeluruh mengenai kekuatan, tantangan, serta arah kebijakan perbaikan mutu di ${schoolName}. Seluruh rekomendasi tindak lanjut akan dituangkan ke dalam Rencana Kerja Tahunan (RKT) dan dianggarkan secara proporsional pada RKAS BOS/BOSP.`,
+            `Demikian laporan ini disusun sebagai bahan pertanggungjawaban dan acuan bersama dalam mewujudkan ekosistem pendidikan yang bermutu, aman, dan berdaya saing.`,
           ],
         },
       ];

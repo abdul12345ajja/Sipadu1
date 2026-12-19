@@ -23,6 +23,7 @@ import {
   SKB_KISI_KISI_CATALOG,
 } from '../../shared/skbKisiKisi.ts';
 import { loadCpnsParticipantSession } from '../utils/cpnsSessionStorage.ts';
+import { MasterDataUploadPanel } from './MasterDataUploadPanel.tsx';
 import { SiteFooter } from './SiteFooter.tsx';
 
 export interface AdminBypassSessionState {
@@ -787,6 +788,11 @@ export const RuangAdminPage: React.FC<RuangAdminPageProps> = ({
               </div>
             </div>
           )}
+        </section>
+
+        {/* Upload Data Master Siswa & Guru/PTK (Admin & Operator) */}
+        <section className="space-y-2">
+          <MasterDataUploadPanel />
         </section>
       </main>
 

@@ -23,6 +23,8 @@ import {
   type SipaduCatalogPackage,
   type SipaduCatalogPackageId,
 } from '../../shared/sipaduPackages.ts';
+import { CostEfficiencySection } from './CostEfficiencySection.tsx';
+import { SipaduFaqSection } from './SipaduFaqSection.tsx';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
 import { SipaduGuaranteeSection } from './SipaduGuaranteeSection.tsx';
 
@@ -125,6 +127,12 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
             >
               Cara Pembayaran
             </a>
+            <a
+              href="#faq"
+              className="hover:text-[#0B192C] hover:underline whitespace-nowrap"
+            >
+              FAQ
+            </a>
             <button
               type="button"
               onClick={() => onNavigatePath('/contact')}
@@ -143,6 +151,26 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
               {isAuthenticated ? 'Buka Workspace' : 'Masuk / Daftar'}
             </button>
           </div>
+        </div>
+
+        {/* Mobile Quick Links */}
+        <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs">
+          <a href="#daftar-paket" className="font-semibold text-[#0B192C] hover:underline whitespace-nowrap shrink-0">
+            Daftar Paket
+          </a>
+          <a href="#cara-pembayaran" className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0">
+            Pembayaran
+          </a>
+          <a href="#faq" className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0">
+            FAQ
+          </a>
+          <button
+            type="button"
+            onClick={() => onNavigatePath('/contact')}
+            className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0"
+          >
+            Hubungi Kami
+          </button>
         </div>
       </header>
 
@@ -422,6 +450,12 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
 
         {/* Keunggulan & Jaminan Resmi SIPADU */}
         <SipaduGuaranteeSection compact />
+
+        {/* Simulasi Efisiensi Biaya Sekolah */}
+        <CostEfficiencySection id="simulasi-efisiensi" className="max-w-5xl mx-auto w-full" />
+
+        {/* Tanya Jawab (FAQ) Resmi SIPADU */}
+        <SipaduFaqSection id="faq" compact className="max-w-4xl mx-auto w-full" />
 
         {/* Merchant Assurance Strip */}
         <section className="rounded-xl border border-slate-200 bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">

@@ -72,6 +72,12 @@ interface SchoolContextValue {
   addMasterTeacher: (entry: TeacherMasterEntry) => void;
   updateMasterTeacher: (entry: TeacherMasterEntry) => void;
   removeMasterTeacher: (id: string) => void;
+  bulkUpsertMasterTeachers: (entries: TeacherMasterEntry[], mode: 'merge' | 'replace') => void;
+  clearMasterTeachers: () => void;
+  addMasterStudent: (entry: StudentMasterEntry) => void;
+  bulkUpsertMasterStudents: (entries: StudentMasterEntry[], mode: 'merge' | 'replace') => void;
+  removeMasterStudent: (id: string) => void;
+  clearMasterStudents: () => void;
   selectTeacherId: (id: string) => void;
   updateTeacherRoleInput: (next: TeacherRoleInput) => void;
   updatePrincipalDocs: (next: PrincipalDocsInput) => void;
@@ -287,6 +293,92 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [selectedTeacherId]
   );
+
+  const bulkUpsertMasterTeachers = useCallback(
+    (entries: TeacherMasterEntry[], mode: 'merge' | 'replace') => {
+      if (entries.length === 0) return;
+      setMasterTeachers((prev) => {
+        let next: TeacherMasterEntry[];
+        if (mode === 'replace') {
+          next = entries;
+        } else {
+          const byKey = new Map<string, TeacherMasterEntry>();
+          prev.forEach((t) => {
+            const key = (t.nikNip || t.namaGuru).trim().toLowerCase();
+            byKey.set(key, t);
+          });
+          entries.forEach((t) => {
+            const key = (t.nikNip || t.namaGuru).trim().toLowerCase();
+            const existing = byKey.get(key);
+            byKey.set(key, existing ? { ...existing, ...t, id: existing.id } : t);
+          });
+          next = Array.from(byKey.values());
+        }
+        saveMasterTeachers(next);
+        if (!next.some((t) => t.id === selectedTeacherId) && next[0]) {
+          setSelectedTeacherId(next[0].id);
+          saveSelectedTeacherId(next[0].id);
+        }
+        return next;
+      });
+    },
+    [selectedTeacherId]
+  );
+
+  const clearMasterTeachers = useCallback(() => {
+    setMasterTeachers([]);
+    saveMasterTeachers([]);
+    setSelectedTeacherId('');
+    saveSelectedTeacherId('');
+  }, []);
+
+  const addMasterStudent = useCallback((entry: StudentMasterEntry) => {
+    setMasterStudents((prev) => {
+      const next = [...prev, entry];
+      saveMasterStudents(next);
+      return next;
+    });
+  }, []);
+
+  const bulkUpsertMasterStudents = useCallback(
+    (entries: StudentMasterEntry[], mode: 'merge' | 'replace') => {
+      if (entries.length === 0) return;
+      setMasterStudents((prev) => {
+        let next: StudentMasterEntry[];
+        if (mode === 'replace') {
+          next = entries;
+        } else {
+          const byKey = new Map<string, StudentMasterEntry>();
+          prev.forEach((s) => {
+            const key = (s.nisn || s.nis || s.namaSiswa).trim().toLowerCase();
+            byKey.set(key, s);
+          });
+          entries.forEach((s) => {
+            const key = (s.nisn || s.nis || s.namaSiswa).trim().toLowerCase();
+            const existing = byKey.get(key);
+            byKey.set(key, existing ? { ...existing, ...s, id: existing.id } : s);
+          });
+          next = Array.from(byKey.values());
+        }
+        saveMasterStudents(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const removeMasterStudent = useCallback((id: string) => {
+    setMasterStudents((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveMasterStudents(next);
+      return next;
+    });
+  }, []);
+
+  const clearMasterStudents = useCallback(() => {
+    setMasterStudents([]);
+    saveMasterStudents([]);
+  }, []);
 
   const selectTeacherId = useCallback((id: string) => {
     setSelectedTeacherId(id);
@@ -744,6 +836,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       addMasterTeacher,
       updateMasterTeacher,
       removeMasterTeacher,
+      bulkUpsertMasterTeachers,
+      clearMasterTeachers,
+      addMasterStudent,
+      bulkUpsertMasterStudents,
+      removeMasterStudent,
+      clearMasterStudents,
       selectTeacherId,
       updateTeacherRoleInput,
       updatePrincipalDocs,
@@ -773,6 +871,12 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       addMasterTeacher,
       updateMasterTeacher,
       removeMasterTeacher,
+      bulkUpsertMasterTeachers,
+      clearMasterTeachers,
+      addMasterStudent,
+      bulkUpsertMasterStudents,
+      removeMasterStudent,
+      clearMasterStudents,
       selectTeacherId,
       updateTeacherRoleInput,
       updatePrincipalDocs,

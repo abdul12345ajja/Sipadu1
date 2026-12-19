@@ -156,6 +156,19 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
               <li>
                 <button
                   type="button"
+                  onClick={() => handleGo('/', 'faq')}
+                  className={`text-left hover:underline transition-colors ${
+                    isDark
+                      ? 'text-slate-300 hover:text-[#D4AF37]'
+                      : 'text-slate-600 hover:text-[#0B192C]'
+                  }`}
+                >
+                  Tanya Jawab (FAQ)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => handleGo('/privacy-policy')}
                   className={`text-left hover:underline transition-colors ${
                     isDark
