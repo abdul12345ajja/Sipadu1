@@ -24,6 +24,7 @@ import {
   type SipaduCatalogPackageId,
 } from '../../shared/sipaduPackages.ts';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
+import { SipaduGuaranteeSection } from './SipaduGuaranteeSection.tsx';
 
 interface PackageCatalogViewProps {
   isAuthenticated: boolean;
@@ -418,6 +419,9 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
             </div>
           </div>
         </section>
+
+        {/* Keunggulan & Jaminan Resmi SIPADU */}
+        <SipaduGuaranteeSection compact />
 
         {/* Merchant Assurance Strip */}
         <section className="rounded-xl border border-slate-200 bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">

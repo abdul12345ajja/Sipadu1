@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -138,6 +138,7 @@ export default function App() {
     paperSize,
     activeContext,
     updatePaperSize,
+    fetchAndSyncByNpsn,
   } = useSchoolContext();
 
   // Persistent one-time session so users do not re-enter credentials on every feature/reload
@@ -159,8 +160,11 @@ export default function App() {
         saveAuthSession(quick);
         return quick;
       }
-      if (p.startsWith('/workspace')) {
-        const quick = buildQuickWorkspaceSession('principal', schoolSettings);
+      if (p.startsWith('/workspace') || p.startsWith('/generator')) {
+        const quick = buildQuickWorkspaceSession(
+          p.startsWith('/generator') ? 'teacher' : 'principal',
+          schoolSettings
+        );
         saveAuthSession(quick);
         return quick;
       }
@@ -172,6 +176,7 @@ export default function App() {
       const p = window.location.pathname.toLowerCase();
       if (p.startsWith('/siapbos')) return 'siapbos';
       if (p.startsWith('/operator')) return 'operator';
+      if (p.startsWith('/generator')) return 'teacher';
     }
     return loadWorkspaceState().role;
   });
@@ -182,10 +187,11 @@ export default function App() {
       const p = window.location.pathname.toLowerCase();
       if (p.startsWith('/siapbos')) return 'siapbos';
       if (p.startsWith('/operator')) return 'surat';
+      if (p.startsWith('/generator')) return 'docs';
     }
     return loadWorkspaceState().section;
   });
-  const [siapbosTab, setSiapbosTab] = useState<SiapbosWorkspaceTab>('ringkasan');
+  const [siapbosTab, setSiapbosTab] = useState<SiapbosWorkspaceTab>('katalog');
 
   const [docReceipts, setDocReceipts] = useState<Record<string, VerifiedPaymentReceipt>>(() =>
     loadDocReceiptsMap()
@@ -263,12 +269,19 @@ export default function App() {
     if (pathname.startsWith('/paket') || pathname.startsWith('/harga')) {
       return { route: 'paket' };
     }
-    if (pathname.startsWith('/privacy-policy')) return { route: 'privacy' };
-    if (pathname.startsWith('/terms')) return { route: 'terms' };
-    if (pathname.startsWith('/contact')) return { route: 'contact' };
+    if (pathname.startsWith('/privacy-policy') || pathname.startsWith('/kebijakan-privasi')) {
+      return { route: 'privacy' };
+    }
+    if (pathname.startsWith('/terms') || pathname.startsWith('/syarat-ketentuan')) {
+      return { route: 'terms' };
+    }
+    if (pathname.startsWith('/contact') || pathname.startsWith('/kontak')) {
+      return { route: 'contact' };
+    }
     if (
       pathname.startsWith('/siapbos') ||
       pathname.startsWith('/operator') ||
+      pathname.startsWith('/generator') ||
       combined.includes('/workspace') ||
       combined.includes('login') ||
       combined.includes('masuk') ||
@@ -433,6 +446,11 @@ export default function App() {
         setActiveRole('operator');
         setWorkspaceSection('surat');
         setPendingTargetRole(null);
+      } else if (p.startsWith('/generator')) {
+        ensureQuickSession('teacher');
+        setActiveRole('teacher');
+        setWorkspaceSection('docs');
+        setPendingTargetRole(null);
       } else if (parsed.route === 'portal') {
         setPendingTargetRole(null);
       }
@@ -450,6 +468,18 @@ export default function App() {
       window.removeEventListener('sipadu:navigate', onCustomNavigate);
     };
   }, [handleNavigateFooterPath]);
+
+  // Auto-sync 8-digit ?npsn=XXXXXXXX parameter from landing page form
+  const npsnQueryRanRef = useRef(false);
+  useEffect(() => {
+    if (npsnQueryRanRef.current || typeof window === 'undefined') return;
+    const rawNpsn = new URLSearchParams(window.location.search).get('npsn') || '';
+    const clean = rawNpsn.replace(/\D+/g, '');
+    if (clean.length === 8) {
+      npsnQueryRanRef.current = true;
+      void fetchAndSyncByNpsn(clean);
+    }
+  }, [fetchAndSyncByNpsn]);
 
   // Clean up expired subscriptions automatically
   useEffect(() => {
@@ -1804,6 +1834,7 @@ export default function App() {
                   }}
                   onOpenSuratAgenda={() => handleSelectRole('operator', 'surat')}
                   onNotice={setPrintNotice}
+                  isAdminMode={isAdminVipActive}
                 />
               ) : activeRole === 'operator' && workspaceSection === 'surat' ? (
                 <OperatorSuratView

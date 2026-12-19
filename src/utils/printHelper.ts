@@ -1,6 +1,11 @@
+export type PrintMarginMode = 'normal' | 'narrow';
+export type PrintOrientation = 'portrait' | 'landscape';
+
 export interface PrintDocumentOptions {
   onFallbackNotice?: (message: string) => void;
   paperSize?: 'F4' | 'A4';
+  marginMode?: PrintMarginMode;
+  orientation?: PrintOrientation;
 }
 
 export function escapePrintHtmlText(text: string): string {
@@ -17,15 +22,25 @@ export function buildPrintableHtmlDocument(params: {
   stylesHtml: string;
   baseHref?: string;
   paperSize?: 'F4' | 'A4';
+  marginMode?: PrintMarginMode;
+  orientation?: PrintOrientation;
 }): string {
   const safeTitle = escapePrintHtmlText(params.title || 'Dokumen Administrasi Sekolah');
   const baseTag = params.baseHref
     ? `<base href="${escapePrintHtmlText(params.baseHref)}" />`
     : '';
   const isF4 = params.paperSize === 'F4';
-  const pageSizeRule = isF4 ? '215mm 330mm' : 'A4 portrait';
-  const pageMarginRule = '20mm 15mm 20mm 20mm';
-  const maxWidthMm = isF4 ? '215mm' : '210mm';
+  const isLandscape = params.orientation === 'landscape';
+  const pageSizeRule = isF4
+    ? isLandscape
+      ? '330mm 215mm'
+      : '215mm 330mm'
+    : isLandscape
+      ? 'A4 landscape'
+      : 'A4 portrait';
+  const pageMarginRule =
+    params.marginMode === 'narrow' ? '12mm 12mm 12mm 12mm' : '20mm 15mm 20mm 20mm';
+  const maxWidthMm = isLandscape ? (isF4 ? '330mm' : '297mm') : isF4 ? '215mm' : '210mm';
 
   return `<!doctype html>
 <html lang="id">
@@ -58,7 +73,16 @@ export function buildPrintableHtmlDocument(params: {
         margin: 0 !important;
         padding: 0 !important;
         display: block !important;
-        line-height: 1.45 !important;
+        line-height: ${params.marginMode === 'narrow' ? '1.3' : '1.45'} !important;
+      }
+
+      header,
+      footer,
+      tr,
+      .doc-box,
+      .print-avoid-break {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
 
       .no-print {
@@ -91,9 +115,10 @@ export function buildPrintableHtmlDocument(params: {
         background: #ffffff !important;
       }
 
-      .a4-sheet + .a4-sheet {
-        break-before: page;
-        page-break-before: always;
+      .a4-sheet + .a4-sheet,
+      .doc-chapter-break {
+        break-before: page !important;
+        page-break-before: always !important;
       }
 
       .doc-page-break {
@@ -457,12 +482,16 @@ export function printDocumentContainer(
   const contentHtml = cloneAndCleanPrintableHtml(container);
   const baseHref = window.location.origin ? `${window.location.origin}/` : undefined;
   const paperSize = options?.paperSize ?? 'A4';
+  const marginMode = options?.marginMode ?? 'normal';
+  const orientation = options?.orientation ?? 'portrait';
   const html = buildPrintableHtmlDocument({
     title: documentTitle,
     contentHtml,
     stylesHtml,
     baseHref,
     paperSize,
+    marginMode,
+    orientation,
   });
 
   const notifySandboxTip = () => {

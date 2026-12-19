@@ -11,6 +11,7 @@ import {
   Edit3,
   Eye,
   FileSpreadsheet,
+  FileText,
   Landmark,
   LayoutDashboard,
   Plus,
@@ -63,10 +64,12 @@ import {
   buildSiapbosDemoWorkspace,
   evaluateSiapbosAuditReadiness,
 } from '../utils/siapbosDemo.ts';
+import { SiapBosCatalogBuilder } from './SiapBosCatalogBuilder.tsx';
 import { SiapBosDocumentPreviewer } from './SiapBosDocumentPreviewer.tsx';
 import type { SiapbosDocKind } from './SiapBosPrintBundle.tsx';
 
 export type SiapbosWorkspaceTab =
+  | 'katalog'
   | 'ringkasan'
   | 'master'
   | 'rkas'
@@ -83,6 +86,7 @@ interface SiapBosWorkspaceProps {
   onWorkspaceChange: (next: SiapbosCloudWorkspace, synced: boolean) => void;
   onOpenSuratAgenda?: () => void;
   onNotice?: (msg: string | null) => void;
+  isAdminMode?: boolean;
 }
 
 export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
@@ -93,11 +97,12 @@ export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
   onWorkspaceChange,
   onOpenSuratAgenda,
   onNotice,
+  isAdminMode = false,
 }) => {
   const { schoolSettings, kopSurat, masterTeachers, paperSize, updatePaperSize } = useSchoolContext();
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [internalTab, setInternalTab] = useState<WorkspaceTab>('ringkasan');
+  const [internalTab, setInternalTab] = useState<WorkspaceTab>('katalog');
   const activeTab = controlledTab ?? internalTab;
   const setActiveTab = (next: WorkspaceTab) => {
     if (onTabChange) {
@@ -920,9 +925,10 @@ export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
         </div>
       </div>
 
-      {/* Main 6 Navigation Tabs */}
+      {/* Main Navigation Tabs */}
       <div className="no-print flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
+          { id: 'katalog' as const, label: 'Katalog Dokumen (11)', icon: FileText },
           { id: 'ringkasan' as const, label: 'Beranda Kepala Sekolah', icon: LayoutDashboard },
           { id: 'master' as const, label: '1. Profil & Pegawai', icon: Building2 },
           { id: 'rkas' as const, label: `2. Anggaran RKAS (${workspace.rkasItems.length})`, icon: FileSpreadsheet },
@@ -972,6 +978,19 @@ export const SiapBosWorkspace: React.FC<SiapBosWorkspaceProps> = ({
             Tutup
           </button>
         </div>
+      )}
+
+      {/* ==================== TAB KATALOG: 11 DOKUMEN RESMI SIAP BOS ==================== */}
+      {activeTab === 'katalog' && (
+        <SiapBosCatalogBuilder
+          workspace={workspace}
+          schoolSettings={schoolSettings}
+          kopSurat={kopSurat}
+          paperSize={paperSize}
+          onChangePaperSize={updatePaperSize}
+          isAdminMode={Boolean(isAdminMode)}
+          onNotice={onNotice}
+        />
       )}
 
       {/* ==================== TAB 0: BERANDA KEPALA SEKOLAH (ANTI-PUSING) ==================== */}

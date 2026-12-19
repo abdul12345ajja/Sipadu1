@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { downloadSchoolDocumentPdf, printSchoolDocument } from '../utils/schoolExport.ts';
+import { OperatorSamplePackView } from './OperatorSamplePackView.tsx';
 
 export type SampleDocKind = 'ksp' | 'modul' | 'jadwal' | 'siapbos' | 'operator';
 
@@ -124,9 +125,9 @@ export const SAMPLE_TABS: Array<{
   },
   {
     id: 'operator',
-    label: 'Sampel 3 · Buku Agenda & Surat Operator',
-    paperNote: 'F4 · Untuk Operator Sekolah (Auto-Sync)',
-    fileTitle: 'Sampel_Buku_Agenda_Surat_Operator_SIPADU',
+    label: 'Sampel 3 · 8+ Surat & Agenda Operator',
+    paperNote: 'F4 · Dispensasi, SKL, Pindah, Tugas, SPT TU & Undangan',
+    fileTitle: 'Sampel_Surat_Menyurat_Operator_SIPADU',
     icon: MailCheck,
   },
   {
@@ -151,18 +152,18 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
       <div className="space-y-6">
         {/* Lembar 1: Modul Ajar Pembelajaran Mendalam */}
         <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-4">
-          <div className="border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
+          <div className="print-avoid-break break-inside-avoid border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
             <OfficialPemdaCrestSvg />
             <div className="flex-1 text-center space-y-0.5">
               <p className="text-[11px] font-bold uppercase tracking-wide">
-                PEMERINTAH KABUPATEN SERDANG BEDAGAI · DINAS PENDIDIKAN
+                PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
               </p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SMP NEGERI 2 PERBAUNGAN
+                SD/MI PERCONTOHAN SIPADU
               </p>
               <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Lintas Sumatera KM 38, Perbaungan 20986 · NPSN: 10209384 ·
-                smpn2perbaungan@disdik.serdangbedagaikab.go.id
+                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000 ·
+                support@sipadu.my.id
               </p>
             </div>
             <OfficialSchoolCrestSvg />
@@ -443,20 +444,20 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-8 pt-6 text-center text-[11px] font-sans">
+          <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-8 pt-6 text-center text-[11px] font-sans">
             <div>
               <p>Mengetahui,</p>
-              <p>Kepala SMP Negeri 2 Perbaungan</p>
+              <p>Kepala SD/MI Percontohan SIPADU</p>
               <div className="h-12" />
-              <p className="font-bold underline">Drs. H. Ridwan Lubis, M.Pd.</p>
-              <p className="font-mono text-[10px]">NIP. 19690412 199412 1 002</p>
+              <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
+              <p className="font-mono text-[10px]">NIP. 19800101 200501 1 001</p>
             </div>
             <div>
-              <p>Perbaungan, 04 Maret 2026</p>
+              <p>Kota Pendidikan, 04 Maret 2026</p>
               <p>Guru Mata Pelajaran</p>
               <div className="h-12" />
-              <p className="font-bold underline">Rahmawati Siregar, S.Pd., Gr.</p>
-              <p className="font-mono text-[10px]">NIP. 19890614 201903 2 008</p>
+              <p className="font-bold underline">Nama Guru Penyusun, S.Pd.</p>
+              <p className="font-mono text-[10px]">NIP. 19900101 201501 2 001</p>
             </div>
           </div>
         </div>
@@ -469,17 +470,17 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
       <div className="space-y-6">
         {/* Lembar 1: Kuitansi Dinas BOSP & SPK */}
         <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
-          <div className="border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
+          <div className="print-avoid-break break-inside-avoid border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
             <OfficialPemdaCrestSvg />
             <div className="flex-1 text-center space-y-0.5">
               <p className="text-[11px] font-bold uppercase tracking-wide">
-                PEMERINTAH KABUPATEN SERDANG BEDAGAI · DINAS PENDIDIKAN
+                PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
               </p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD NEGERI NO. 101929 PERBAUNGAN
+                SD/MI PERCONTOHAN SIPADU
               </p>
               <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Kabupaten No. 14, Kec. Perbaungan 20986 · NPSN: 10209188 · Pengelola Dana BOSP
+                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000 · Pengelola Dana BOSP
                 Reguler
               </p>
             </div>
@@ -503,7 +504,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                 <tr>
                   <td className="py-1 w-36 font-semibold align-top">Sudah terima dari</td>
                   <td className="py-1 w-4 align-top">:</td>
-                  <td className="py-1">Bendahara Dana BOSP SD Negeri No. 101929 Perbaungan</td>
+                  <td className="py-1">Bendahara Dana BOSP SD/MI Percontohan SIPADU</td>
                 </tr>
                 <tr>
                   <td className="py-1 font-semibold align-top">Uang sejumlah</td>
@@ -517,7 +518,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                   <td className="py-1 align-top">:</td>
                   <td className="py-1">
                     Pengadaan Kertas HVS, Tinta Printer, dan Perlengkapan ATK Administrasi Sekolah
-                    Tahap I TA 2026 sesuai SPK No. 027/014/SDN-101929/II/2026
+                    Tahap I TA 2026 sesuai SPK No. 027/014/SD-SIPADU/II/2026
                   </td>
                 </tr>
               </tbody>
@@ -542,39 +543,39 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 pt-2 text-center text-[10px] font-sans">
+            <div className="print-avoid-break break-inside-avoid grid grid-cols-3 gap-4 pt-2 text-center text-[10px] font-sans">
               <div>
                 <p>Mengetahui / Setuju Dibayar,</p>
                 <p className="font-semibold">Kepala Sekolah</p>
                 <div className="h-9" />
-                <p className="font-bold underline">Abdul Patah Haris, S.Pd.I, Gr.</p>
-                <p className="font-mono text-[9.5px]">NIP. 19820711 201001 1 012</p>
+                <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
+                <p className="font-mono text-[9.5px]">NIP. 19800101 200501 1 001</p>
               </div>
               <div>
                 <p>Lunas Dibayar, 14 Feb 2026</p>
                 <p className="font-semibold">Bendahara BOSP</p>
                 <div className="h-9" />
-                <p className="font-bold underline">Rina Kartika, S.E.</p>
-                <p className="font-mono text-[9.5px]">NIP. 19900321 202012 2 007</p>
+                <p className="font-bold underline">Nama Bendahara BOS, S.E.</p>
+                <p className="font-mono text-[9.5px]">NIP. 19900101 201501 2 001</p>
               </div>
               <div>
                 <p>Yang Menerima,</p>
                 <p className="font-semibold">CV Mitra Aksara Edukasi</p>
                 <div className="h-9" />
                 <p className="font-bold underline">H. Hendra Wijaya</p>
-                <p className="text-[9.5px]">Direktur / NPWP: 71.402.881.3-125</p>
+                <p className="text-[9.5px]">Direktur / NPWP: 00.000.000.0-000</p>
               </div>
             </div>
           </div>
 
           {/* 2. Surat Pesanan / SPK */}
-          <div className="pt-4 border-t-2 border-dashed border-slate-300 space-y-2 font-sans text-[11px]">
+          <div className="print-avoid-break break-inside-avoid pt-4 border-t-2 border-dashed border-slate-300 space-y-2 font-sans text-[11px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
                 2. SURAT PESANAN / SURAT PERINTAH KERJA (SPK)
               </p>
               <span className="font-mono text-[10px] text-slate-700">
-                No. Surat (Auto-Sync Operator): 027/014/SDN-101929/II/2026
+                No. Surat (Auto-Sync Operator): 027/014/SD-SIPADU/II/2026
               </span>
             </div>
             <p>
@@ -633,10 +634,10 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
         </div>
 
         {/* Lembar 2: BAPB + BAST + Surat Tugas / SPPD */}
-        <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
+        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
           <div className="border-b-2 border-[#0B192C] pb-2 flex items-center justify-between font-sans text-xs">
             <span className="font-bold uppercase text-[#0B192C]">
-              MINI BUNDEL SPJ SIAPBOS — SD NEGERI NO. 101929 PERBAUNGAN
+              MINI BUNDEL SPJ SIAPBOS — SD/MI PERCONTOHAN SIPADU
             </span>
             <span className="font-mono text-[10px] text-slate-600">
               BAPB · BAST · ST/SPPD · Cek BKU
@@ -664,7 +665,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
               barang dalam kondisi baik kepada Pihak Kedua (Kepala Sekolah Penerima BOSP) untuk
               dimanfaatkan dalam kegiatan pembelajaran.
             </p>
-            <div className="grid grid-cols-2 gap-6 pt-2 text-center text-[10px]">
+            <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-6 pt-2 text-center text-[10px]">
               <div>
                 <p>Pihak Pertama (Yang Menyerahkan),</p>
                 <div className="h-8" />
@@ -674,19 +675,19 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
               <div>
                 <p>Pihak Kedua (Yang Menerima),</p>
                 <div className="h-8" />
-                <p className="font-bold underline">Abdul Patah Haris, S.Pd.I, Gr.</p>
-                <p className="font-mono">NIP. 19820711 201001 1 012</p>
+                <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
+                <p className="font-mono">NIP. 19800101 200501 1 001</p>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2 font-sans text-[11px] pt-3 border-t-2 border-dashed border-slate-300">
+          <div className="print-avoid-break break-inside-avoid space-y-2 font-sans text-[11px] pt-3 border-t-2 border-dashed border-slate-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
                 5. SURAT TUGAS &amp; SPPD (OTOMATIS MASUK REGISTER SURAT OPERATOR)
               </p>
               <span className="font-mono text-[10px] text-slate-700">
-                No. SPPD: 094/017/SDN-101929/II/2026
+                No. SPPD: 094/017/SD-SIPADU/II/2026
               </span>
             </div>
             <table className="w-full border-collapse border border-slate-800 text-[10.5px]">
@@ -734,238 +735,26 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
   }
 
   if (kind === 'operator') {
-    return (
-      <div className="space-y-6">
-        {/* Lembar 1: Buku Agenda Surat Masuk & Keluar Terintegrasi */}
-        <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
-          <div className="border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
-            <OfficialPemdaCrestSvg />
-            <div className="flex-1 text-center space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wide">
-                PEMERINTAH KABUPATEN SERDANG BEDAGAI · DINAS PENDIDIKAN
-              </p>
-              <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD NEGERI NO. 101929 PERBAUNGAN
-              </p>
-              <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Kabupaten No. 14, Kec. Perbaungan 20986 · NPSN: 10209188 · Buku Agenda Persuratan
-                Cloud
-              </p>
-            </div>
-            <OfficialSchoolCrestSvg />
-          </div>
-
-          <div className="text-center space-y-0.5">
-            <p className="font-bold uppercase text-sm text-[#0B192C]">
-              BUKU AGENDA SURAT MASUK &amp; SURAT KELUAR TERINTEGRASI
-            </p>
-            <p className="text-[11px] font-sans text-slate-600">
-              Periode Laporan: Triwulan I Tahun 2026 (Januari – Maret 2026) · Auto-Sync Nomor
-              SIAPBOS
-            </p>
-          </div>
-
-          <table className="w-full border-collapse border border-slate-800 text-[10.5px] font-sans">
-            <thead>
-              <tr className="bg-slate-100">
-                <th className="border border-slate-800 px-2 py-1.5 text-center w-9">No</th>
-                <th className="border border-slate-800 px-2 py-1.5 text-left w-20">Jenis</th>
-                <th className="border border-slate-800 px-2 py-1.5 text-left">
-                  Nomor &amp; Tanggal Surat
-                </th>
-                <th className="border border-slate-800 px-2 py-1.5 text-left">Asal / Tujuan</th>
-                <th className="border border-slate-800 px-2 py-1.5 text-left">
-                  Perihal &amp; Sumber Data
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">001</td>
-                <td className="border border-slate-800 px-2 py-1.5 font-semibold text-[#1D4ED8]">
-                  KELUAR
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5 font-mono tabular-nums">
-                  027/014/SDN-101929/II/2026
-                  <div className="text-[9.5px] text-slate-500">14 Feb 2026</div>
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5">CV Mitra Aksara Edukasi</td>
-                <td className="border border-slate-800 px-2 py-1.5">
-                  SPK Pengadaan Kertas HVS &amp; Tinta BOSP
-                  <div className="text-[9.5px] font-semibold text-[#059669]">
-                    Auto-Sync dari SIAPBOS
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">002</td>
-                <td className="border border-slate-800 px-2 py-1.5 font-semibold text-[#1D4ED8]">
-                  KELUAR
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5 font-mono tabular-nums">
-                  094/017/SDN-101929/II/2026
-                  <div className="text-[9.5px] text-slate-500">18 Feb 2026</div>
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5">Dinas Pendidikan Kab. Sergai</td>
-                <td className="border border-slate-800 px-2 py-1.5">
-                  Surat Tugas &amp; SPPD Verifikasi ARKAS/BOSP
-                  <div className="text-[9.5px] font-semibold text-[#059669]">
-                    Auto-Sync dari SIAPBOS
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">003</td>
-                <td className="border border-slate-800 px-2 py-1.5 font-semibold text-amber-800">
-                  MASUK
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5 font-mono tabular-nums">
-                  421.2/118/DISDIK/2026
-                  <div className="text-[9.5px] text-slate-500">21 Feb 2026</div>
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5">Bidang Pembinaan SD Dinas</td>
-                <td className="border border-slate-800 px-2 py-1.5">
-                  Edaran Persiapan ANBK &amp; Pemutakhiran Dapodik
-                  <div className="text-[9.5px] text-slate-600">Disposisi: Kepala Sekolah</div>
-                </td>
-              </tr>
-              <tr>
-                <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">004</td>
-                <td className="border border-slate-800 px-2 py-1.5 font-semibold text-[#1D4ED8]">
-                  KELUAR
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5 font-mono tabular-nums">
-                  421.2/018/SDN-101929/III/2026
-                  <div className="text-[9.5px] text-slate-500">03 Mar 2026</div>
-                </td>
-                <td className="border border-slate-800 px-2 py-1.5">Orang Tua / Wali Siswa</td>
-                <td className="border border-slate-800 px-2 py-1.5">
-                  Surat Keterangan Aktif Sekolah (Template Cepat)
-                  <div className="text-[9.5px] text-slate-600">Dicetak Operator · Terarsip</div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div className="grid grid-cols-2 gap-8 pt-4 text-center text-[11px] font-sans">
-            <div>
-              <p>Mengetahui,</p>
-              <p>Kepala SD Negeri No. 101929 Perbaungan</p>
-              <div className="h-10" />
-              <p className="font-bold underline">Abdul Patah Haris, S.Pd.I, Gr.</p>
-              <p className="font-mono text-[10px]">NIP. 19820711 201001 1 012</p>
-            </div>
-            <div>
-              <p>Perbaungan, 03 Maret 2026</p>
-              <p>Operator Administrasi Sekolah</p>
-              <div className="h-10" />
-              <p className="font-bold underline">Siti Rahmawati, S.Pd.</p>
-              <p className="font-mono text-[10px]">NUPTK. 4541768669130012</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Lembar 2: Surat Keterangan Aktif Sekolah Siap Cetak */}
-        <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
-          <div className="border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
-            <OfficialPemdaCrestSvg />
-            <div className="flex-1 text-center space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wide">
-                PEMERINTAH KABUPATEN SERDANG BEDAGAI · DINAS PENDIDIKAN
-              </p>
-              <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD NEGERI NO. 101929 PERBAUNGAN
-              </p>
-              <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Kabupaten No. 14, Kec. Perbaungan 20986 · NPSN: 10209188
-              </p>
-            </div>
-            <OfficialSchoolCrestSvg />
-          </div>
-
-          <div className="text-center space-y-0.5">
-            <p className="font-bold uppercase underline text-sm">
-              SURAT KETERANGAN AKTIF PESERTA DIDIK
-            </p>
-            <p className="font-mono text-xs">Nomor: 421.2/018/SDN-101929/III/2026</p>
-          </div>
-
-          <div className="space-y-3 text-justify font-sans text-[11.5px]">
-            <p>
-              Yang bertanda tangan di bawah ini Kepala SD Negeri No. 101929 Perbaungan Kabupaten
-              Serdang Bedagai, menerangkan dengan sesungguhnya bahwa:
-            </p>
-            <table className="w-full text-[11.5px]">
-              <tbody>
-                <tr>
-                  <td className="py-1 w-44 font-semibold">Nama Peserta Didik</td>
-                  <td className="py-1 w-4">:</td>
-                  <td className="py-1 font-semibold">Muhammad Fathan Al-Farizi</td>
-                </tr>
-                <tr>
-                  <td className="py-1 font-semibold">NIS / NISN</td>
-                  <td className="py-1">:</td>
-                  <td className="py-1 font-mono tabular-nums">1924 / 0138472910</td>
-                </tr>
-                <tr>
-                  <td className="py-1 font-semibold">Tempat, Tanggal Lahir</td>
-                  <td className="py-1">:</td>
-                  <td className="py-1">Serdang Bedagai, 12 Mei 2014</td>
-                </tr>
-                <tr>
-                  <td className="py-1 font-semibold">Kelas / Rombel</td>
-                  <td className="py-1">:</td>
-                  <td className="py-1">Kelas VI-A (Tahun Pelajaran 2025/2026)</td>
-                </tr>
-                <tr>
-                  <td className="py-1 font-semibold">Nama Orang Tua / Wali</td>
-                  <td className="py-1">:</td>
-                  <td className="py-1">Bapak Ahmad Fauzi Nasution</td>
-                </tr>
-                <tr>
-                  <td className="py-1 font-semibold">Keperluan Surat</td>
-                  <td className="py-1">:</td>
-                  <td className="py-1">Persyaratan Administrasi Beasiswa PIP &amp; BPJS</td>
-                </tr>
-              </tbody>
-            </table>
-            <p>
-              Adalah benar peserta didik aktif terdaftar pada Dapodik SD Negeri No. 101929
-              Perbaungan dan berkelakuan baik. Demikian surat keterangan ini diterbitkan untuk dapat
-              dipergunakan sebagaimana mestinya.
-            </p>
-          </div>
-
-          <div className="flex justify-end pt-4 text-[11px] font-sans">
-            <div className="w-64 text-center">
-              <p>Ditetapkan di Perbaungan, 03 Maret 2026</p>
-              <p className="font-semibold">Kepala SD Negeri No. 101929 Perbaungan</p>
-              <div className="h-12" />
-              <p className="font-bold underline">Abdul Patah Haris, S.Pd.I, Gr.</p>
-              <p className="font-mono text-[10px]">NIP. 19820711 201001 1 012</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <OperatorSamplePackView />;
   }
 
   if (kind === 'ksp') {
     return (
       <div className="space-y-6">
         {/* Lembar 1: Lembar Pengesahan Resmi 4 Pejabat */}
+        {/* Lembar 1: Cover & Lembar Pengesahan 4 Pihak */}
         <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
-          <div className="border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
+          <div className="print-avoid-break break-inside-avoid border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
             <OfficialPemdaCrestSvg />
             <div className="flex-1 text-center space-y-0.5">
               <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide">
-                PEMERINTAH KABUPATEN SERDANG BEDAGAI · DINAS PENDIDIKAN
+                PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
               </p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD NEGERI NO. 101929 PERBAUNGAN
+                SD/MI PERCONTOHAN SIPADU
               </p>
               <p className="text-[10px] sm:text-[11px] text-slate-600 font-sans">
-                Jl. Kabupaten No. 14, Kec. Perbaungan · NPSN: 10209188 · Terakreditasi A
+                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000 · Terakreditasi A
               </p>
             </div>
             <OfficialSchoolCrestSvg />
@@ -979,76 +768,137 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
               KURIKULUM SATUAN PENDIDIKAN (KSP) TAHUN PELAJARAN 2025/2026
             </p>
             <p className="text-[11px] font-sans text-slate-600">
-              SK Pemberlakuan No: 421.2/001/KSP/SDN-101929/VII/2025
+              SK Pemberlakuan No: 421.2/001/KSP/SD-SIPADU/VII/2025
             </p>
           </div>
 
           <p className="text-justify font-sans text-[11.5px]">
             Setelah memperhatikan pertimbangan Komite Sekolah, hasil evaluasi Rapor Pendidikan
             Tahun 2025, serta verifikasi Tim Pengembang Kurikulum bersama Pengawas Pembina, dengan
-            ini Kurikulum Satuan Pendidikan (KSP) SD Negeri No. 101929 Perbaungan ditetapkan berlaku
+            ini Kurikulum Satuan Pendidikan (KSP) SD/MI Percontohan SIPADU ditetapkan berlaku
             efektif mulai Tahun Pelajaran 2025/2026 mengacu Permendikbudristek No. 12 Tahun 2024 dan
             Kepka BSKAP No. 046/H/KR/2025.
           </p>
 
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 pt-3 text-[11px] font-sans">
+          <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-x-8 gap-y-6 pt-3 text-[11px] font-sans">
             <div>
               <p>Menyetujui,</p>
               <p>Ketua Komite Sekolah</p>
               <div className="h-11" />
-              <p className="font-bold underline">H. Zulkifli Saragih, S.H.</p>
-              <p className="text-[10px] text-slate-600">SK Komite No. 012/KM/2024</p>
+              <p className="font-bold underline">Nama Ketua Komite, S.H.</p>
+              <p className="text-[10px] text-slate-600">SK Komite No. 001/KM/2025</p>
             </div>
             <div>
-              <p>Ditetapkan di Perbaungan, 14 Juli 2025</p>
-              <p>Kepala SD Negeri No. 101929 Perbaungan</p>
+              <p>Ditetapkan di Kota Pendidikan, 14 Juli 2025</p>
+              <p>Kepala SD/MI Percontohan SIPADU</p>
               <div className="h-11" />
-              <p className="font-bold underline">Abdul Patah Haris, S.Pd.I, Gr.</p>
-              <p className="font-mono text-[10px]">NIP. 19820711 201001 1 012</p>
+              <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
+              <p className="font-mono text-[10px]">NIP. 19800101 200501 1 001</p>
             </div>
             <div>
               <p>Memverifikasi,</p>
-              <p>Pengawas Pembina SD Wilayah II</p>
+              <p>Pengawas Pembina</p>
               <div className="h-11" />
-              <p className="font-bold underline">Dra. Hj. Nurhayati, M.Pd.</p>
-              <p className="font-mono text-[10px]">NIP. 19680817 199303 2 005</p>
+              <p className="font-bold underline">Nama Pengawas Pembina, M.Pd.</p>
+              <p className="font-mono text-[10px]">NIP. 19700101 199501 2 001</p>
             </div>
             <div>
               <p>Mengesahkan,</p>
-              <p>Kepala Dinas Pendidikan Kab. Serdang Bedagai</p>
+              <p>Kepala Dinas Pendidikan / Kemenag</p>
               <div className="h-11" />
-              <p className="font-bold underline">Suwanto Nasution, S.Pd., M.Si.</p>
-              <p className="font-mono text-[10px]">NIP. 19671109 199203 1 004</p>
+              <p className="font-bold underline">Nama Kepala Dinas, M.Si.</p>
+              <p className="font-mono text-[10px]">NIP. 19680101 199301 1 001</p>
             </div>
           </div>
         </div>
 
-        {/* Lembar 2: Struktur BAB I–III & Pengorganisasian Pembelajaran */}
-        <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-4">
+        {/* Lembar 2: Daftar Isi (Terpisah Tegas) */}
+        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-4">
           <div className="text-center space-y-0.5 border-b border-slate-300 pb-2">
-            <p className="font-bold uppercase text-sm">BAB I – BAB III</p>
+            <p className="font-bold uppercase text-sm text-[#0B192C]">DAFTAR ISI</p>
+            <p className="font-sans text-[10.5px] text-slate-500">
+              Dokumen 1 Kurikulum Satuan Pendidikan (KSP) — SD/MI Percontohan SIPADU
+            </p>
+          </div>
+          <div className="space-y-1.5 text-[11.5px] font-sans print-avoid-break break-inside-avoid">
+            {[
+              ['Lembar Penetapan & Pengesahan 4 Pihak', 'i'],
+              ['Kata Pengantar & Daftar Isi', 'ii'],
+              ['BAB I. PENDAHULUAN & KARAKTERISTIK SATUAN PENDIDIKAN', '1'],
+              ['BAB II. VISI, MISI, DAN TUJUAN SEKOLAH/MADRASAH', '4'],
+              ['BAB III. PENGORGANISASIAN PEMBELAJARAN & STRUKTUR KURIKULUM', '6'],
+              ['BAB IV. KALENDER PENDIDIKAN & HARI EFEKTIF', '10'],
+              ['LAMPIRAN — SK TPK, Notulen, Daftar Hadir & Validasi', '14'],
+            ].map(([label, pg]) => (
+              <div key={label} className="flex items-end gap-2">
+                <span className={label.startsWith('BAB') || label.startsWith('LAMPIRAN') ? 'font-bold text-[#0B192C]' : ''}>{label}</span>
+                <span className="flex-1 border-b border-dotted border-slate-400 mb-1" />
+                <span className="font-mono text-[11px] font-semibold">{pg}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Lembar 3: BAB I (Halaman Baru Tersendiri) */}
+        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-4">
+          <div className="text-center space-y-0.5 border-b border-slate-300 pb-2">
+            <p className="font-bold uppercase text-sm text-[#0B192C]">BAB I</p>
             <p className="font-bold uppercase text-xs text-[#0B192C]">
-              KARAKTERISTIK, VISI-MISI, &amp; STRUKTUR KURIKULUM SATUAN PENDIDIKAN
+              PENDAHULUAN &amp; KARAKTERISTIK SATUAN PENDIDIKAN
             </p>
           </div>
-
-          <div className="space-y-2 text-justify font-sans text-[11.5px]">
-            <p className="font-bold text-[#0B192C]">
-              A. Analisis Konteks &amp; Capaian Rapor Pendidikan
-            </p>
+          <div className="print-avoid-break break-inside-avoid rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2 text-justify font-sans text-[11.5px]">
+            <p className="font-bold text-[#0B192C]">A. Analisis Konteks &amp; Capaian Rapor Pendidikan</p>
             <p>
-              SD Negeri No. 101929 Perbaungan memiliki 12 rombongan belajar dengan 318 peserta didik
-              dan 18 pendidik tersertifikasi/terlatih. Berdasarkan Rapor Pendidikan 2025, kemampuan{' '}
+              SD/MI Percontohan SIPADU (NPSN 00000000) menyelenggarakan 12 rombongan belajar dengan
+              318 peserta didik dan 18 pendidik terlatih. Berdasarkan Rapor Pendidikan 2025, capaian{' '}
               <strong>Literasi mencapai 89,4% (Baik)</strong> dan{' '}
-              <strong>Numerasi 85,2% (Baik)</strong>, dengan program penguatan pembiasaan membaca 15
-              menit dan praktik numerasi berbasis koperasi kelas.
-            </p>
-            <p className="font-bold text-[#0B192C] pt-1">
-              B. Pengorganisasian Pembelajaran Kelas IV (Fase B — 1 Tahun)
+              <strong>Numerasi 85,2% (Baik)</strong>, dengan fokus penguatan pembiasaan literasi
+              harian 15 menit dan numerasi kontekstual.
             </p>
           </div>
+        </div>
 
-          <table className="w-full border-collapse border border-slate-800 text-[10.5px] font-sans">
+        {/* Lembar 4: BAB II (Halaman Baru Tersendiri) */}
+        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-4">
+          <div className="text-center space-y-0.5 border-b border-slate-300 pb-2">
+            <p className="font-bold uppercase text-sm text-[#0B192C]">BAB II</p>
+            <p className="font-bold uppercase text-xs text-[#0B192C]">
+              VISI, MISI, DAN TUJUAN SATUAN PENDIDIKAN
+            </p>
+          </div>
+          <div className="print-avoid-break break-inside-avoid rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-justify font-sans text-[11.5px]">
+            <div>
+              <p className="font-bold text-[#0B192C]">A. Visi Sekolah / Madrasah</p>
+              <p className="italic mt-0.5">
+                &ldquo;Terwujudnya peserta didik yang berakhlak mulia, unggul dalam literasi-numerasi,
+                berwawasan digital, dan peduli lingkungan.&rdquo;
+              </p>
+            </div>
+            <div>
+              <p className="font-bold text-[#0B192C]">B. Misi Satuan Pendidikan</p>
+              <ol className="list-decimal pl-5 space-y-1 mt-0.5">
+                <li>Menumbuhkan pembiasaan karakter dan penguatan Profil Pelajar Pancasila.</li>
+                <li>Melaksanakan pembelajaran mendalam berdiferensiasi berbasis Rapor Pendidikan.</li>
+                <li>Mengintegrasikan teknologi pendidikan yang aman dan terukur.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        {/* Lembar 5: BAB III (Halaman Baru Tersendiri) */}
+        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-4">
+          <div className="text-center space-y-0.5 border-b border-slate-300 pb-2">
+            <p className="font-bold uppercase text-sm text-[#0B192C]">BAB III</p>
+            <p className="font-bold uppercase text-xs text-[#0B192C]">
+              PENGORGANISASIAN PEMBELAJARAN &amp; STRUKTUR KURIKULUM
+            </p>
+          </div>
+          <p className="font-bold text-[#0B192C] font-sans text-[11.5px]">
+            Struktur Alokasi Jam Pembelajaran Kelas IV (Fase B — 1 Tahun)
+          </p>
+
+          <table className="print-avoid-break break-inside-avoid w-full border-collapse border border-slate-800 text-[10.5px] font-sans">
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-800 px-2 py-1 text-center w-8">No</th>
@@ -1112,9 +962,9 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
           </table>
 
           <p className="text-[10.5px] font-sans text-slate-600">
-            Catatan: Dokumen lengkap yang diunduh mencakup Cover Resmi, Kata Pengantar, Daftar Isi,
-            BAB I–VII (termasuk Muatan Lokal, Bimbingan Konseling, Kriteria Kenaikan/Kelulusan),
-            serta 6 Lampiran SK TPK, Undangan, Notulen, Daftar Hadir &amp; Lembar Validasi Dinas.
+            Catatan: Setiap BAB (I–VII), Daftar Isi, dan 6 Lampiran SK TPK selalu dimulai di
+            halaman baru secara tegas (`break-before: page`) agar tidak menumpuk atau terpotong
+            saat dicetak A4/F4 Folio maupun diekspor ke PDF/DOCX.
           </p>
         </div>
       </div>
@@ -1124,17 +974,17 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
   // kind === 'jadwal'
   return (
     <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
-      <div className="border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
+      <div className="print-avoid-break break-inside-avoid border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
         <OfficialPemdaCrestSvg />
         <div className="flex-1 text-center space-y-0.5">
           <p className="text-[11px] font-bold uppercase tracking-wide">
-            PEMERINTAH KABUPATEN SERDANG BEDAGAI · DINAS PENDIDIKAN
+            PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
           </p>
           <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-            SMP NEGERI 2 PERBAUNGAN
+            SD/MI PERCONTOHAN SIPADU
           </p>
           <p className="text-[10px] text-slate-600 font-sans">
-            Jl. Lintas Sumatera KM 38, Perbaungan 20986 · NPSN: 10209384
+            Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000
           </p>
         </div>
         <OfficialSchoolCrestSvg />
@@ -1251,20 +1101,20 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
         </tbody>
       </table>
 
-      <div className="grid grid-cols-2 gap-8 pt-4 text-center text-[11px] font-sans">
+      <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-8 pt-4 text-center text-[11px] font-sans">
         <div>
           <p>Mengetahui,</p>
-          <p>Kepala SMP Negeri 2 Perbaungan</p>
+          <p>Kepala SD/MI Percontohan SIPADU</p>
           <div className="h-10" />
-          <p className="font-bold underline">Drs. H. Ridwan Lubis, M.Pd.</p>
-          <p className="font-mono text-[10px]">NIP. 19690412 199412 1 002</p>
+          <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
+          <p className="font-mono text-[10px]">NIP. 19800101 200501 1 001</p>
         </div>
         <div>
-          <p>Perbaungan, 05 Januari 2026</p>
+          <p>Kota Pendidikan, 05 Januari 2026</p>
           <p>Guru Bersangkutan</p>
           <div className="h-10" />
-          <p className="font-bold underline">Rahmawati Siregar, S.Pd., Gr.</p>
-          <p className="font-mono text-[10px]">NIP. 19890614 201903 2 008</p>
+          <p className="font-bold underline">Nama Guru Penyusun, S.Pd.</p>
+          <p className="font-mono text-[10px]">NIP. 19900101 201501 2 001</p>
         </div>
       </div>
     </div>
@@ -1427,8 +1277,9 @@ export const SampleDocumentPreviewModal: React.FC<SampleDocumentPreviewModalProp
         {/* Footer */}
         <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
           <p className="text-xs text-slate-600">
-            Seluruh identitas di atas otomatis terisi sesuai NPSN &amp; data sekolah Anda saat masuk
-            workspace.
+            Seluruh contoh memakai data simulasi (tanpa perlu isi data asli). Saat cocok dan Anda
+            mengisi data sendiri, data hanya dipakai untuk mencetak dokumen sekolah Anda dan tidak
+            dibagikan ke pihak lain.
           </p>
           <div className="flex items-center gap-2">
             <button

@@ -1013,7 +1013,10 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
             const showGlobalFooter = !isKospBook && isLastPage;
 
             return (
-              <div key={page.id} className="space-y-2">
+              <div
+                key={page.id}
+                className={`space-y-2 ${pageIndex > 0 ? 'doc-chapter-break print:break-before-page' : ''}`}
+              >
                 {pages.length > 1 && (
                   <div className="no-print max-w-[215mm] mx-auto flex items-center justify-between text-[11px] text-slate-500 px-1">
                     <span className="font-semibold text-[#0F294A]">{page.label}</span>
@@ -1024,7 +1027,7 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
                 )}
 
                 <div
-                  className={`a4-sheet doc-page-break ${
+                  className={`a4-sheet ${
                     isPrincipalDoc ? 'doc-naskah-dinas' : 'doc-body-font'
                   } ${paperSize === 'F4' ? 'paper-f4' : 'paper-a4'} space-y-5 text-slate-900`}
                 >

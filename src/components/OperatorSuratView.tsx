@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   CheckCircle2,
   Cloud,
   Download,
@@ -7,12 +8,15 @@ import {
   Eye,
   FileCheck,
   FileSpreadsheet,
+  FileText,
   Inbox,
   Landmark,
+  Lock,
   MailCheck,
   Paperclip,
   Plus,
   Printer,
+  RotateCcw,
   Search,
   Send,
   Sparkles,
@@ -28,13 +32,37 @@ import {
   type SuratSifat,
 } from '../../shared/siapbosTypes.ts';
 import { useSchoolContext } from '../context/SchoolContext.tsx';
+import {
+  buildLetterMasterContext,
+  getCatalogItemById,
+  LETTER_CATEGORIES,
+  OPERATOR_LETTER_CATALOG,
+  type LetterCategoryId,
+  type OperatorLetterCatalogItem,
+} from '../data/operatorLetterCatalog.ts';
 import { blankOr, formatIndonesianDate } from '../data/schoolTemplates.ts';
 import { exportBukuAgendaExcel } from '../utils/arkasImport.ts';
+import { downloadOperatorLetterDocx } from '../utils/operatorLetterExport.ts';
 import { downloadSchoolDocumentPdf, printSchoolDocument } from '../utils/schoolExport.ts';
 import {
   deleteSuratAgendaFromCloud,
   saveSuratAgendaToCloud,
 } from '../utils/siapbosClient.ts';
+import { OperatorLetterLiveSheet } from './OperatorLetterLiveSheet.tsx';
+import {
+  OperatorSamplePackView,
+  type OperatorSampleSubTab,
+} from './OperatorSamplePackView.tsx';
+
+const SAMPLE_SUBTAB_TO_CATALOG: Partial<Record<OperatorSampleSubTab, string>> = {
+  dispensasi: 'dispensasi_siswa',
+  skl: 'skl_lulus',
+  pindah: 'pindah_keluar',
+  tugas_guru: 'surat_tugas',
+  ket_sekolah: 'ket_aktif_siswa',
+  spt_tu: 'spt_tu',
+  undangan_rapor: 'undangan_rapat',
+};
 
 const BULAN_OPTIONS = [
   { value: 'ALL', label: 'Semua Bulan' },
@@ -50,69 +78,6 @@ const BULAN_OPTIONS = [
   { value: '10', label: 'Oktober' },
   { value: '11', label: 'November' },
   { value: '12', label: 'Desember' },
-];
-
-interface SuratKeluarQuickTemplate {
-  id: string;
-  label: string;
-  shortDesc: string;
-  kodeKlasifikasi: string;
-  sifatSurat: SuratSifat;
-  asalAtauTujuan: string;
-  perihal: string;
-  ringkasanIsi: string;
-  buildIsiSurat: (namaSekolah: string) => string;
-}
-
-const SURAT_KELUAR_TEMPLATES: SuratKeluarQuickTemplate[] = [
-  {
-    id: 'mutasi_siswa',
-    label: 'Surat Ket. Aktif / Pindah (Mutasi)',
-    shortDesc: 'Keterangan siswa aktif atau surat pindah mutasi Dapodik.',
-    kodeKlasifikasi: '422',
-    sifatSurat: 'Biasa',
-    asalAtauTujuan: 'Orang Tua / Wali Murid & Kepala Sekolah Tujuan',
-    perihal: 'Surat Keterangan Siswa Aktif / Pindah Sekolah (Mutasi)',
-    ringkasanIsi: 'Keterangan status aktif peserta didik / rekomendasi mutasi pindah sekolah.',
-    buildIsiSurat: (namaSekolah) =>
-      `Yang bertanda tangan di bawah ini Kepala ${namaSekolah} menerangkan dengan sesungguhnya bahwa:\n\nNama Peserta Didik : [Nama Lengkap Siswa]\nNIS / NISN            : [Nomor NIS / NISN]\nTempat, Tgl Lahir   : [Kota, Tanggal Lahir]\nKelas / Rombel      : [Kelas / Tingkat]\nNama Orang Tua/Wali : [Nama Orang Tua]\n\nAdalah benar peserta didik yang terdaftar aktif pada ${namaSekolah} Tahun Pelajaran berjalan dan mengajukan permohonan keterangan aktif / pindah sekolah (mutasi) ke [Nama Sekolah Tujuan] sesuai alasan: [Alasan Pindah / Keperluan].\n\nDemikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.`,
-  },
-  {
-    id: 'undangan_wali',
-    label: 'Undangan Rapat Wali Murid / Komite',
-    shortDesc: 'Rapat sosialisasi program sekolah, ARKAS, atau pembagian rapor.',
-    kodeKlasifikasi: '005',
-    sifatSurat: 'Penting',
-    asalAtauTujuan: 'Yth. Bapak/Ibu Orang Tua/Wali Murid & Pengurus Komite Sekolah',
-    perihal: 'Undangan Rapat Koordinasi Wali Murid & Komite Sekolah',
-    ringkasanIsi: 'Undangan rapat koordinasi program pendidikan dan komite sekolah.',
-    buildIsiSurat: (namaSekolah) =>
-      `Dengan hormat,\n\nDalam rangka peningkatan mutu layanan pendidikan serta penyampaian program kerja ${namaSekolah}, kami mengharap kehadiran Bapak/Ibu Orang Tua/Wali Murid dan Pengurus Komite Sekolah pada:\n\nHari / Tanggal : [Hari, Tanggal Rapat]\nWaktu          : Pukul [08.30 WIB] s.d. selesai\nTempat         : Aula / Ruang Pertemuan ${namaSekolah}\nAcara          : 1. Sosialisasi Program Kerja & Rencana Kegiatan Sekolah\n                 2. Koordinasi Pendampingan Belajar Peserta Didik\n                 3. Lain-lain\n\nMengingat pentingnya acara tersebut, dimohon kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kerja samanya kami ucapkan terima kasih.`,
-  },
-  {
-    id: 'permohonan_rekomendasi',
-    label: 'Surat Permohonan / Rekomendasi',
-    shortDesc: 'Permohonan bantuan, izin kegiatan, atau rekomendasi kedinasan.',
-    kodeKlasifikasi: '421',
-    sifatSurat: 'Penting',
-    asalAtauTujuan: 'Yth. Kepala Dinas Pendidikan / Instansi Terkait',
-    perihal: 'Permohonan Rekomendasi / Dukungan Pelaksanaan Kegiatan Sekolah',
-    ringkasanIsi: 'Permohonan rekomendasi dan dukungan pelaksanaan program satuan pendidikan.',
-    buildIsiSurat: (namaSekolah) =>
-      `Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya [Nama Program / Kegiatan] di lingkungan ${namaSekolah}, bersama ini kami mengajukan permohonan rekomendasi dan dukungan pelaksanaan kegiatan dimaksud guna kelancaran administrasi serta peningkatan mutu pembelajaran di satuan pendidikan kami.\n\nSebagai bahan pertimbangan, bersama surat ini kami lampirkan rincian rencana kegiatan dan data pendukung yang diperlukan.\n\nDemikian permohonan ini kami sampaikan. Atas perhatian, arahan, dan perkenan Bapak/Ibu, kami ucapkan terima kasih.`,
-  },
-  {
-    id: 'surat_tugas_umum',
-    label: 'Surat Tugas Umum Guru / Operator',
-    shortDesc: 'Penugasan dinas luar, operator Dapodik/ANBK, atau pelatihan.',
-    kodeKlasifikasi: '094',
-    sifatSurat: 'Penting',
-    asalAtauTujuan: 'Guru / Tenaga Kependidikan / Operator Sekolah',
-    perihal: 'Surat Tugas Pelaksanaan Kegiatan / Pendataan Sekolah',
-    ringkasanIsi: 'Penugasan resmi guru/operator mengikuti kegiatan atau pendataan kedinasan.',
-    buildIsiSurat: (namaSekolah) =>
-      `Dasar : Program Kerja ${namaSekolah} dan Surat Undangan / Edaran Instansi Terkait.\n\nMENUGASKAN KEPADA:\nNama        : [Nama Lengkap & Gelar Pegawai]\nNIP / NUPTK : [Nomor Induk Pegawai]\nJabatan     : [Guru / Operator Sekolah]\n\nUNTUK:\nMelaksanakan tugas [Nama Kegiatan / Bimtek / Koordinasi Dinas] pada tanggal [Tanggal Pelaksanaan] bertempat di [Lokasi / Instansi Tujuan], serta melaporkan hasil pelaksanaan tugas kepada Kepala Sekolah setelah kegiatan selesai.\n\nDemikian surat tugas ini diterbitkan untuk dilaksanakan dengan penuh tanggung jawab.`,
-  },
 ];
 
 interface OperatorSuratViewProps {
@@ -134,32 +99,54 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
   onOpenSiapbos,
   onNotice,
 }) => {
-  const { schoolSettings, kopSurat, paperSize, updatePaperSize } = useSchoolContext();
+  const { schoolSettings, kopSurat, masterTeachers, paperSize, updatePaperSize } =
+    useSchoolContext();
   const todayIso = new Date().toISOString().slice(0, 10);
   const currentYear = String(new Date().getFullYear());
+  const masterCtx = useMemo(() => buildLetterMasterContext(schoolSettings), [schoolSettings]);
 
-  const [activeTab, setActiveTab] = useState<'masuk' | 'keluar' | 'agenda'>('agenda');
+  // Default to the clear categorized Letter Catalog so buyers immediately see all available letters!
+  const [activeTab, setActiveTab] = useState<'katalog' | 'keluar' | 'masuk' | 'agenda' | 'contoh'>(
+    'katalog'
+  );
+  const [marginMode, setMarginMode] = useState<'normal' | 'narrow'>('narrow');
+  const [mobileBuilderPane, setMobileBuilderPane] = useState<'form' | 'preview'>('form');
+  const [sampleFocusTab, setSampleFocusTab] = useState<OperatorSampleSubTab>('dispensasi');
+
+  // Catalog search & category filter
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState<'ALL' | LetterCategoryId>('ALL');
+
+  // Active selected letter from catalog
+  const [selectedCatalogId, setSelectedCatalogId] = useState<string>('surat_tugas');
+  const activeCatalogItem = useMemo(
+    () => getCatalogItemById(selectedCatalogId) || OPERATOR_LETTER_CATALOG[0],
+    [selectedCatalogId]
+  );
+  const [dynamicValues, setDynamicValues] = useState<Record<string, string>>(
+    () => ({ ...OPERATOR_LETTER_CATALOG[0].sampleValues })
+  );
+  const [showManualBody, setShowManualBody] = useState(false);
+  const [manualBodyOverride, setManualBodyOverride] = useState<string | null>(null);
+
+  // Shared Form State (Header + Surat Masuk + Editing)
   const [editingId, setEditingId] = useState<string | null>(null);
-
-  // Shared Form State
-  const [kodeKlasifikasi, setKodeKlasifikasi] = useState('421');
+  const [kodeKlasifikasi, setKodeKlasifikasi] = useState(OPERATOR_LETTER_CATALOG[0].kodeKlasifikasi);
   const [nomorSurat, setNomorSurat] = useState('');
   const [tanggalSurat, setTanggalSurat] = useState(todayIso);
   const [tanggalAgenda, setTanggalAgenda] = useState(todayIso);
-  const [asalAtauTujuan, setAsalAtauTujuan] = useState('');
-  const [perihal, setPerihal] = useState('');
-  const [sifatSurat, setSifatSurat] = useState<SuratSifat>('Biasa');
-  const [disposisiAtauPenandatangan, setDisposisiAtauPenandatangan] = useState(
-    schoolSettings.namaKepalaSekolah || 'Kepala Sekolah'
-  );
+  const [asalAtauTujuan, setAsalAtauTujuan] = useState(OPERATOR_LETTER_CATALOG[0].tujuanDefault);
+  const [perihal, setPerihal] = useState(OPERATOR_LETTER_CATALOG[0].perihalDefault);
+  const [sifatSurat, setSifatSurat] = useState<SuratSifat>(OPERATOR_LETTER_CATALOG[0].sifatDefault);
+  const [lampiranNama, setLampiranNama] = useState(OPERATOR_LETTER_CATALOG[0].lampiranDefault);
   const [ringkasanIsi, setRingkasanIsi] = useState('');
-  const [isiSuratResmi, setIsiSuratResmi] = useState('');
-  const [lampiranNama, setLampiranNama] = useState('');
   const [arsipUrl, setArsipUrl] = useState('');
   const [saving, setSaving] = useState(false);
-  const [formFeedback, setFormFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
-    null
-  );
+  const [exportingDocx, setExportingDocx] = useState(false);
+  const [formFeedback, setFormFeedback] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Buku Agenda Filters
   const [filterJenis, setFilterJenis] = useState<'ALL' | SuratJenis>('ALL');
@@ -169,13 +156,14 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
   const [filterTahun, setFilterTahun] = useState<string>(currentYear);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Official Surat Keluar Modal Previewer
+  // Saved Letter Preview Modal
   const [previewEntry, setPreviewEntry] = useState<SuratAgendaEntry | null>(null);
 
+  const liveSheetRef = useRef<HTMLDivElement | null>(null);
+  const modalSheetRef = useRef<HTMLDivElement | null>(null);
   const agendaPrintRef = useRef<HTMLDivElement | null>(null);
   const agendaSheetRef = useRef<HTMLDivElement | null>(null);
   const arsipFileInputRef = useRef<HTMLInputElement | null>(null);
-  const letterPreviewRef = useRef<HTMLDivElement | null>(null);
 
   const availableYears = useMemo(() => {
     const yrs = new Set<string>([currentYear]);
@@ -187,8 +175,8 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     const yr = Number(tanggalSurat.slice(0, 4)) || Number(currentYear);
     return (
       suratAgenda
-        .filter((s) => s.jenisSurat === 'MASUK' && s.tahunSurat === yr)
-        .reduce((m, s) => Math.max(m, s.nomorAgenda), 0) + 1
+        .filter((s) => s.jenisSurat === 'MASUK' && Number(s.tahunSurat) === yr)
+        .reduce((max, s) => Math.max(max, s.nomorAgenda), 0) + 1
     );
   }, [currentYear, suratAgenda, tanggalSurat]);
 
@@ -196,99 +184,183 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     const yr = Number(tanggalSurat.slice(0, 4)) || Number(currentYear);
     return (
       suratAgenda
-        .filter((s) => s.jenisSurat === 'KELUAR' && s.tahunSurat === yr)
-        .reduce((m, s) => Math.max(m, s.nomorAgenda), 0) + 1
+        .filter((s) => s.jenisSurat === 'KELUAR' && Number(s.tahunSurat) === yr)
+        .reduce((max, s) => Math.max(max, s.nomorAgenda), 0) + 1
     );
   }, [currentYear, suratAgenda, tanggalSurat]);
 
-  const counts = useMemo(() => {
-    const masuk = suratAgenda.filter((s) => s.jenisSurat === 'MASUK').length;
-    const keluar = suratAgenda.filter((s) => s.jenisSurat === 'KELUAR').length;
-    const siapbosSynced = suratAgenda.filter((s) => s.sumberModul === 'SIAPBOS').length;
-    return { total: suratAgenda.length, masuk, keluar, siapbosSynced };
-  }, [suratAgenda]);
+  const generatedAutoNumber = useMemo(
+    () =>
+      buildOfficialLetterNumber({
+        kodeKlasifikasi,
+        nomorAgenda: nextAgendaNoKeluar,
+        kodeSingkatSekolah: kodeSingkatSurat || 'SKL',
+        tanggalSurat,
+      }),
+    [kodeKlasifikasi, kodeSingkatSurat, nextAgendaNoKeluar, tanggalSurat]
+  );
+
+  const effectiveIsiSurat = useMemo(() => {
+    if (manualBodyOverride !== null) return manualBodyOverride;
+    return activeCatalogItem.buildBody(dynamicValues, masterCtx);
+  }, [activeCatalogItem, dynamicValues, manualBodyOverride, masterCtx]);
+
+  const liveDraftEntry: SuratAgendaEntry = useMemo(
+    () => ({
+      id: editingId || 'DRAFT-LIVE',
+      schoolKey,
+      jenisSurat: 'KELUAR',
+      nomorAgenda: nextAgendaNoKeluar,
+      tahunSurat: Number(tanggalSurat.slice(0, 4)) || Number(currentYear),
+      kodeKlasifikasi,
+      nomorSurat: nomorSurat.trim() || generatedAutoNumber,
+      tanggalSurat,
+      tanggalAgenda,
+      asalAtauTujuan: asalAtauTujuan.trim() || activeCatalogItem.tujuanDefault,
+      perihal: perihal.trim() || activeCatalogItem.perihalDefault,
+      sifatSurat,
+      disposisiAtauPenandatangan: masterCtx.namaKepsek,
+      ringkasanIsi: ringkasanIsi.trim() || activeCatalogItem.shortDesc,
+      isiSuratResmi: effectiveIsiSurat,
+      lampiranNama: lampiranNama.trim() || undefined,
+      arsipUrl: arsipUrl.trim() || undefined,
+      sumberModul: 'OPERATOR',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }),
+    [
+      schoolKey,
+      activeCatalogItem,
+      arsipUrl,
+      asalAtauTujuan,
+      currentYear,
+      editingId,
+      effectiveIsiSurat,
+      generatedAutoNumber,
+      kodeKlasifikasi,
+      lampiranNama,
+      masterCtx.namaKepsek,
+      nextAgendaNoKeluar,
+      nomorSurat,
+      perihal,
+      ringkasanIsi,
+      sifatSurat,
+      tanggalAgenda,
+      tanggalSurat,
+    ]
+  );
+
+  const filteredCatalogByCategory = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return LETTER_CATEGORIES.filter((cat) => catalogCategory === 'ALL' || cat.id === catalogCategory)
+      .map((cat) => ({
+        category: cat,
+        items: OPERATOR_LETTER_CATALOG.filter((item) => {
+          if (item.category !== cat.id) return false;
+          if (!q) return true;
+          return (
+            item.title.toLowerCase().includes(q) ||
+            item.shortDesc.toLowerCase().includes(q) ||
+            item.perihalDefault.toLowerCase().includes(q) ||
+            item.kodeKlasifikasi.toLowerCase().includes(q)
+          );
+        }),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [catalogCategory, catalogSearch]);
 
   const filteredAgenda = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return [...suratAgenda]
-      .sort(
-        (a, b) =>
-          b.tanggalSurat.localeCompare(a.tanggalSurat) || b.nomorAgenda - a.nomorAgenda
-      )
-      .filter((s) => {
-        if (filterJenis !== 'ALL' && s.jenisSurat !== filterJenis) return false;
-        if (filterSumber !== 'ALL' && s.sumberModul !== filterSumber) return false;
-        if (filterKlasifikasi !== 'ALL' && s.kodeKlasifikasi !== filterKlasifikasi) return false;
-        if (filterTahun !== 'ALL' && String(s.tahunSurat) !== filterTahun) return false;
-        if (filterBulan !== 'ALL' && s.tanggalSurat.slice(5, 7) !== filterBulan) return false;
-        if (!q) return true;
-        return (
-          s.nomorSurat.toLowerCase().includes(q) ||
-          s.asalAtauTujuan.toLowerCase().includes(q) ||
-          s.perihal.toLowerCase().includes(q) ||
-          s.ringkasanIsi.toLowerCase().includes(q)
-        );
-      });
-  }, [filterBulan, filterJenis, filterKlasifikasi, filterSumber, filterTahun, searchQuery, suratAgenda]);
+    return suratAgenda.filter((item) => {
+      if (filterJenis !== 'ALL' && item.jenisSurat !== filterJenis) return false;
+      if (filterSumber !== 'ALL' && item.sumberModul !== filterSumber) return false;
+      if (filterKlasifikasi !== 'ALL' && item.kodeKlasifikasi !== filterKlasifikasi) return false;
+      if (filterTahun !== 'ALL' && String(item.tahunSurat) !== filterTahun) return false;
+      if (filterBulan !== 'ALL' && item.tanggalSurat.slice(5, 7) !== filterBulan) return false;
+      if (q) {
+        const hay = `${item.nomorSurat} ${item.perihal} ${item.asalAtauTujuan} ${item.ringkasanIsi}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [
+    filterBulan,
+    filterJenis,
+    filterKlasifikasi,
+    filterSumber,
+    filterTahun,
+    searchQuery,
+    suratAgenda,
+  ]);
 
-  const resetForm = () => {
+  const openCatalogLetter = (item: OperatorLetterCatalogItem, mode: 'sample' | 'blank') => {
     setEditingId(null);
-    setKodeKlasifikasi('421');
-    setNomorSurat('');
-    setTanggalSurat(todayIso);
-    setTanggalAgenda(todayIso);
-    setAsalAtauTujuan('');
-    setPerihal('');
-    setSifatSurat('Biasa');
-    setDisposisiAtauPenandatangan(schoolSettings.namaKepalaSekolah || 'Kepala Sekolah');
-    setRingkasanIsi('');
-    setIsiSuratResmi('');
-    setLampiranNama('');
-    setArsipUrl('');
+    setSelectedCatalogId(item.id);
+    setKodeKlasifikasi(item.kodeKlasifikasi);
+    setSifatSurat(item.sifatDefault);
+    setLampiranNama(item.lampiranDefault);
+    setPerihal(item.perihalDefault);
+    setAsalAtauTujuan(item.tujuanDefault);
+    setRingkasanIsi(item.shortDesc);
+    setNomorSurat(
+      buildOfficialLetterNumber({
+        kodeKlasifikasi: item.kodeKlasifikasi,
+        nomorAgenda: nextAgendaNoKeluar,
+        kodeSingkatSekolah: kodeSingkatSurat || 'SKL',
+        tanggalSurat,
+      })
+    );
+    setDynamicValues(mode === 'sample' ? { ...item.sampleValues } : {});
+    setManualBodyOverride(null);
+    setShowManualBody(false);
+    setFormFeedback(null);
+    setActiveTab('keluar');
+    setMobileBuilderPane(mode === 'sample' ? 'preview' : 'form');
   };
 
-  const handleGenerateAutoNumber = () => {
-    const nextNo = buildOfficialLetterNumber({
-      kodeKlasifikasi,
-      nomorAgenda: nextAgendaNoKeluar,
-      kodeSingkatSekolah: kodeSingkatSurat || 'SEK',
-      tanggalSurat,
-    });
-    setNomorSurat(nextNo);
+  const handleSelectTeacherFromMaster = (teacherId: string) => {
+    const teacher = masterTeachers.find((t) => t.id === teacherId);
+    if (!teacher) return;
+    setManualBodyOverride(null);
+    setDynamicValues((prev) => ({
+      ...prev,
+      namaPegawai: teacher.namaGuru || prev.namaPegawai || '',
+      nipPegawai: teacher.nikNip || prev.nipPegawai || '',
+      jabatanPegawai: teacher.mataPelajaran || prev.jabatanPegawai || 'Guru',
+      jabatan: teacher.mataPelajaran || prev.jabatan || 'Guru',
+    }));
   };
 
-  const handleApplyTemplate = (tpl: SuratKeluarQuickTemplate) => {
-    const namaSekolah = blankOr(schoolSettings.namaSekolah, 'Satuan Pendidikan');
-    setKodeKlasifikasi(tpl.kodeKlasifikasi);
-    setSifatSurat(tpl.sifatSurat);
-    setAsalAtauTujuan(tpl.asalAtauTujuan);
-    setPerihal(tpl.perihal);
-    setRingkasanIsi(tpl.ringkasanIsi);
-    setIsiSuratResmi(tpl.buildIsiSurat(namaSekolah));
-    if (!nomorSurat.trim()) {
-      setNomorSurat(
-        buildOfficialLetterNumber({
-          kodeKlasifikasi: tpl.kodeKlasifikasi,
-          nomorAgenda: nextAgendaNoKeluar,
-          kodeSingkatSekolah: kodeSingkatSurat || 'SEK',
-          tanggalSurat,
-        })
-      );
+  const handleEditEntry = (entry: SuratAgendaEntry) => {
+    setEditingId(entry.id);
+    setKodeKlasifikasi(entry.kodeKlasifikasi || '421');
+    setNomorSurat(entry.nomorSurat);
+    setTanggalSurat(entry.tanggalSurat);
+    setTanggalAgenda(entry.tanggalAgenda);
+    setAsalAtauTujuan(entry.asalAtauTujuan);
+    setPerihal(entry.perihal);
+    setSifatSurat(entry.sifatSurat);
+    setLampiranNama(entry.lampiranNama || '');
+    setRingkasanIsi(entry.ringkasanIsi || '');
+    setArsipUrl(entry.arsipUrl || '');
+    setFormFeedback(null);
+
+    if (entry.jenisSurat === 'KELUAR') {
+      setManualBodyOverride(entry.isiSuratResmi || entry.ringkasanIsi || '');
+      setShowManualBody(true);
+      setActiveTab('keluar');
+    } else {
+      setActiveTab('masuk');
     }
-    setFormFeedback({
-      tone: 'success',
-      text: `Template "${tpl.label}" diterapkan. Silakan sesuaikan data di dalam tanda [kurung] lalu simpan atau cetak.`,
-    });
   };
 
   const handleUploadArsipFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = '';
     if (!file) return;
-    if (file.size > 1_600_000) {
+    if (file.size > 1_500_000) {
       setFormFeedback({
         tone: 'error',
-        text: 'Ukuran file scan arsip maksimal 1,5 MB. Untuk file lebih besar, tempelkan tautan Google Drive pada kolom URL.',
+        text: 'Ukuran file scan maksimal 1,5 MB. Untuk file lebih besar, tempel tautan Google Drive.',
       });
       return;
     }
@@ -296,335 +368,889 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setArsipUrl(reader.result);
-        if (!lampiranNama.trim()) setLampiranNama(file.name);
-        setFormFeedback({
-          tone: 'success',
-          text: `Berkas scan "${file.name}" berhasil dilampirkan ke arsip surat.`,
-        });
+        setLampiranNama(file.name);
+        setFormFeedback({ tone: 'success', text: `Scan "${file.name}" berhasil dilampirkan.` });
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleOpenDraftPreview = () => {
-    const effectiveNo =
-      nomorSurat.trim() ||
-      buildOfficialLetterNumber({
-        kodeKlasifikasi,
-        nomorAgenda: nextAgendaNoKeluar,
-        kodeSingkatSekolah: kodeSingkatSurat || 'SEK',
-        tanggalSurat,
-      });
-    setPreviewEntry({
-      id: editingId || 'DRAFT-PREVIEW',
-      schoolKey,
-      jenisSurat: 'KELUAR',
-      tahunSurat: Number(tanggalSurat.slice(0, 4)) || Number(currentYear),
-      nomorAgenda: nextAgendaNoKeluar,
-      kodeKlasifikasi,
-      nomorSurat: effectiveNo,
-      tanggalSurat,
-      tanggalAgenda,
-      asalAtauTujuan: asalAtauTujuan.trim() || 'Pihak Terkait / Penerima Surat',
-      perihal: perihal.trim() || 'Surat Dinas Sekolah',
-      sifatSurat,
-      disposisiAtauPenandatangan: disposisiAtauPenandatangan.trim() || 'Kepala Sekolah',
-      ringkasanIsi: ringkasanIsi.trim(),
-      isiSuratResmi:
-        isiSuratResmi.trim() ||
-        ringkasanIsi.trim() ||
-        `Bersama surat ini kami sampaikan perihal: ${perihal.trim() || 'Informasi Kedinasan Sekolah'} untuk ditindaklanjuti sebagaimana mestinya.`,
-      sumberModul: 'OPERATOR',
-      lampiranNama: lampiranNama.trim(),
-      arsipUrl: arsipUrl.trim(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-  };
-
-  const handleSaveSurat = async (e: React.FormEvent, jenisSurat: SuratJenis) => {
-    e.preventDefault();
+  const handleSaveSurat = async (jenis: SuratJenis) => {
     if (!asalAtauTujuan.trim() || !perihal.trim()) {
       setFormFeedback({
         tone: 'error',
-        text: `${jenisSurat === 'MASUK' ? 'Asal Pengirim' : 'Tujuan Surat'} dan Perihal wajib diisi.`,
+        text: 'Lengkapi kolom Tujuan / Asal Surat dan Perihal terlebih dahulu.',
       });
       return;
     }
 
+    const finalNoSurat =
+      nomorSurat.trim() ||
+      (jenis === 'KELUAR' ? generatedAutoNumber : `AGD-M/${nextAgendaNoMasuk}/${currentYear}`);
+
     setSaving(true);
     setFormFeedback(null);
     try {
+      const existing = editingId ? suratAgenda.find((s) => s.id === editingId) : undefined;
       const result = await saveSuratAgendaToCloud(schoolKey, {
-        id: editingId ?? undefined,
-        jenisSurat,
+        id: editingId || undefined,
+        jenisSurat: jenis,
+        nomorAgenda:
+          existing?.nomorAgenda ??
+          (jenis === 'MASUK' ? nextAgendaNoMasuk : nextAgendaNoKeluar),
+        tahunSurat: Number(tanggalSurat.slice(0, 4)) || Number(currentYear),
         kodeKlasifikasi,
-        nomorSurat: nomorSurat.trim(),
+        nomorSurat: finalNoSurat,
         tanggalSurat,
         tanggalAgenda,
         asalAtauTujuan: asalAtauTujuan.trim(),
         perihal: perihal.trim(),
         sifatSurat,
-        disposisiAtauPenandatangan: disposisiAtauPenandatangan.trim(),
-        ringkasanIsi: ringkasanIsi.trim(),
-        isiSuratResmi: jenisSurat === 'KELUAR' ? isiSuratResmi.trim() : '',
-        lampiranNama: lampiranNama.trim(),
-        arsipUrl: arsipUrl.trim(),
-        sumberModul: 'OPERATOR',
+        disposisiAtauPenandatangan: masterCtx.namaKepsek,
+        ringkasanIsi: ringkasanIsi.trim() || (jenis === 'KELUAR' ? activeCatalogItem.shortDesc : ''),
+        isiSuratResmi: jenis === 'KELUAR' ? effectiveIsiSurat : undefined,
+        lampiranNama: lampiranNama.trim() || undefined,
+        arsipUrl: arsipUrl.trim() || undefined,
+        sumberModul: existing?.sumberModul || 'OPERATOR',
       });
+
       onAgendaUpdated(result.suratAgenda, result.synced);
-      resetForm();
-      setFormFeedback({
-        tone: 'success',
-        text: `Surat ${jenisSurat === 'MASUK' ? 'Masuk' : 'Keluar'} No. Agenda ${String(
-          result.entry.nomorAgenda
-        ).padStart(3, '0')} (${result.entry.nomorSurat}) tersimpan & otomatis masuk Buku Agenda.`,
-      });
-      setActiveTab('agenda');
+      const msg = editingId
+        ? `Perubahan surat "${finalNoSurat}" berhasil disimpan ke Buku Agenda.`
+        : `Surat ${jenis === 'MASUK' ? 'Masuk' : 'Keluar'} "${finalNoSurat}" berhasil disimpan ke Buku Agenda${result.synced ? ' Cloud' : ' lokal'}.`;
+      setFormFeedback({ tone: 'success', text: msg });
+      onNotice?.(msg);
+      setEditingId(null);
     } catch (err) {
       setFormFeedback({
         tone: 'error',
-        text: err instanceof Error ? err.message : 'Gagal menyimpan surat ke Buku Agenda.',
+        text: err instanceof Error ? err.message : 'Gagal menyimpan surat ke agenda.',
       });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleEditEntry = (entry: SuratAgendaEntry) => {
-    setEditingId(entry.id);
-    setKodeKlasifikasi(entry.kodeKlasifikasi);
-    setNomorSurat(entry.nomorSurat);
-    setTanggalSurat(entry.tanggalSurat);
-    setTanggalAgenda(entry.tanggalAgenda);
-    setAsalAtauTujuan(entry.asalAtauTujuan);
-    setPerihal(entry.perihal);
-    setSifatSurat(entry.sifatSurat);
-    setDisposisiAtauPenandatangan(entry.disposisiAtauPenandatangan);
-    setRingkasanIsi(entry.ringkasanIsi);
-    setIsiSuratResmi(entry.isiSuratResmi || '');
-    setLampiranNama(entry.lampiranNama || '');
-    setArsipUrl(entry.arsipUrl || '');
-    setFormFeedback(null);
-    setActiveTab(entry.jenisSurat === 'MASUK' ? 'masuk' : 'keluar');
+  const handleDeleteSurat = async (id: string) => {
+    try {
+      const result = await deleteSuratAgendaFromCloud(schoolKey, id);
+      onAgendaUpdated(result.suratAgenda, result.synced);
+      onNotice?.('Catatan surat dihapus dari Buku Agenda.');
+    } catch (err) {
+      onNotice?.(err instanceof Error ? err.message : 'Gagal menghapus catatan surat.');
+    }
   };
 
-  const handleDeleteEntry = async (id: string) => {
-    const res = await deleteSuratAgendaFromCloud(schoolKey, id);
-    onAgendaUpdated(res.suratAgenda, res.synced);
-    onNotice?.('Catatan surat telah dihapus dari Buku Agenda.');
+  const handleDownloadWord = async (entry: SuratAgendaEntry) => {
+    setExportingDocx(true);
+    try {
+      await downloadOperatorLetterDocx({
+        entry,
+        schoolSettings,
+        kopSurat,
+        paperSize,
+        marginMode,
+      });
+      onNotice?.(`Berhasil mengunduh surat format Word (.docx) ukuran ${paperSize}.`);
+    } catch (err) {
+      onNotice?.(err instanceof Error ? err.message : 'Gagal mengekspor Word (.docx).');
+    } finally {
+      setExportingDocx(false);
+    }
   };
 
   const selectedMonthLabel =
     BULAN_OPTIONS.find((b) => b.value === filterBulan)?.label || 'Semua Bulan';
 
+  const stats = useMemo(() => {
+    const masuk = suratAgenda.filter((s) => s.jenisSurat === 'MASUK').length;
+    const keluar = suratAgenda.filter((s) => s.jenisSurat === 'KELUAR').length;
+    const siapbos = suratAgenda.filter((s) => s.sumberModul === 'SIAPBOS').length;
+    return { total: suratAgenda.length, masuk, keluar, siapbos };
+  }, [suratAgenda]);
+
   return (
-    <section className="space-y-5">
-      {/* Header & Cloud Sync Banner */}
-      <div className="no-print bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div className="space-y-5">
+      {/* Header Banner */}
+      <div className="no-print bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <MailCheck className="w-5 h-5 text-[#0F294A]" />
-            <h2 className="text-lg font-bold text-[#0F294A]">
-              Administrasi Surat Masuk, Surat Keluar &amp; Buku Agenda Sekolah
-            </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded bg-[#0F294A] text-white">
+              <MailCheck className="w-3.5 h-3.5 text-amber-300" />
+              Modul Surat-Menyurat Resmi
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${
+                cloudSynced
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              <Cloud className="w-3 h-3" />
+              {cloudSynced ? 'Cloud Online Terhubung' : 'Mode Offline Lokal'}
+            </span>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Setiap surat yang diinput otomatis tersinkronisasi ke Buku Agenda. Surat dinas dari modul{' '}
-            <strong>SIAPBOS (Surat Tugas, SPPD, SPK, Pengantar SPJ)</strong> juga otomatis masuk ke
-            register <strong>Surat Keluar</strong> tanpa input ganda.
+          <h2 className="text-lg sm:text-xl font-bold text-[#0F294A]">
+            Katalog Surat Resmi, Formulir Dinamis &amp; Buku Agenda
+          </h2>
+          <p className="text-xs text-slate-600">
+            Pilih jenis surat sesuai kebutuhan, lihat contoh jadinya langsung, isi data seperlunya,
+            lalu cetak rapi 1 halaman penuh ({paperSize} / Margin{' '}
+            {marginMode === 'narrow' ? 'Sempit' : 'Normal'}) atau unduh Word (.docx) &amp; PDF.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold ${
-              cloudSynced
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : 'bg-slate-50 border-slate-200 text-slate-700'
-            }`}
-          >
-            <Cloud className="w-3.5 h-3.5" />
-            <span>{cloudSynced ? 'Tersinkronisasi Online' : 'Tersimpan Otomatis'}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
+              <p className="text-[10px] font-medium text-slate-500">Katalog</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-[#0F294A]">
+                {OPERATOR_LETTER_CATALOG.length}
+              </p>
+            </div>
+            <div className="px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg">
+              <p className="text-[10px] font-medium text-emerald-700">Masuk</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-emerald-900">
+                {stats.masuk}
+              </p>
+            </div>
+            <div className="px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-[10px] font-medium text-blue-700">Keluar</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-blue-900">
+                {stats.keluar}
+              </p>
+            </div>
           </div>
+
           {onOpenSiapbos && (
             <button
               type="button"
               onClick={onOpenSiapbos}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0F294A] text-white hover:bg-[#173B69] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-amber-100 text-[#0F294A] border border-amber-300 hover:bg-amber-200 rounded-lg transition-colors"
             >
-              <Landmark className="w-3.5 h-3.5 text-amber-300" />
-              <span>Pindah ke Ruang SIAPBOS</span>
+              <Landmark className="w-3.5 h-3.5" />
+              <span>Buka SIAPBOS</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="no-print grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1">
-          <span className="text-xs font-medium text-slate-500">Total Buku Agenda</span>
-          <p className="text-2xl font-bold text-[#0F294A] font-mono tabular-nums">{counts.total}</p>
-          <p className="text-[11px] text-slate-500">Arsip surat aktif</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1">
-          <span className="text-xs font-medium text-slate-500">Surat Masuk</span>
-          <p className="text-2xl font-bold text-sky-700 font-mono tabular-nums">{counts.masuk}</p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums">
-            No. Agenda Berikutnya: {String(nextAgendaNoMasuk).padStart(3, '0')}
-          </p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1">
-          <span className="text-xs font-medium text-slate-500">Surat Keluar</span>
-          <p className="text-2xl font-bold text-emerald-700 font-mono tabular-nums">
-            {counts.keluar}
-          </p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums">
-            No. Agenda Berikutnya: {String(nextAgendaNoKeluar).padStart(3, '0')}
-          </p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1">
-          <span className="text-xs font-medium text-slate-500">Auto-Sync SIAPBOS</span>
-          <p className="text-2xl font-bold text-amber-700 font-mono tabular-nums">
-            {counts.siapbosSynced}
-          </p>
-          <p className="text-[11px] text-slate-500">ST, SPPD, SPK &amp; Pengantar SPJ</p>
-        </div>
-      </div>
-
       {/* Navigation Tabs */}
-      <div className="no-print flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="no-print flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
-          onClick={() => {
-            setActiveTab('agenda');
-            setFormFeedback(null);
-          }}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
-            activeTab === 'agenda'
+          onClick={() => setActiveTab('katalog')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === 'katalog'
               ? 'bg-[#0F294A] text-white'
-              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <FileSpreadsheet className="w-3.5 h-3.5" />
-          <span>Buku Agenda &amp; Laporan ({suratAgenda.length})</span>
+          <FileText className="w-3.5 h-3.5" />
+          <span>1. Katalog Jenis Surat ({OPERATOR_LETTER_CATALOG.length})</span>
         </button>
+
         <button
           type="button"
-          onClick={() => {
-            resetForm();
-            setActiveTab('masuk');
-            setFormFeedback(null);
-          }}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
-            activeTab === 'masuk'
-              ? 'bg-sky-700 text-white'
-              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <Inbox className="w-3.5 h-3.5" />
-          <span>Input Surat Masuk</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            resetForm();
-            setActiveTab('keluar');
-            setFormFeedback(null);
-          }}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          onClick={() => setActiveTab('keluar')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
             activeTab === 'keluar'
-              ? 'bg-emerald-700 text-white'
-              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              ? 'bg-[#0F294A] text-white'
+              : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
           }`}
         >
           <Send className="w-3.5 h-3.5" />
-          <span>Input Surat Keluar</span>
+          <span>2. Buat Surat Keluar</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('agenda')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === 'agenda'
+              ? 'bg-[#0F294A] text-white'
+              : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <FileCheck className="w-3.5 h-3.5" />
+          <span>Buku Agenda ({stats.total})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditingId(null);
+            setFormFeedback(null);
+            setActiveTab('masuk');
+          }}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === 'masuk'
+              ? 'bg-[#0F294A] text-white'
+              : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Inbox className="w-3.5 h-3.5" />
+          <span>Catat Surat Masuk</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('contoh')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === 'contoh'
+              ? 'bg-emerald-700 text-white'
+              : 'bg-emerald-50 border border-emerald-200 text-emerald-900 hover:bg-emerald-100'
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>Bundel Contoh (9 Lembar)</span>
         </button>
       </div>
 
-      {formFeedback && (
-        <div
-          className={`no-print rounded-xl px-4 py-3 text-xs border flex items-center gap-2 ${
-            formFeedback.tone === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : 'bg-red-50 border-red-200 text-red-900'
-          }`}
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{formFeedback.text}</span>
+      {/* ==================== TAB 1: KATALOG JENIS SURAT (4 KATEGORI) ==================== */}
+      {activeTab === 'katalog' && (
+        <div className="space-y-5">
+          {/* Search & Category Filter */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Cari jenis surat (mis. SKL, pindah, tugas, undangan, SK...)"
+                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20"
+                />
+              </div>
+              <p className="text-[11px] text-slate-600 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span>
+                  Data Kop Sekolah, NPSN &amp; Kepala Sekolah otomatis diambil &amp; terkunci dari
+                  pengaturan master.
+                </span>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCatalogCategory('ALL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  catalogCategory === 'ALL'
+                    ? 'bg-[#0F294A] text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                Semua Kategori ({OPERATOR_LETTER_CATALOG.length})
+              </button>
+              {LETTER_CATEGORIES.map((cat) => {
+                const count = OPERATOR_LETTER_CATALOG.filter((i) => i.category === cat.id).length;
+                const active = catalogCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCatalogCategory(cat.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#0F294A] text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {cat.shortTitle} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Categorized Letter Cards */}
+          {filteredCatalogByCategory.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
+              <p className="text-sm font-semibold text-slate-700">
+                Tidak ada jenis surat yang cocok dengan pencarian &ldquo;{catalogSearch}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatalogSearch('');
+                  setCatalogCategory('ALL');
+                }}
+                className="text-xs font-semibold text-[#2563EB] hover:underline"
+              >
+                Reset Pencarian
+              </button>
+            </div>
+          ) : (
+            filteredCatalogByCategory.map(({ category, items }) => (
+              <section key={category.id} className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1 border-b border-slate-200 pb-2">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-[#0F294A]">
+                      {category.title}
+                    </h3>
+                    <p className="text-xs text-slate-600">{category.description}</p>
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {items.length} jenis surat tersedia
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {items.map((item) => (
+                    <article
+                      key={item.id}
+                      className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-[#0F294A]/50 hover:shadow-sm transition-all"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${category.accentBg} ${category.accentText} ${category.accentBorder}`}
+                          >
+                            Kode {item.kodeKlasifikasi}
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-500">
+                            {item.layoutKind === 'centered_title' ? 'Judul Tengah' : 'Format Memo'}
+                            {item.hasPasfoto3x4 ? ' · Foto 3×4' : ''}
+                          </span>
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                          {item.title}
+                        </h4>
+                        <p className="text-xs text-slate-600 leading-relaxed">{item.shortDesc}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => openCatalogLetter(item, 'sample')}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Lihat Contoh</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openCatalogLetter(item, 'blank')}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Buat Surat →</span>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))
+          )}
         </div>
       )}
 
-      {/* FORM SURAT MASUK / KELUAR */}
-      {(activeTab === 'masuk' || activeTab === 'keluar') && (
-        <form
-          onSubmit={(e) => void handleSaveSurat(e, activeTab === 'masuk' ? 'MASUK' : 'KELUAR')}
-          className="no-print bg-white border border-slate-200 rounded-xl p-6 space-y-5"
-        >
-          {/* Quick Templates for Surat Keluar */}
-          {activeTab === 'keluar' && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 text-[#0F294A]" />
-                  <h4 className="text-xs font-bold text-[#0F294A]">
-                    Buat Surat dari Template Resmi (1-Klik Isi Redaksi)
-                  </h4>
-                </div>
-                <span className="text-[11px] text-slate-500">
-                  Pilih format baku untuk mengisi kode klasifikasi &amp; redaksi surat otomatis
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {SURAT_KELUAR_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => handleApplyTemplate(tpl)}
-                    className="text-left p-3 rounded-lg bg-white border border-slate-200 hover:border-[#0F294A] hover:bg-slate-50 transition-colors space-y-1"
-                  >
-                    <p className="text-xs font-bold text-[#0F294A]">{tpl.label}</p>
-                    <p className="text-[11px] text-slate-500 leading-snug">{tpl.shortDesc}</p>
-                  </button>
-                ))}
+      {/* ==================== TAB 2: FORMULIR DINAMIS + PRATINJAU LANGSUNG ==================== */}
+      {activeTab === 'keluar' && (
+        <div className="space-y-4">
+          {/* Active letter toolbar */}
+          <div className="no-print bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('katalog')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Ganti Jenis Surat</span>
+              </button>
+              <div>
+                <p className="text-xs font-bold text-[#0F294A]">{activeCatalogItem.title}</p>
+                <p className="text-[11px] text-slate-500">
+                  Isi kolom di kiri — pratinjau resmi di kanan berubah otomatis secara langsung.
+                </p>
               </div>
             </div>
-          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDynamicValues({ ...activeCatalogItem.sampleValues });
+                  setManualBodyOverride(null);
+                  setShowManualBody(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Isi Contoh Simulasi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDynamicValues({});
+                  setManualBodyOverride(null);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Kosongkan</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile pane toggle */}
+          <div className="no-print flex lg:hidden rounded-lg border border-slate-200 bg-white p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setMobileBuilderPane('form')}
+              className={`flex-1 py-2 text-xs font-semibold rounded-md ${
+                mobileBuilderPane === 'form' ? 'bg-[#0F294A] text-white' : 'text-slate-700'
+              }`}
+            >
+              Isi Formulir Surat
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileBuilderPane('preview')}
+              className={`flex-1 py-2 text-xs font-semibold rounded-md ${
+                mobileBuilderPane === 'preview' ? 'bg-[#0F294A] text-white' : 'text-slate-700'
+              }`}
+            >
+              Lihat Pratinjau ({paperSize})
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* LEFT: DYNAMIC FORM */}
+            <div
+              className={`no-print lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4 ${
+                mobileBuilderPane === 'preview' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {formFeedback && (
+                <div
+                  className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-2 border ${
+                    formFeedback.tone === 'success'
+                      ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                      : 'bg-rose-50 text-rose-900 border-rose-200'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{formFeedback.text}</span>
+                </div>
+              )}
+
+              {/* Locked Master School Info */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0F294A]">
+                    <Lock className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Identitas Master (Terkunci Otomatis)</span>
+                  </span>
+                  <span className="text-[10px] text-slate-500">Hanya ubah via Admin</span>
+                </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                  <div className="col-span-2">
+                    <span className="text-slate-500">Sekolah/Madrasah: </span>
+                    <strong className="text-slate-900">{masterCtx.namaSekolah}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">NPSN: </span>
+                    <strong className="font-mono text-slate-900">{masterCtx.npsn}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">NIP Kepsek: </span>
+                    <strong className="font-mono text-slate-900">{masterCtx.nipKepsek}</strong>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-500">Kepala Sekolah: </span>
+                    <strong className="text-slate-900">{masterCtx.namaKepsek}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Optional Teacher Picker from Master */}
+              {activeCatalogItem.usesTeacherPicker && masterTeachers.length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Pilih Cepat Guru dari Data Master (Opsional)
+                  </label>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => handleSelectTeacherFromMaster(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="">-- Pilih guru untuk isi Nama &amp; NIP otomatis --</option>
+                    {masterTeachers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.namaGuru} {t.nikNip ? `(${t.nikNip})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Standard Header Fields */}
+              <div className="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nomor Surat Resmi
+                  </label>
+                  <input
+                    type="text"
+                    value={nomorSurat}
+                    onChange={(e) => setNomorSurat(e.target.value)}
+                    placeholder={generatedAutoNumber}
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Tanggal Surat
+                  </label>
+                  <input
+                    type="date"
+                    value={tanggalSurat}
+                    onChange={(e) => setTanggalSurat(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Sifat</label>
+                  <select
+                    value={sifatSurat}
+                    onChange={(e) => setSifatSurat(e.target.value as SuratSifat)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="Biasa">Biasa</option>
+                    <option value="Penting">Penting</option>
+                    <option value="Segera">Segera</option>
+                    <option value="Rahasia">Rahasia</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Lampiran
+                  </label>
+                  <input
+                    type="text"
+                    value={lampiranNama}
+                    onChange={(e) => setLampiranNama(e.target.value)}
+                    placeholder="-"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Kode Klasifikasi
+                  </label>
+                  <select
+                    value={kodeKlasifikasi}
+                    onChange={(e) => setKodeKlasifikasi(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                  >
+                    {SURAT_KLASIFIKASI_OPTIONS.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Tujuan / Penerima Surat
+                  </label>
+                  <input
+                    type="text"
+                    value={asalAtauTujuan}
+                    onChange={(e) => setAsalAtauTujuan(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Perihal / Hal
+                  </label>
+                  <input
+                    type="text"
+                    value={perihal}
+                    onChange={(e) => setPerihal(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Specific Fields for Selected Letter Type */}
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200">
+                <p className="col-span-2 text-xs font-bold text-[#0F294A]">
+                  Detail Khusus: {activeCatalogItem.title}
+                </p>
+                {activeCatalogItem.fields.map((field) => (
+                  <div
+                    key={field.key}
+                    className={field.colSpan === 2 ? 'col-span-2' : 'col-span-2 sm:col-span-1'}
+                  >
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {field.label}
+                    </label>
+                    {field.type === 'textarea' ? (
+                      <textarea
+                        rows={field.rows || 2}
+                        value={dynamicValues[field.key] ?? ''}
+                        onChange={(e) => {
+                          setManualBodyOverride(null);
+                          setDynamicValues((prev) => ({ ...prev, [field.key]: e.target.value }));
+                        }}
+                        placeholder={field.placeholder}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+                      />
+                    ) : field.type === 'select' ? (
+                      <select
+                        value={dynamicValues[field.key] ?? field.options?.[0] ?? ''}
+                        onChange={(e) => {
+                          setManualBodyOverride(null);
+                          setDynamicValues((prev) => ({ ...prev, [field.key]: e.target.value }));
+                        }}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                      >
+                        {(field.options || []).map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type={field.type === 'date' ? 'date' : 'text'}
+                        value={dynamicValues[field.key] ?? ''}
+                        onChange={(e) => {
+                          setManualBodyOverride(null);
+                          setDynamicValues((prev) => ({ ...prev, [field.key]: e.target.value }));
+                        }}
+                        placeholder={field.placeholder}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+                      />
+                    )}
+                    {field.helper && (
+                      <p className="mt-0.5 text-[10px] text-slate-500">{field.helper}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Optional Collapsible Manual Redaksi Override */}
+              <div className="pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowManualBody((v) => !v)}
+                  className="text-xs font-semibold text-slate-600 hover:text-[#0F294A] hover:underline"
+                >
+                  {showManualBody
+                    ? '▾ Sembunyikan Edit Redaksi Manual'
+                    : '▸ Ubah Redaksi Manual (Opsional / Lanjutan)'}
+                </button>
+                {showManualBody && (
+                  <div className="mt-2 space-y-1.5">
+                    <textarea
+                      rows={8}
+                      value={effectiveIsiSurat}
+                      onChange={(e) => setManualBodyOverride(e.target.value)}
+                      className="w-full px-3 py-2 text-[11px] font-mono border border-slate-300 rounded-lg leading-relaxed"
+                    />
+                    {manualBodyOverride !== null && (
+                      <button
+                        type="button"
+                        onClick={() => setManualBodyOverride(null)}
+                        className="text-[11px] font-semibold text-blue-700 hover:underline"
+                      >
+                        Kembalikan sinkronisasi otomatis ke formulir di atas
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Save to Cloud */}
+              <div className="pt-3 border-t border-slate-200 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSaveSurat('KELUAR')}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-[#0F294A] hover:bg-[#173B69] rounded-lg disabled:opacity-60"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Menyimpan...' : 'Simpan ke Buku Agenda Cloud'}</span>
+                </button>
+              </div>
+              <p className="text-[10.5px] text-slate-500">
+                Data hanya dipakai untuk mencetak surat sekolah Anda &amp; tersimpan aman di akun
+                Anda — tidak dibagikan ke pihak lain.
+              </p>
+            </div>
+
+            {/* RIGHT: STICKY LIVE OFFICIAL PREVIEW + PENGATURAN PRINT */}
+            <div
+              className={`lg:col-span-7 space-y-3 lg:sticky lg:top-20 ${
+                mobileBuilderPane === 'form' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {/* Pengaturan Print Bar */}
+              <div className="no-print bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-[#0F294A]">Pengaturan Print:</span>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => updatePaperSize('A4')}
+                      className={`px-2.5 py-1 rounded-md font-semibold ${
+                        paperSize === 'A4'
+                          ? 'bg-[#0F294A] text-white'
+                          : 'text-slate-700 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      A4
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updatePaperSize('F4')}
+                      className={`px-2.5 py-1 rounded-md font-semibold ${
+                        paperSize === 'F4'
+                          ? 'bg-[#0F294A] text-white'
+                          : 'text-slate-700 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      F4 Folio
+                    </button>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setMarginMode('normal')}
+                      className={`px-2.5 py-1 rounded-md font-semibold ${
+                        marginMode === 'normal'
+                          ? 'bg-emerald-700 text-white'
+                          : 'text-slate-700 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      Margin Normal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMarginMode('narrow')}
+                      className={`px-2.5 py-1 rounded-md font-semibold ${
+                        marginMode === 'narrow'
+                          ? 'bg-emerald-700 text-white'
+                          : 'text-slate-700 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      Sempit (Pas 1 Hal.)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printSchoolDocument(
+                        liveSheetRef.current,
+                        `Surat_${activeCatalogItem.id}_${paperSize}`,
+                        paperSize,
+                        onNotice,
+                        marginMode
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0F294A] text-white rounded-lg hover:bg-[#173B69]"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak {paperSize}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (liveSheetRef.current) {
+                        void downloadSchoolDocumentPdf(
+                          liveSheetRef.current,
+                          `Surat_${activeCatalogItem.id}_${paperSize}`,
+                          paperSize,
+                          { marginMode }
+                        );
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-amber-400 text-[#0F294A] rounded-lg hover:bg-amber-300"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingDocx}
+                    onClick={() => void handleDownloadWord(liveDraftEntry)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{exportingDocx ? 'Menyusun...' : 'Word (.docx)'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Rendered Official Paper Sheet */}
+              <div className="bg-slate-200/70 border border-slate-300 rounded-xl p-3 sm:p-5 overflow-x-auto">
+                <div ref={liveSheetRef} className="print-container">
+                  <OperatorLetterLiveSheet
+                    entry={liveDraftEntry}
+                    schoolSettings={schoolSettings}
+                    kopSurat={kopSurat}
+                    paperSize={paperSize}
+                    marginMode={marginMode}
+                    compactPreview
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 3: CATAT SURAT MASUK ==================== */}
+      {activeTab === 'masuk' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSaveSurat('MASUK');
+          }}
+          className="no-print bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
-              <h3 className="text-base font-bold text-[#0F294A]">
-                {editingId
-                  ? `Edit Data ${activeTab === 'masuk' ? 'Surat Masuk' : 'Surat Keluar'}`
-                  : activeTab === 'masuk'
-                    ? 'Formulir Pencatatan Surat Masuk'
-                    : 'Formulir Penerbitan & Register Surat Keluar'}
+              <h3 className="text-sm font-bold text-[#0F294A]">
+                {editingId ? 'Edit Catatan Surat Masuk' : 'Pencatatan Surat Masuk Baru'}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Nomor Agenda otomatis:{' '}
+              <p className="text-xs text-slate-600">
+                Nomor Urut Agenda Berikutnya:{' '}
                 <strong className="font-mono text-[#0F294A]">
-                  {String(
-                    activeTab === 'masuk' ? nextAgendaNoMasuk : nextAgendaNoKeluar
-                  ).padStart(3, '0')}
+                  {String(nextAgendaNoMasuk).padStart(3, '0')}
                 </strong>
               </p>
             </div>
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
-              >
-                Batal Edit (Input Baru)
-              </button>
-            )}
           </div>
+
+          {formFeedback && (
+            <div
+              className={`px-3.5 py-2.5 rounded-lg text-xs font-medium flex items-center gap-2 border ${
+                formFeedback.tone === 'success'
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                  : 'bg-rose-50 text-rose-900 border-rose-200'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{formFeedback.text}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Kode Klasifikasi Surat
+                Klasifikasi Arsip
               </label>
               <select
                 value={kodeKlasifikasi}
@@ -638,36 +1264,18 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 ))}
               </select>
             </div>
-
-            <div className="md:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nomor Surat {activeTab === 'keluar' ? '(Kosongkan atau klik Auto-Nomor)' : 'Asal'}
+                Nomor Surat Masuk
               </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={nomorSurat}
-                  onChange={(e) => setNomorSurat(e.target.value)}
-                  placeholder={
-                    activeTab === 'masuk'
-                      ? 'Contoh: 421.2/108/DISDIK/2026'
-                      : 'Klik Generate Otomatis atau ketik nomor manual...'
-                  }
-                  className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-lg font-mono"
-                />
-                {activeTab === 'keluar' && (
-                  <button
-                    type="button"
-                    onClick={handleGenerateAutoNumber}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0F294A] bg-amber-100 border border-amber-300 hover:bg-amber-200 rounded-lg shrink-0"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Auto-Nomor</span>
-                  </button>
-                )}
-              </div>
+              <input
+                type="text"
+                value={nomorSurat}
+                onChange={(e) => setNomorSurat(e.target.value)}
+                placeholder="Contoh: 421/102/Disdik/2026"
+                className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg"
+              />
             </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Tanggal Surat
@@ -676,26 +1284,34 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 type="date"
                 value={tanggalSurat}
                 onChange={(e) => setTanggalSurat(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg font-mono"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {activeTab === 'masuk' ? 'Tanggal Diterima / Agenda' : 'Tanggal Dikirim'}
+                Asal / Pengirim Surat
+              </label>
+              <input
+                type="text"
+                value={asalAtauTujuan}
+                onChange={(e) => setAsalAtauTujuan(e.target.value)}
+                placeholder="Dinas Pendidikan / Kemenag / Instansi"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tanggal Diterima
               </label>
               <input
                 type="date"
                 value={tanggalAgenda}
                 onChange={(e) => setTanggalAgenda(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg font-mono"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Sifat Surat
-              </label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Sifat</label>
               <select
                 value={sifatSurat}
                 onChange={(e) => setSifatSurat(e.target.value as SuratSifat)}
@@ -707,70 +1323,31 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 <option value="Rahasia">Rahasia</option>
               </select>
             </div>
-
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {activeTab === 'masuk'
-                  ? 'Instansi Pengirim / Asal Surat *'
-                  : 'Instansi / Penerima Tujuan Surat *'}
-              </label>
-              <input
-                type="text"
-                value={asalAtauTujuan}
-                onChange={(e) => setAsalAtauTujuan(e.target.value)}
-                placeholder={
-                  activeTab === 'masuk'
-                    ? 'Contoh: Dinas Pendidikan Kab/Kota / Kemenag'
-                    : 'Contoh: Kepala Dinas Pendidikan / Orang Tua Wali Murid'
-                }
-                required
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {activeTab === 'masuk' ? 'Disposisi Kepada' : 'Penanda Tangan'}
-              </label>
-              <input
-                type="text"
-                value={disposisiAtauPenandatangan}
-                onChange={(e) => setDisposisiAtauPenandatangan(e.target.value)}
-                placeholder="Kepala Sekolah / Bendahara BOS / TU"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Perihal / Pokok Surat *
-              </label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Perihal</label>
               <input
                 type="text"
                 value={perihal}
                 onChange={(e) => setPerihal(e.target.value)}
-                placeholder="Contoh: Undangan Rapat Koordinasi Pengelolaan Dana BOSP TA 2026"
-                required
+                placeholder="Contoh: Undangan Rapat Koordinasi Pengelolaan Dana BOSP"
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nama Berkas / Lampiran (Opsional)
+                Lampiran (Opsional)
               </label>
               <input
                 type="text"
                 value={lampiranNama}
                 onChange={(e) => setLampiranNama(e.target.value)}
-                placeholder="Contoh: 1 Berkas Undangan.pdf"
+                placeholder="1 Berkas Undangan.pdf"
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
-
             <div className="md:col-span-3">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Ringkasan Isi / Catatan Tindak Lanjut
+                Ringkasan Isi / Disposisi
               </label>
               <textarea
                 rows={2}
@@ -780,37 +1357,11 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
               />
             </div>
-
-            {activeTab === 'keluar' && (
-              <div className="md:col-span-3">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Redaksi / Isi Surat Resmi (Dicetak pada Lembar F4/A4 Kop Sekolah)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleOpenDraftPreview}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Pratinjau &amp; Cetak Surat Resmi</span>
-                  </button>
-                </div>
-                <textarea
-                  rows={7}
-                  value={isiSuratResmi}
-                  onChange={(e) => setIsiSuratResmi(e.target.value)}
-                  placeholder="Klik salah satu Template Resmi di atas atau ketik naskah surat lengkap di sini..."
-                  className="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-lg font-serif leading-relaxed"
-                />
-              </div>
-            )}
-
             <div className="md:col-span-3 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                   <Paperclip className="w-3.5 h-3.5 text-[#0F294A]" />
-                  <span>Arsip Scan PDF / Tautan Digital Surat (Opsional)</span>
+                  <span>Arsip Scan PDF / Tautan Digital (Opsional)</span>
                 </label>
                 <div>
                   <input
@@ -834,18 +1385,13 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 type="text"
                 value={arsipUrl}
                 onChange={(e) => setArsipUrl(e.target.value)}
-                placeholder="Tempel tautan Google Drive / Cloud atau unggah scan PDF langsung di kanan..."
+                placeholder="Tempel tautan Google Drive / Cloud..."
                 className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded bg-white font-mono"
               />
-              {arsipUrl && (
-                <p className="text-[11px] text-emerald-700">
-                  Arsip terlampir ({arsipUrl.startsWith('data:') ? 'Berkas Lokal Tersimpan di Cloud' : arsipUrl}).
-                </p>
-              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setActiveTab('agenda')}
@@ -853,38 +1399,21 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
             >
               Lihat Buku Agenda
             </button>
-            {activeTab === 'keluar' && (
-              <button
-                type="button"
-                onClick={handleOpenDraftPreview}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0F294A] bg-amber-100 border border-amber-300 hover:bg-amber-200 rounded-lg"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Preview Surat ({paperSize})</span>
-              </button>
-            )}
             <button
               type="submit"
               disabled={saving}
               className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#0F294A] hover:bg-[#173B69] rounded-lg disabled:opacity-60"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>
-                {saving
-                  ? 'Menyimpan...'
-                  : editingId
-                    ? 'Simpan Perubahan ke Buku Agenda'
-                    : `Simpan ${activeTab === 'masuk' ? 'Surat Masuk' : 'Surat Keluar'} ke Cloud`}
-              </span>
+              <span>{saving ? 'Menyimpan...' : 'Simpan Surat Masuk'}</span>
             </button>
           </div>
         </form>
       )}
 
-      {/* BUKU AGENDA & LAPORAN PDF/EXCEL */}
+      {/* ==================== TAB 4: BUKU AGENDA ==================== */}
       {activeTab === 'agenda' && (
         <div className="space-y-4">
-          {/* Filter & Action Toolbar */}
           <div className="no-print bg-white border border-slate-200 rounded-xl p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
               <div className="lg:col-span-2 relative">
@@ -897,7 +1426,6 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg"
                 />
               </div>
-
               <select
                 value={filterJenis}
                 onChange={(e) => setFilterJenis(e.target.value as 'ALL' | SuratJenis)}
@@ -907,7 +1435,6 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                 <option value="MASUK">Surat Masuk Saja</option>
                 <option value="KELUAR">Surat Keluar Saja</option>
               </select>
-
               <select
                 value={filterKlasifikasi}
                 onChange={(e) => setFilterKlasifikasi(e.target.value)}
@@ -920,7 +1447,6 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   </option>
                 ))}
               </select>
-
               <select
                 value={filterBulan}
                 onChange={(e) => setFilterBulan(e.target.value)}
@@ -932,7 +1458,6 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   </option>
                 ))}
               </select>
-
               <div className="flex gap-2">
                 <select
                   value={filterTahun}
@@ -953,7 +1478,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   }
                   className="flex-1 px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                 >
-                  <option value="ALL">Semua Modul</option>
+                  <option value="ALL">Semua</option>
                   <option value="OPERATOR">Operator</option>
                   <option value="SIAPBOS">SIAPBOS</option>
                 </select>
@@ -962,8 +1487,8 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <p className="text-xs text-slate-600">
-                Menampilkan <strong className="font-mono">{filteredAgenda.length}</strong> catatan
-                surat ({selectedMonthLabel} {filterTahun === 'ALL' ? '' : filterTahun}).
+                Menampilkan <strong className="font-mono">{filteredAgenda.length}</strong> surat (
+                {selectedMonthLabel} {filterTahun === 'ALL' ? '' : filterTahun}).
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -972,7 +1497,7 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Ekspor Excel (.xlsx)</span>
+                  <span>Excel (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -981,7 +1506,8 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                       agendaPrintRef.current,
                       `Buku_Agenda_Surat_${filterTahun}`,
                       paperSize,
-                      onNotice
+                      onNotice,
+                      marginMode
                     )
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0F294A] bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
@@ -996,7 +1522,8 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                       void downloadSchoolDocumentPdf(
                         agendaSheetRef.current,
                         `Buku_Agenda_Surat_${filterTahun}`,
-                        paperSize
+                        paperSize,
+                        { marginMode }
                       );
                     }
                   }}
@@ -1009,7 +1536,6 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
             </div>
           </div>
 
-          {/* Interactive Table (Screen) */}
           <div className="no-print bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse">
@@ -1020,99 +1546,94 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
                     <th className="py-2.5 px-3 text-left font-semibold">Nomor &amp; Tanggal</th>
                     <th className="py-2.5 px-3 text-left font-semibold">Asal / Tujuan</th>
                     <th className="py-2.5 px-3 text-left font-semibold">Perihal &amp; Sumber</th>
-                    <th className="py-2.5 px-3 text-right font-semibold w-24">Aksi</th>
+                    <th className="py-2.5 px-3 text-right font-semibold w-28">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {filteredAgenda.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-500">
-                        Belum ada surat pada periode ini. Klik <strong>Input Surat Masuk</strong>,{' '}
-                        <strong>Input Surat Keluar</strong>, atau buat Surat Tugas/SPPD/SPK di{' '}
-                        <strong>SIAPBOS</strong>.
+                      <td colSpan={6} className="py-10 px-4 text-center text-slate-500">
+                        <p className="font-semibold text-slate-700">
+                          Belum ada arsip surat pada periode ini.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('katalog')}
+                          className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Pilih Jenis Surat di Katalog →</span>
+                        </button>
                       </td>
                     </tr>
                   ) : (
                     filteredAgenda.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#0F294A]">
+                      <tr
+                        key={item.id}
+                        className="border-b border-slate-100 hover:bg-slate-50/70 align-top"
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-[#0F294A]">
                           #{String(item.nomorAgenda).padStart(3, '0')}
                         </td>
                         <td className="py-2.5 px-3">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
+                            className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded ${
                               item.jenisSurat === 'MASUK'
-                                ? 'bg-sky-50 text-sky-800 border border-sky-200'
-                                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : 'bg-blue-50 text-blue-800 border border-blue-200'
                             }`}
                           >
                             {item.jenisSurat === 'MASUK' ? 'Masuk' : 'Keluar'}
                           </span>
                         </td>
                         <td className="py-2.5 px-3">
-                          <p className="font-mono font-semibold text-slate-900">
+                          <div className="font-mono font-semibold text-slate-900">
                             {item.nomorSurat}
-                          </p>
-                          <p className="text-[11px] text-slate-500 font-mono tabular-nums">
-                            Tgl: {item.tanggalSurat} · Klas. {item.kodeKlasifikasi}
-                          </p>
+                          </div>
+                          <div className="text-[11px] text-slate-500">{item.tanggalSurat}</div>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-800 font-medium">
-                          {item.asalAtauTujuan}
-                        </td>
+                        <td className="py-2.5 px-3 text-slate-800">{item.asalAtauTujuan}</td>
                         <td className="py-2.5 px-3">
-                          <p className="font-semibold text-slate-900">{item.perihal}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {item.sumberModul === 'SIAPBOS'
-                              ? `Terhubung Otomatis SIAPBOS (${item.jenisDokumenSiapbos || 'BOSP'})`
-                              : `Operator · ${item.disposisiAtauPenandatangan}`}
-                          </p>
-                          {item.arsipUrl && (
-                            <a
-                              href={item.arsipUrl}
-                              download={
-                                item.arsipUrl.startsWith('data:')
-                                  ? item.lampiranNama || `Arsip_${item.nomorAgenda}.pdf`
-                                  : undefined
-                              }
-                              target={item.arsipUrl.startsWith('data:') ? undefined : '_blank'}
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-[#0F294A] underline"
-                            >
-                              <Paperclip className="w-3 h-3" />
-                              <span>{item.lampiranNama || 'Lihat Scan Arsip'}</span>
-                            </a>
-                          )}
+                          <div className="font-semibold text-slate-900">{item.perihal}</div>
+                          <div className="text-[11px] text-slate-500">{item.ringkasanIsi}</div>
                         </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            {item.jenisSurat === 'KELUAR' && (
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                          {item.jenisSurat === 'KELUAR' && (
+                            <>
                               <button
                                 type="button"
                                 onClick={() => setPreviewEntry(item)}
-                                title="Pratinjau & Cetak Surat Resmi"
-                                className="p-1.5 text-[#0F294A] hover:bg-slate-100 rounded"
+                                title="Pratinjau & Cetak"
+                                className="p-1 text-blue-700 hover:bg-blue-50 rounded"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleEditEntry(item)}
-                              title="Edit"
-                              className="p-1.5 text-slate-600 hover:text-[#0F294A] hover:bg-slate-100 rounded"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteEntry(item.id)}
-                              title="Hapus"
-                              className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                onClick={() => void handleDownloadWord(item)}
+                                title="Unduh Word (.docx)"
+                                className="p-1 text-indigo-700 hover:bg-indigo-50 rounded"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleEditEntry(item)}
+                            title="Edit Surat"
+                            className="p-1 text-slate-700 hover:bg-slate-100 rounded"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteSurat(item.id)}
+                            title="Hapus"
+                            className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -1122,148 +1643,54 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
             </div>
           </div>
 
-          {/* Printable F4/A4 Sheet Preview */}
-          <div ref={agendaPrintRef} id="printable-area" className="print-container">
-            <div
-              ref={agendaSheetRef}
-              className={`a4-sheet ${paperSize === 'F4' ? 'paper-f4' : 'paper-a4'} space-y-5 text-slate-900`}
-            >
-              {kopSurat.mode === 'image' && kopSurat.bannerImageDataUrl ? (
-                <header className="border-b-2 border-[#0F294A] pb-3">
-                  <img
-                    src={kopSurat.bannerImageDataUrl}
-                    alt="Kop Surat Sekolah"
-                    className="max-h-28 w-full object-contain mx-auto"
-                  />
-                </header>
-              ) : (
-                <header className="border-b-2 border-[#0F294A] pb-3 flex items-center justify-between gap-4">
-                  <div className="w-16 h-16 flex items-center justify-center shrink-0">
-                    {kopSurat.logoKiriDataUrl && (
-                      <img
-                        src={kopSurat.logoKiriDataUrl}
-                        alt="Logo Daerah"
-                        className="max-h-16 max-w-16 object-contain"
-                      />
-                    )}
-                  </div>
-                  <div className="flex-1 text-center space-y-0.5">
-                    {kopSurat.headerLine1.trim() && (
-                      <p className="text-xs font-bold uppercase text-[#0F294A]">
-                        {kopSurat.headerLine1}
-                      </p>
-                    )}
-                    {kopSurat.headerLine2.trim() && (
-                      <p className="text-xs font-bold uppercase text-[#0F294A]">
-                        {kopSurat.headerLine2}
-                      </p>
-                    )}
-                    <h2 className="text-lg font-bold uppercase text-[#0F294A] font-serif">
-                      {blankOr(schoolSettings.namaSekolah, 'SATUAN PENDIDIKAN')}
-                    </h2>
-                    <p className="text-[11px] text-slate-600">
-                      {blankOr(schoolSettings.alamatSekolah, 'Alamat Sekolah')} · NPSN{' '}
-                      {blankOr(schoolSettings.npsn, '—')}
-                    </p>
-                  </div>
-                  <div className="w-16 h-16 flex items-center justify-center shrink-0">
-                    {kopSurat.logoKananDataUrl && (
-                      <img
-                        src={kopSurat.logoKananDataUrl}
-                        alt="Logo Sekolah"
-                        className="max-h-16 max-w-16 object-contain"
-                      />
-                    )}
-                  </div>
-                </header>
-              )}
-
-              <div className="text-center space-y-1">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-[#0F294A]">
-                  BUKU AGENDA &amp; LAPORAN REGISTER SURAT{' '}
-                  {filterJenis === 'MASUK'
-                    ? 'MASUK'
-                    : filterJenis === 'KELUAR'
-                      ? 'KELUAR'
-                      : 'MASUK DAN KELUAR'}
+          {/* Printable Agenda Sheet */}
+          <div ref={agendaPrintRef} className="hidden print:block">
+            <div ref={agendaSheetRef} className="a4-sheet bg-white p-8 space-y-4">
+              <div className="text-center border-b-2 border-slate-900 pb-2">
+                <p className="text-sm font-bold uppercase">{masterCtx.namaSekolah}</p>
+                <h3 className="text-xs font-bold uppercase mt-1">
+                  BUKU AGENDA SURAT {filterJenis === 'ALL' ? 'MASUK DAN KELUAR' : filterJenis}
                 </h3>
-                <p className="text-xs text-slate-600">
-                  Periode: {selectedMonthLabel} {filterTahun === 'ALL' ? '' : `Tahun ${filterTahun}`}
+                <p className="text-[11px] text-slate-600">
+                  Periode: {selectedMonthLabel} {filterTahun === 'ALL' ? '' : filterTahun}
                 </p>
               </div>
-
-              <table className="doc-table">
+              <table className="doc-table w-full border-collapse border border-slate-800 text-[10px]">
                 <thead>
-                  <tr>
-                    <th style={{ width: '8%' }}>No. Agd</th>
-                    <th style={{ width: '9%' }}>Jenis</th>
-                    <th style={{ width: '21%' }}>Nomor &amp; Tanggal</th>
-                    <th style={{ width: '22%' }}>Asal / Tujuan Surat</th>
-                    <th style={{ width: '28%' }}>Perihal / Isi Ringkas</th>
-                    <th style={{ width: '12%' }}>Ket / Modul</th>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-800 p-1">No</th>
+                    <th className="border border-slate-800 p-1">Jenis</th>
+                    <th className="border border-slate-800 p-1">Nomor &amp; Tanggal</th>
+                    <th className="border border-slate-800 p-1">Asal / Tujuan</th>
+                    <th className="border border-slate-800 p-1">Perihal</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredAgenda.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="text-center text-slate-500">
-                        Tidak ada catatan surat pada periode yang dipilih.
+                  {filteredAgenda.map((item) => (
+                    <tr key={`p-${item.id}`}>
+                      <td className="border border-slate-800 p-1 text-center font-mono">
+                        {String(item.nomorAgenda).padStart(3, '0')}
                       </td>
+                      <td className="border border-slate-800 p-1">{item.jenisSurat}</td>
+                      <td className="border border-slate-800 p-1">
+                        {item.nomorSurat} ({item.tanggalSurat})
+                      </td>
+                      <td className="border border-slate-800 p-1">{item.asalAtauTujuan}</td>
+                      <td className="border border-slate-800 p-1">{item.perihal}</td>
                     </tr>
-                  ) : (
-                    filteredAgenda.map((item) => (
-                      <tr key={`print-${item.id}`}>
-                        <td className="font-mono tabular-nums text-center">
-                          {String(item.nomorAgenda).padStart(3, '0')}
-                        </td>
-                        <td>{item.jenisSurat}</td>
-                        <td>
-                          <div className="font-mono text-[10px]">{item.nomorSurat}</div>
-                          <div className="text-[10px] text-slate-600">{item.tanggalSurat}</div>
-                        </td>
-                        <td>{item.asalAtauTujuan}</td>
-                        <td>
-                          <strong>{item.perihal}</strong>
-                          {item.ringkasanIsi ? (
-                            <div className="text-[10px] text-slate-600">{item.ringkasanIsi}</div>
-                          ) : null}
-                        </td>
-                        <td className="text-[10px]">
-                          {item.sumberModul === 'SIAPBOS' ? 'SIAPBOS' : item.sifatSurat}
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
-
-              <footer className="pt-4 grid grid-cols-2 gap-8 text-xs print-avoid-break">
-                <div className="space-y-12">
-                  <div>
-                    <p>Mengetahui,</p>
-                    <p className="font-semibold">Kepala Sekolah</p>
-                  </div>
-                  <div>
-                    <p className="font-bold underline">
-                      {blankOr(schoolSettings.namaKepalaSekolah, '____________________')}
-                    </p>
-                    <p className="font-mono">
-                      NIP. {blankOr(schoolSettings.nipKepalaSekolah, '—')}
-                    </p>
-                  </div>
-                </div>
-                <div className="space-y-12">
-                  <div>
-                    <p>
-                      {blankOr(schoolSettings.kotaTempatCetak, 'Tempat Cetak')},{' '}
-                      {formatIndonesianDate(todayIso)}
-                    </p>
-                    <p className="font-semibold">Operator / Tata Usaha Sekolah</p>
-                  </div>
-                  <div>
-                    <p className="font-bold underline">__________________________</p>
-                    <p>Arsip Administrasi Persuratan</p>
-                  </div>
+              <footer className="print-avoid-break break-inside-avoid pt-6 flex justify-end text-xs">
+                <div className="w-56">
+                  <p>
+                    {blankOr(schoolSettings.kotaTempatCetak, 'Tempat')},{' '}
+                    {formatIndonesianDate(todayIso)}
+                  </p>
+                  <p className="font-semibold">{masterCtx.kepalaLabel},</p>
+                  <div className="h-12" />
+                  <p className="font-bold underline">{masterCtx.namaKepsek}</p>
+                  <p className="font-mono text-[10px]">NIP. {masterCtx.nipKepsek}</p>
                 </div>
               </footer>
             </div>
@@ -1271,13 +1698,27 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
         </div>
       )}
 
-      {/* OFFICIAL SURAT KELUAR PREVIEW MODAL (F4 / A4) */}
+      {/* ==================== TAB 5: BUNDEL CONTOH 9 LEMBAR ==================== */}
+      {activeTab === 'contoh' && (
+        <OperatorSamplePackView
+          key={sampleFocusTab}
+          defaultSubTab={sampleFocusTab}
+          onUseTemplate={(subTab) => {
+            const catId = SAMPLE_SUBTAB_TO_CATALOG[subTab] || 'surat_tugas';
+            const found = getCatalogItemById(catId) || OPERATOR_LETTER_CATALOG[0];
+            setSampleFocusTab(subTab);
+            openCatalogLetter(found, 'sample');
+          }}
+        />
+      )}
+
+      {/* ==================== MODAL PREVIEW SURAT TERSIMPAN ==================== */}
       {previewEntry && (
         <div className="fixed inset-0 z-50 bg-slate-900/75 flex flex-col overflow-hidden">
           <div className="no-print bg-[#0F294A] text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
             <div>
               <h4 className="text-sm font-bold">
-                Pratinjau Surat Dinas Resmi — {previewEntry.nomorSurat}
+                Pratinjau Surat Resmi — {previewEntry.nomorSurat}
               </h4>
               <p className="text-[11px] text-slate-300">
                 {previewEntry.perihal} · {previewEntry.asalAtauTujuan}
@@ -1287,189 +1728,108 @@ export const OperatorSuratView: React.FC<OperatorSuratViewProps> = ({
               <div className="inline-flex rounded bg-white/10 p-0.5 text-xs">
                 <button
                   type="button"
-                  onClick={() => updatePaperSize('F4')}
-                  className={`px-2.5 py-1 rounded font-semibold ${
-                    paperSize === 'F4' ? 'bg-amber-400 text-[#0F294A]' : 'text-white'
-                  }`}
-                >
-                  F4 Folio
-                </button>
-                <button
-                  type="button"
                   onClick={() => updatePaperSize('A4')}
-                  className={`px-2.5 py-1 rounded font-semibold ${
+                  className={`px-2 py-1 rounded font-semibold ${
                     paperSize === 'A4' ? 'bg-amber-400 text-[#0F294A]' : 'text-white'
                   }`}
                 >
                   A4
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePaperSize('F4')}
+                  className={`px-2 py-1 rounded font-semibold ${
+                    paperSize === 'F4' ? 'bg-amber-400 text-[#0F294A]' : 'text-white'
+                  }`}
+                >
+                  F4
+                </button>
+              </div>
+              <div className="inline-flex rounded bg-white/10 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setMarginMode('normal')}
+                  className={`px-2 py-1 rounded font-semibold ${
+                    marginMode === 'normal' ? 'bg-emerald-400 text-[#0F294A]' : 'text-white'
+                  }`}
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMarginMode('narrow')}
+                  className={`px-2 py-1 rounded font-semibold ${
+                    marginMode === 'narrow' ? 'bg-emerald-400 text-[#0F294A]' : 'text-white'
+                  }`}
+                >
+                  Sempit
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() =>
                   printSchoolDocument(
-                    letterPreviewRef.current,
-                    `Surat_Dinas_${previewEntry.nomorAgenda}_${previewEntry.tahunSurat}`,
+                    modalSheetRef.current,
+                    `Surat_${previewEntry.nomorAgenda}_${previewEntry.tahunSurat}`,
                     paperSize,
-                    onNotice
+                    onNotice,
+                    marginMode
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-white text-[#0F294A] rounded-lg hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-[#0F294A] rounded-lg hover:bg-slate-100"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Cetak ({paperSize})</span>
+                <span>Cetak</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  if (letterPreviewRef.current) {
+                  if (modalSheetRef.current) {
                     void downloadSchoolDocumentPdf(
-                      letterPreviewRef.current,
-                      `Surat_Dinas_${previewEntry.nomorAgenda}_${previewEntry.tahunSurat}`,
-                      paperSize
+                      modalSheetRef.current,
+                      `Surat_${previewEntry.nomorAgenda}_${previewEntry.tahunSurat}`,
+                      paperSize,
+                      { marginMode }
                     );
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-amber-400 text-[#0F294A] rounded-lg hover:bg-amber-300"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-amber-400 text-[#0F294A] rounded-lg hover:bg-amber-300"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Unduh PDF</span>
+                <span>PDF</span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingDocx}
+                onClick={() => void handleDownloadWord(previewEntry)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-500 text-white rounded-lg hover:bg-blue-400"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Word (.docx)</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPreviewEntry(null)}
                 className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10"
-                title="Tutup Pratinjau"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 flex justify-center">
-            <div ref={letterPreviewRef} className="print-container">
-              <div
-                className={`a4-sheet ${paperSize === 'F4' ? 'paper-f4' : 'paper-a4'} space-y-5 text-slate-900 shadow-2xl`}
-              >
-                {kopSurat.mode === 'image' && kopSurat.bannerImageDataUrl ? (
-                  <header className="border-b-2 border-[#0F294A] pb-3">
-                    <img
-                      src={kopSurat.bannerImageDataUrl}
-                      alt="Kop Surat Sekolah"
-                      className="max-h-28 w-full object-contain mx-auto"
-                    />
-                  </header>
-                ) : (
-                  <header className="border-b-2 border-[#0F294A] pb-3 flex items-center justify-between gap-4">
-                    <div className="w-16 h-16 flex items-center justify-center shrink-0">
-                      {kopSurat.logoKiriDataUrl && (
-                        <img
-                          src={kopSurat.logoKiriDataUrl}
-                          alt="Logo Daerah"
-                          className="max-h-16 max-w-16 object-contain"
-                        />
-                      )}
-                    </div>
-                    <div className="flex-1 text-center space-y-0.5">
-                      {kopSurat.headerLine1.trim() && (
-                        <p className="text-xs font-bold uppercase text-[#0F294A]">
-                          {kopSurat.headerLine1}
-                        </p>
-                      )}
-                      {kopSurat.headerLine2.trim() && (
-                        <p className="text-xs font-bold uppercase text-[#0F294A]">
-                          {kopSurat.headerLine2}
-                        </p>
-                      )}
-                      <h2 className="text-lg font-bold uppercase text-[#0F294A] font-serif">
-                        {blankOr(schoolSettings.namaSekolah, 'SATUAN PENDIDIKAN')}
-                      </h2>
-                      <p className="text-[11px] text-slate-600">
-                        {blankOr(schoolSettings.alamatSekolah, 'Alamat Sekolah')} · NPSN{' '}
-                        {blankOr(schoolSettings.npsn, '—')}
-                      </p>
-                    </div>
-                    <div className="w-16 h-16 flex items-center justify-center shrink-0">
-                      {kopSurat.logoKananDataUrl && (
-                        <img
-                          src={kopSurat.logoKananDataUrl}
-                          alt="Logo Sekolah"
-                          className="max-h-16 max-w-16 object-contain"
-                        />
-                      )}
-                    </div>
-                  </header>
-                )}
-
-                <div className="flex justify-between items-start text-xs pt-2">
-                  <table className="border-collapse">
-                    <tbody>
-                      <tr>
-                        <td className="pr-3 py-0.5">Nomor</td>
-                        <td className="pr-2">:</td>
-                        <td className="font-mono font-semibold">{previewEntry.nomorSurat}</td>
-                      </tr>
-                      <tr>
-                        <td className="pr-3 py-0.5">Sifat</td>
-                        <td className="pr-2">:</td>
-                        <td>{previewEntry.sifatSurat}</td>
-                      </tr>
-                      <tr>
-                        <td className="pr-3 py-0.5">Lampiran</td>
-                        <td className="pr-2">:</td>
-                        <td>{previewEntry.lampiranNama || '-'}</td>
-                      </tr>
-                      <tr>
-                        <td className="pr-3 py-0.5 align-top">Perihal</td>
-                        <td className="pr-2 align-top">:</td>
-                        <td className="font-bold max-w-xs">{previewEntry.perihal}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  <div className="text-right">
-                    <p>
-                      {blankOr(schoolSettings.kotaTempatCetak, 'Tempat')},{' '}
-                      {formatIndonesianDate(previewEntry.tanggalSurat)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="text-xs space-y-1 pt-2">
-                  <p>Kepada Yth.</p>
-                  <p className="font-bold">{previewEntry.asalAtauTujuan}</p>
-                  <p>di Tempat</p>
-                </div>
-
-                <div className="text-xs leading-relaxed whitespace-pre-line font-serif py-2 min-h-[220px]">
-                  {previewEntry.isiSuratResmi?.trim() ||
-                    previewEntry.ringkasanIsi?.trim() ||
-                    `Dengan hormat,\n\nBersama surat ini kami sampaikan perihal ${previewEntry.perihal} untuk dapat diperhatikan dan ditindaklanjuti sebagaimana mestinya.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.`}
-                </div>
-
-                <div className="flex justify-end pt-4 text-xs print-avoid-break">
-                  <div className="w-64 space-y-14">
-                    <div>
-                      <p>Kepala {blankOr(schoolSettings.namaSekolah, 'Sekolah')},</p>
-                    </div>
-                    <div>
-                      <p className="font-bold underline">
-                        {blankOr(
-                          previewEntry.disposisiAtauPenandatangan ||
-                            schoolSettings.namaKepalaSekolah,
-                          '________________________'
-                        )}
-                      </p>
-                      <p className="font-mono">
-                        NIP. {blankOr(schoolSettings.nipKepalaSekolah, '—')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <div className="flex-1 overflow-y-auto p-6 bg-slate-100">
+            <div ref={modalSheetRef} className="print-container max-w-[760px] mx-auto">
+              <OperatorLetterLiveSheet
+                entry={previewEntry}
+                schoolSettings={schoolSettings}
+                kopSurat={kopSurat}
+                paperSize={paperSize}
+                marginMode={marginMode}
+              />
             </div>
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 };

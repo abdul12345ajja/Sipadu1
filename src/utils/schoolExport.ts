@@ -49,11 +49,15 @@ export function printSchoolDocument(
   container: HTMLElement | null,
   documentTitle: string,
   paperSize: PaperSize = 'F4',
-  onFallbackNotice?: (msg: string) => void
+  onFallbackNotice?: (msg: string) => void,
+  marginMode: 'normal' | 'narrow' = 'normal',
+  orientation: 'portrait' | 'landscape' = 'portrait'
 ): void {
   printDocumentContainer(container, documentTitle, {
     paperSize,
     onFallbackNotice,
+    marginMode,
+    orientation,
   });
 }
 
@@ -61,15 +65,23 @@ export async function downloadSchoolDocumentPdf(
   element: HTMLElement,
   documentTitle: string,
   paperSize: PaperSize = 'F4',
-  options?: { isKospBook?: boolean }
+  options?: {
+    isKospBook?: boolean;
+    marginMode?: 'normal' | 'narrow';
+    orientation?: 'portrait' | 'landscape';
+  }
 ): Promise<void> {
   const isF4 = paperSize === 'F4';
-  const pageWidthMm = isF4 ? 215 : 210;
-  const pageHeightMm = isF4 ? 330 : 297;
-  const marginLeft = 20;
-  const marginRight = 15;
-  const marginTop = 20;
-  const marginBottom = 20;
+  const isNarrow = options?.marginMode === 'narrow';
+  const isLandscape = options?.orientation === 'landscape';
+  const baseWidthMm = isF4 ? 215 : 210;
+  const baseHeightMm = isF4 ? 330 : 297;
+  const pageWidthMm = isLandscape ? baseHeightMm : baseWidthMm;
+  const pageHeightMm = isLandscape ? baseWidthMm : baseHeightMm;
+  const marginLeft = isNarrow ? 12 : 20;
+  const marginRight = isNarrow ? 12 : 15;
+  const marginTop = isNarrow ? 12 : 20;
+  const marginBottom = isNarrow ? 12 : 20;
   const contentWidthMm = pageWidthMm - marginLeft - marginRight;
   const contentHeightMm = pageHeightMm - marginTop - marginBottom;
   // Printable width in CSS px (~96 DPI): 180mm ~ 680px, 175mm ~ 661px
@@ -138,7 +150,7 @@ export async function downloadSchoolDocumentPdf(
   }
 
   const pdf = new jsPDF({
-    orientation: 'portrait',
+    orientation: isLandscape ? 'landscape' : 'portrait',
     unit: 'mm',
     format: [pageWidthMm, pageHeightMm],
     compress: true,

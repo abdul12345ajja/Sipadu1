@@ -64,6 +64,7 @@ export const SURAT_KLASIFIKASI_OPTIONS = [
   { code: '027', label: '027 · Pengadaan Barang & Jasa (SPK)' },
   { code: '094', label: '094 · Perjalanan Dinas (Surat Tugas & SPPD)' },
   { code: '005', label: '005 · Undangan Rapat / Kegiatan' },
+  { code: '800', label: '800 · Kepegawaian & SPT Staf / TU' },
 ] as const;
 
 export interface SiapbosSchoolFinanceProfile {

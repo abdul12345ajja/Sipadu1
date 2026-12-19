@@ -333,12 +333,13 @@ select {
     padding: 0 !important;
     margin: 0 auto !important;
     background: #ffffff !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
-  .a4-sheet + .a4-sheet {
-    break-before: page;
-    page-break-before: always;
+  .a4-sheet + .a4-sheet,
+  .doc-chapter-break {
+    break-before: page !important;
+    page-break-before: always !important;
   }
 
   .doc-page-break {
@@ -381,6 +382,9 @@ select {
 
   .doc-table tr,
   .print-avoid-break,
+  .doc-box,
+  header,
+  footer,
   header table,
   .a4-sheet > footer {
     break-inside: avoid !important;

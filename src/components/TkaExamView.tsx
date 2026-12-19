@@ -712,7 +712,7 @@ export const TkaExamView: React.FC<TkaExamViewProps> = ({
                       type="text"
                       value={asalSekolah}
                       onChange={(e) => setAsalSekolah(e.target.value)}
-                      placeholder="Contoh: SMAN 1 Perbaungan"
+                      placeholder="Contoh: SD/MI Percontohan SIPADU"
                       className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0B192C]"
                     />
                   </label>

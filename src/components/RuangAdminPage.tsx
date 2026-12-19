@@ -77,12 +77,12 @@ const PACKAGE_OPTION_GROUPS: PackageOptionGroup[] = [
     ],
   },
   {
-    groupLabel: 'Lisensi Paket Lengkap Dokumen SIPADU',
+    groupLabel: 'Lisensi Paket Lengkap Dokumen SIPADU (Harga Checkout Otomatis)',
     items: [
-      { sku: 'SCHOOL_ALL_IN_ONE', label: 'Satu Sekolah All-in-One (.docx + PDF)', detail: '365 hari · Rp 200.000' },
-      { sku: 'BUNDLE_KEPSEK', label: 'Bundel Kepala Sekolah (21 Dokumen)', detail: '365 hari · Rp 150.000' },
-      { sku: 'TEACHER_YEARLY', label: 'Paket Pro Guru (1 Tahun Penuh)', detail: '365 hari · Rp 99.000' },
-      { sku: 'BUNDLE_MAPEL_TEACHER', label: 'Paket Guru 1 Mapel Lengkap', detail: '365 hari · Rp 75.000' },
+      { sku: 'SCHOOL_ALL_IN_ONE', label: 'Satu Sekolah All-in-One (.docx + PDF)', detail: '365 hari · Rp 2.000.000' },
+      { sku: 'BUNDLE_KEPSEK', label: 'Bundel Kepala Sekolah (9 Dokumen)', detail: '365 hari · Rp 170.000' },
+      { sku: 'TEACHER_YEARLY', label: 'Paket Pro Guru (1 Tahun Penuh)', detail: '365 hari · Rp 150.000' },
+      { sku: 'BUNDLE_MAPEL_TEACHER', label: 'Paket Guru 1 Mapel Lengkap', detail: '13 Dok · Rp 60.000' },
     ],
   },
   {
