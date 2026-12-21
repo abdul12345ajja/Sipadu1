@@ -56,7 +56,7 @@ interface SiapBosTaxCalculatorProps {
 
 const fmt = (n: number) => formatRupiah(Math.round(n || 0));
 
-const QUICK_AMOUNTS = [1_500_000, 2_500_000, 3_330_000, 5_550_000, 11_100_000];
+const QUICK_AMOUNTS = [1_800_000, 3_850_000, 4_350_000, 9_360_000, 11_100_000];
 
 export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
   workspace,
@@ -68,17 +68,17 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
   onNotice,
 }) => {
   const [category, setCategory] = useState<TaxCalcCategory>('BARANG');
-  const [nominalInput, setNominalInput] = useState<string>('3330000');
-  const [ppnMode, setPpnMode] = useState<'INCLUSIVE' | 'EXCLUSIVE' | 'BEBAS'>('INCLUSIVE');
+  const [nominalInput, setNominalInput] = useState<string>('9360000');
+  const [ppnMode, setPpnMode] = useState<'INCLUSIVE' | 'EXCLUSIVE' | 'BEBAS'>('BEBAS');
   const [hasNpwp, setHasNpwp] = useState<boolean>(true);
   const [applyPph22, setApplyPph22] = useState<boolean>(true);
   const [jasaApplyPpn, setJasaApplyPpn] = useState<boolean>(false);
   const [pph21Rate, setPph21Rate] = useState<0 | 5 | 15>(5);
   const [uraian, setUraian] = useState<string>(
-    'Pembayaran pengadaan kertas HVS A4, tinta printer original, dan ATK administrasi sekolah.'
+    'Pengadaan Buku Teks Utama Kurikulum Nasional sebanyak 180 eksemplar @ Rp52.000 (PPN dibebaskan).'
   );
-  const [rekanan, setRekanan] = useState<string>('CV Mitra Aksara');
-  const [nomorBukti, setNomorBukti] = useState<string>('BKU-2026-014');
+  const [rekanan, setRekanan] = useState<string>('CV Pustaka Edukasi Mandiri');
+  const [nomorBukti, setNomorBukti] = useState<string>('BPU-05');
   const [copied, setCopied] = useState(false);
 
   const slipRef = useRef<HTMLDivElement | null>(null);
@@ -160,19 +160,22 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
   const handleCategorySwitch = (next: TaxCalcCategory) => {
     setCategory(next);
     if (next === 'BARANG') {
-      setPpnMode('INCLUSIVE');
+      setPpnMode('BEBAS');
       setApplyPph22(true);
-      setUraian('Pembayaran pengadaan kertas HVS A4, tinta printer original, dan ATK administrasi sekolah.');
-      setRekanan('CV Mitra Aksara');
+      setUraian('Pengadaan Buku Teks Utama Kurikulum Nasional sebanyak 180 eksemplar @ Rp52.000 (PPN dibebaskan).');
+      setRekanan('CV Pustaka Edukasi Mandiri');
+      setNomorBukti('BPU-05');
     } else if (next === 'JASA') {
       setJasaApplyPpn(false);
-      setPpnMode('INCLUSIVE');
-      setUraian('Pembayaran belanja konsumsi rapat dewan guru / jasa pemeliharaan sarana sekolah.');
-      setRekanan('Catering / Penyedia Jasa');
+      setPpnMode('BEBAS');
+      setUraian('Servis berkala printer, kipas angin dinding, dan pompa air sanitasi sekolah (SPK 421.2/019/SPK-BOS/2026).');
+      setRekanan('CV Teknik Mandiri Sejahtera');
+      setNomorBukti('421.2/021/BAST-JASA/BOS/2026');
     } else {
-      setPph21Rate(5);
-      setUraian('Pembayaran honorarium narasumber workshop / tenaga non-ASN.');
-      setRekanan('Narasumber / Penerima Honor');
+      setPph21Rate(0);
+      setUraian('Pembayaran Honor Guru Kelas & Tenaga Kependidikan Non-ASN Bulan Januari 2026.');
+      setRekanan('Guru & Tendik Non-ASN');
+      setNomorBukti('BPU-09 & 10');
     }
   };
 
@@ -221,8 +224,8 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
   const namaSekolah =
     schoolSettings.namaSekolah?.trim() ||
     workspace.profile.namaSekolah?.trim() ||
-    'SD/MI PERCONTOHAN SIPADU';
-  const npsn = schoolSettings.npsn?.trim() || workspace.profile.npsn?.trim() || '00000000';
+    'SD Negeri Harapan Nusantara';
+  const npsn = schoolSettings.npsn?.trim() || workspace.profile.npsn?.trim() || '00000000 (Contoh)';
   const namaKepsek =
     schoolSettings.namaKepalaSekolah?.trim() ||
     workspace.profile.namaKepalaSekolah?.trim() ||
@@ -233,7 +236,7 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
     '19800101 200501 1 001';
   const namaBendahara = workspace.profile.namaBendahara?.trim() || 'Nama Bendahara BOS, S.E.';
   const nipBendahara = workspace.profile.nipBendahara?.trim() || '19900101 201501 2 001';
-  const cityLabel = blankOr(schoolSettings.kotaTempatCetak, 'Kota Pendidikan');
+  const cityLabel = blankOr(schoolSettings.kotaTempatCetak, 'Kabupaten / Kota (Contoh)');
   const todayLabel = formatIndonesianDate(new Date().toISOString().slice(0, 10));
 
   return (
@@ -255,7 +258,7 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
         <button
           type="button"
           onClick={() => {
-            setNominalInput('3330000');
+            setNominalInput('9360000');
             setHasNpwp(true);
             handleCategorySwitch('BARANG');
           }}
@@ -328,7 +331,7 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
               inputMode="numeric"
               value={rawNominal > 0 ? rawNominal.toLocaleString('id-ID') : ''}
               onChange={(e) => setNominalInput(e.target.value.replace(/[^\d]/g, ''))}
-              placeholder="Contoh: 3.330.000"
+              placeholder="Contoh: 9.360.000"
               className="w-full px-3.5 py-2.5 text-lg font-mono font-bold tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20"
             />
             <div className="flex flex-wrap gap-1.5">
@@ -499,7 +502,7 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
                 type="text"
                 value={nomorBukti}
                 onChange={(e) => setNomorBukti(e.target.value)}
-                placeholder="BKU-2026-014"
+                placeholder="BPU-05"
                 className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-mono"
               />
             </div>
@@ -511,7 +514,7 @@ export const SiapBosTaxCalculator: React.FC<SiapBosTaxCalculatorProps> = ({
                 type="text"
                 value={rekanan}
                 onChange={(e) => setRekanan(e.target.value)}
-                placeholder="CV Mitra Aksara"
+                placeholder="CV Pustaka Edukasi Mandiri"
                 className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
               />
             </div>

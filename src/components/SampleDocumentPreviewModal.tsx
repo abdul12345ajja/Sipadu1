@@ -13,6 +13,15 @@ import {
 } from 'lucide-react';
 import { downloadSchoolDocumentPdf, printSchoolDocument } from '../utils/schoolExport.ts';
 import { OperatorSamplePackView } from './OperatorSamplePackView.tsx';
+import {
+  SIAPBOS_BAST_JASA_ITEMS,
+  SIAPBOS_BPU01_ITEMS,
+  SIAPBOS_BPU05_ITEMS,
+  SIAPBOS_COMPONENTS_10_2026,
+  SIAPBOS_PAJAK_TOTAL_DPP_JAN_2026,
+  SIAPBOS_PECAHAN_FISIK_JAN_2026,
+  SIAPBOS_SAMPLE_IDENTITY,
+} from '../data/siapbosSample2026.ts';
 
 export type SampleDocKind = 'ksp' | 'modul' | 'jadwal' | 'siapbos' | 'operator';
 
@@ -466,268 +475,282 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
   }
 
   if (kind === 'siapbos') {
+    const id = SIAPBOS_SAMPLE_IDENTITY;
+    const fmtRp = (n: number) => `Rp${n.toLocaleString('id-ID')}`;
     return (
       <div className="space-y-6">
-        {/* Lembar 1: Kuitansi Dinas BOSP & SPK */}
-        <div className="a4-sheet paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
+        {/* Lembar 1: Kuitansi BPU-05 & BPU-01 */}
+        <div className="a4-sheet paper-f4 max-w-[760px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-9 py-7 sm:py-9 text-slate-900 font-serif text-[11.5px] sm:text-[12px] leading-relaxed space-y-5">
           <div className="print-avoid-break break-inside-avoid border-b-[3px] border-double border-slate-900 pb-3 flex items-center gap-4">
             <OfficialPemdaCrestSvg />
             <div className="flex-1 text-center space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wide">
-                PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
-              </p>
+              <p className="text-[10.5px] font-bold uppercase tracking-wide">{id.pemdaHeader}</p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD NEGERI NUSANTARA
+                {id.namaSekolah}
               </p>
-              <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 1020XXXX · Pengelola Dana BOSP
-                Reguler
+              <p className="text-[9.5px] text-slate-600 font-sans">
+                {id.alamat} · NPSN: {id.npsn} · NPWP: {id.npwpSekolah}
+              </p>
+              <p className="text-[9.5px] text-emerald-800 font-sans font-semibold">
+                {id.jumlahMurid} Murid × {fmtRp(id.satuanBiaya)} = Pagu {fmtRp(id.totalPaguTahunan)} (Tahap I: {fmtRp(id.paguTahap1)}) · Acuan {id.regulasiAcuan}
               </p>
             </div>
             <OfficialSchoolCrestSvg />
           </div>
 
-          {/* 1. Kuitansi Dinas */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-300 pb-2 text-[11px] font-sans">
-              <p className="font-bold uppercase text-sm text-[#0B192C] font-serif">
-                1. KUITANSI DINAS / BUKTI PENGELUARAN KAS DANA BOSP
+          {/* 1. Kuitansi BPU-05 */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-300 pb-1.5 text-[10.5px] font-sans">
+              <p className="font-bold uppercase text-xs sm:text-sm text-[#0B192C] font-serif">
+                1. KUITANSI / BPU-05 — PENGADAAN BUKU TEKS UTAMA
               </p>
               <div className="text-right font-mono tabular-nums text-[10px]">
-                <div>Kode Rekening: 5.1.02.01.01.0024</div>
-                <div>No. Bukti: BKU-2026-014/BOSP · Tgl: 14 Feb 2026</div>
+                <div>Kode Kegiatan: 05.02.03 · Rek: 5.2.05.01.01.0001</div>
+                <div>Tgl: 22 Januari 2026 · Faktur: {id.nomorDokumen.fakturBpu05}</div>
               </div>
             </div>
 
             <table className="w-full text-[11px] font-sans border-collapse">
               <tbody>
                 <tr>
-                  <td className="py-1 w-36 font-semibold align-top">Sudah terima dari</td>
-                  <td className="py-1 w-4 align-top">:</td>
-                  <td className="py-1">Bendahara Dana BOSP SD Negeri Nusantara</td>
+                  <td className="py-0.5 w-36 font-semibold align-top">Sudah terima dari</td>
+                  <td className="py-0.5 w-4 align-top">:</td>
+                  <td className="py-0.5">Bendahara BOSP Reguler {id.namaSekolah}</td>
                 </tr>
                 <tr>
-                  <td className="py-1 font-semibold align-top">Uang sejumlah</td>
-                  <td className="py-1 align-top">:</td>
-                  <td className="py-1 font-bold italic bg-slate-50 px-2 border border-slate-200">
-                    Tiga Juta Tiga Ratus Tiga Puluh Ribu Rupiah
+                  <td className="py-0.5 font-semibold align-top">Uang sebanyak</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 font-bold italic bg-slate-50 px-2 border border-slate-200">
+                    Sembilan juta tiga ratus enam puluh ribu rupiah
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-1 font-semibold align-top">Untuk pembayaran</td>
-                  <td className="py-1 align-top">:</td>
-                  <td className="py-1">
-                    Pengadaan Kertas HVS, Tinta Printer, dan Perlengkapan ATK Administrasi Sekolah
-                    Tahap I TA 2026 sesuai SPK No. 027/014/SD-SIPADU/II/2026
+                  <td className="py-0.5 font-semibold align-top">Untuk pembayaran</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5">
+                    Pengadaan Buku Teks Utama Kurikulum Nasional sebanyak 180 eksemplar @ Rp52.000
+                    sesuai Faktur {id.nomorDokumen.fakturBpu05} tanggal 22 Januari 2026 (PPN dibebaskan).
                   </td>
                 </tr>
               </tbody>
             </table>
 
-            <div className="border border-slate-800 p-2.5 text-[11px] font-mono tabular-nums grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50">
+            <div className="border border-slate-800 p-2 text-[10.5px] font-mono tabular-nums grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50">
               <div>
-                <span className="block text-[10px] text-slate-500 font-sans">Nilai Bruto</span>
-                <strong>Rp 3.330.000</strong>
+                <span className="block text-[9.5px] text-slate-500 font-sans">Jumlah Kotor</span>
+                <strong>Rp9.360.000</strong>
               </div>
               <div>
-                <span className="block text-[10px] text-slate-500 font-sans">PPN (11%)</span>
-                <strong>Rp 330.000</strong>
+                <span className="block text-[9.5px] text-slate-500 font-sans">PPN</span>
+                <strong>Dibebaskan</strong>
               </div>
               <div>
-                <span className="block text-[10px] text-slate-500 font-sans">PPh 22 (1,5%)</span>
-                <strong>Rp 45.000</strong>
+                <span className="block text-[9.5px] text-slate-500 font-sans">PPh 22 (1,5%)</span>
+                <strong>Rp140.400</strong>
               </div>
               <div>
-                <span className="block text-[10px] text-slate-500 font-sans">Dibayar Netto</span>
-                <strong className="text-[#0B192C]">Rp 2.955.000</strong>
+                <span className="block text-[9.5px] text-slate-500 font-sans">Dibayar Bersih</span>
+                <strong className="text-[#059669]">Rp9.219.600</strong>
               </div>
             </div>
 
-            <div className="print-avoid-break break-inside-avoid grid grid-cols-3 gap-4 pt-2 text-center text-[10px] font-sans">
+            <table className="w-full border-collapse border border-slate-800 text-[10px] font-sans">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-slate-800 px-2 py-1 text-center w-8">No</th>
+                  <th className="border border-slate-800 px-2 py-1 text-left">Nama Barang / Judul Buku</th>
+                  <th className="border border-slate-800 px-2 py-1 text-center w-16">Vol</th>
+                  <th className="border border-slate-800 px-2 py-1 text-right w-24">Harga Satuan</th>
+                  <th className="border border-slate-800 px-2 py-1 text-right w-24">Jumlah</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono tabular-nums">
+                {SIAPBOS_BPU05_ITEMS.map((item) => (
+                  <tr key={item.no}>
+                    <td className="border border-slate-800 px-2 py-1 text-center">{item.no}</td>
+                    <td className="border border-slate-800 px-2 py-1 font-sans">{item.nama}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-center">{item.vol}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-right">{item.harga.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-right">{item.jumlah.toLocaleString('id-ID')}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-50 font-bold">
+                  <td colSpan={4} className="border border-slate-800 px-2 py-1 text-right font-sans">
+                    TOTAL NILAI FAKTUR (PJK-01 &amp; PJK-02 per 31 Jan 2026)
+                  </td>
+                  <td className="border border-slate-800 px-2 py-1 text-right">9.360.000</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div className="print-avoid-break break-inside-avoid grid grid-cols-3 gap-4 pt-1.5 text-center text-[10px] font-sans">
               <div>
-                <p>Mengetahui / Setuju Dibayar,</p>
+                <p>Mengetahui / Menyetujui,</p>
                 <p className="font-semibold">Kepala Sekolah</p>
-                <div className="h-9" />
-                <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
-                <p className="font-mono text-[9.5px]">NIP. 19800101 200501 1 001</p>
+                <div className="h-8" />
+                <p className="font-bold underline">(.............................)</p>
+                <p className="font-mono text-[9px]">NIP. .........................</p>
               </div>
               <div>
-                <p>Lunas Dibayar, 14 Feb 2026</p>
-                <p className="font-semibold">Bendahara BOSP</p>
-                <div className="h-9" />
-                <p className="font-bold underline">Nama Bendahara BOS, S.E.</p>
-                <p className="font-mono text-[9.5px]">NIP. 19900101 201501 2 001</p>
+                <p>Lunas Dibayar, 22 Jan 2026</p>
+                <p className="font-semibold">Bendahara Sekolah</p>
+                <div className="h-8" />
+                <p className="font-bold underline">(.............................)</p>
+                <p className="font-mono text-[9px]">NIP. .........................</p>
               </div>
               <div>
-                <p>Yang Menerima,</p>
-                <p className="font-semibold">CV Mitra Aksara Edukasi</p>
-                <div className="h-9" />
-                <p className="font-bold underline">H. Hendra Wijaya</p>
-                <p className="text-[9.5px]">Direktur / NPWP: 00.000.000.0-000</p>
+                <p>Yang Menerima (Meterai Rp10.000)</p>
+                <p className="font-semibold">{id.penyediaUtama.nama}</p>
+                <div className="h-8" />
+                <p className="font-bold underline">(.............................)</p>
+                <p className="text-[9px]">NPWP: {id.penyediaUtama.npwp}</p>
               </div>
             </div>
           </div>
 
-          {/* 2. Surat Pesanan / SPK */}
-          <div className="print-avoid-break break-inside-avoid pt-4 border-t-2 border-dashed border-slate-300 space-y-2 font-sans text-[11px]">
+          {/* 2. Kuitansi BPU-01 */}
+          <div className="print-avoid-break break-inside-avoid pt-3 border-t-2 border-dashed border-slate-300 space-y-2 font-sans text-[10.5px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
-                2. SURAT PESANAN / SURAT PERINTAH KERJA (SPK)
+                2. BPU-01 — BELANJA KERTAS HVS (NOTA {id.penyediaAtk.nota} · 18 JANUARI 2026)
               </p>
-              <span className="font-mono text-[10px] text-slate-700">
-                No. Surat (Auto-Sync Operator): 027/014/SD-SIPADU/II/2026
+              <span className="font-mono text-[9.5px] text-slate-700">
+                Kode: 06.05.08 · Rek: 5.1.02.01.01.0024 · {id.penyediaAtk.nama}
               </span>
             </div>
-            <p>
-              Memerintahkan kepada rekanan <strong>CV Mitra Aksara Edukasi</strong> untuk
-              menyediakan barang/jasa operasional berikut paling lambat 3 hari kerja:
-            </p>
-            <table className="w-full border-collapse border border-slate-800 text-[10.5px]">
+            <table className="w-full border-collapse border border-slate-800 text-[10px]">
               <thead>
                 <tr className="bg-slate-100">
                   <th className="border border-slate-800 px-2 py-1 text-center w-8">No</th>
-                  <th className="border border-slate-800 px-2 py-1 text-left">
-                    Uraian Barang &amp; Spesifikasi
-                  </th>
+                  <th className="border border-slate-800 px-2 py-1 text-left">Rincian Barang</th>
                   <th className="border border-slate-800 px-2 py-1 text-center w-16">Vol</th>
-                  <th className="border border-slate-800 px-2 py-1 text-right">Harga Satuan</th>
-                  <th className="border border-slate-800 px-2 py-1 text-right">Jumlah</th>
+                  <th className="border border-slate-800 px-2 py-1 text-right w-24">Harga</th>
+                  <th className="border border-slate-800 px-2 py-1 text-right w-24">Jumlah</th>
                 </tr>
               </thead>
               <tbody className="font-mono tabular-nums">
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1 text-center">1</td>
-                  <td className="border border-slate-800 px-2 py-1 font-sans">
-                    Kertas HVS A4 70gr Bola Dunia (1 Dus = 5 Rim)
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1 text-center">6 Dus</td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 265.000</td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 1.590.000</td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1 text-center">2</td>
-                  <td className="border border-slate-800 px-2 py-1 font-sans">
-                    Tinta Printer Epson 003 Original (Set 4 Warna)
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1 text-center">4 Set</td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 360.000</td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 1.440.000</td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1 text-center">3</td>
-                  <td className="border border-slate-800 px-2 py-1 font-sans">
-                    Spidol Snowman Whiteboard &amp; Map Ordner Arsip SPJ
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1 text-center">1 Pkt</td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 300.000</td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 300.000</td>
-                </tr>
+                {SIAPBOS_BPU01_ITEMS.map((item) => (
+                  <tr key={item.no}>
+                    <td className="border border-slate-800 px-2 py-1 text-center">{item.no}</td>
+                    <td className="border border-slate-800 px-2 py-1 font-sans">{item.nama}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-center">{item.vol}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-right">{item.harga.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-right">{item.jumlah.toLocaleString('id-ID')}</td>
+                  </tr>
+                ))}
                 <tr className="bg-slate-50 font-bold">
                   <td colSpan={4} className="border border-slate-800 px-2 py-1 text-right font-sans">
-                    TOTAL NILAI PENGADAAN (TERMASUK PAJAK)
+                    TOTAL BELANJA BPU-01 (LUNAS 18-01-2026)
                   </td>
-                  <td className="border border-slate-800 px-2 py-1 text-right">Rp 3.330.000</td>
+                  <td className="border border-slate-800 px-2 py-1 text-right">3.850.000</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        {/* Lembar 2: BAPB + BAST + Surat Tugas / SPPD */}
-        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
-          <div className="border-b-2 border-[#0B192C] pb-2 flex items-center justify-between font-sans text-xs">
+        {/* Lembar 2: BKU Ringkasan, BAST Barang & Jasa, BAPK/RPK, Realisasi 10 Komponen & SPTJM */}
+        <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[760px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-9 py-7 sm:py-9 text-slate-900 font-serif text-[11.5px] leading-relaxed space-y-4">
+          <div className="border-b-2 border-[#0B192C] pb-2 flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
             <span className="font-bold uppercase text-[#0B192C]">
-              MINI BUNDEL SPJ SIAPBOS — SD NEGERI NUSANTARA
+              RINGKASAN 9 DOKUMEN SIAP BOS SINKRON — {id.namaSekolah}
             </span>
             <span className="font-mono text-[10px] text-slate-600">
-              BAPB · BAST · ST/SPPD · Cek BKU
+              {id.periodeContoh} · Penutupan {id.tanggalPenutupanLabel}
             </span>
           </div>
 
-          <div className="space-y-1.5 font-sans text-[11px]">
-            <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
-              3. BERITA ACARA PEMERIKSAAN BARANG (BAPB) — NO. 027/015/BAPB/II/2026
-            </p>
-            <p>
-              Pada hari Jumat tanggal <strong>14 Februari 2026</strong>, Pengurus Barang Sekolah (
-              <strong>Siti Rahmawati, S.Pd.</strong>) telah memeriksa fisik seluruh item pengadaan
-              senilai <strong>Rp 3.330.000</strong> dari CV Mitra Aksara Edukasi dengan hasil:{' '}
-              <strong>100% Baru, Segel Utuh, Jumlah Lengkap, dan Sesuai SPK</strong>.
-            </p>
-          </div>
-
-          <div className="space-y-2 font-sans text-[11px] pt-2 border-t border-slate-200">
-            <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
-              4. BERITA ACARA SERAH TERIMA (BAST) — NO. 027/016/BAST/II/2026
-            </p>
-            <p>
-              Pihak Pertama (H. Hendra Wijaya / CV Mitra Aksara Edukasi) telah menyerahkan seluruh
-              barang dalam kondisi baik kepada Pihak Kedua (Kepala Sekolah Penerima BOSP) untuk
-              dimanfaatkan dalam kegiatan pembelajaran.
-            </p>
-            <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-6 pt-2 text-center text-[10px]">
-              <div>
-                <p>Pihak Pertama (Yang Menyerahkan),</p>
-                <div className="h-8" />
-                <p className="font-bold underline">H. Hendra Wijaya</p>
-                <p>CV Mitra Aksara Edukasi</p>
-              </div>
-              <div>
-                <p>Pihak Kedua (Yang Menerima),</p>
-                <div className="h-8" />
-                <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
-                <p className="font-mono">NIP. 19800101 200501 1 001</p>
-              </div>
+          {/* 3. BKU + Pembantu + BAPK/RPK */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-sans text-[10px] tabular-nums">
+            <div className="rounded border border-slate-300 bg-slate-50 p-2">
+              <span className="block text-slate-500">Penerimaan BKU</span>
+              <strong className="font-mono text-xs text-slate-900">{fmtRp(id.totalPenerimaanBku)}</strong>
+              <span className="block text-[9px] text-slate-500">T1 Rp85,5jt + PPh 22 Rp140,4rb</span>
+            </div>
+            <div className="rounded border border-slate-300 bg-slate-50 p-2">
+              <span className="block text-slate-500">Pengeluaran BKU</span>
+              <strong className="font-mono text-xs text-slate-900">{fmtRp(id.totalPengeluaranBku)}</strong>
+              <span className="block text-[9px] text-slate-500">BPU-01..10 + Setor PPh 22</span>
+            </div>
+            <div className="rounded border border-emerald-300 bg-emerald-50 p-2">
+              <span className="block text-emerald-800">Saldo Akhir BKU</span>
+              <strong className="font-mono text-xs text-emerald-900">{fmtRp(id.saldoAkhirBku)}</strong>
+              <span className="block text-[9px] text-emerald-700">Bank Rp60jt + Tunai Rp3.167.500</span>
+            </div>
+            <div className="rounded border border-amber-300 bg-amber-50 p-2">
+              <span className="block text-amber-900">Pajak (MAP {id.kodeMapPph22})</span>
+              <strong className="font-mono text-xs text-amber-950">Saldo Rp0 (Nihil)</strong>
+              <span className="block text-[9px] text-amber-800">DPP {fmtRp(SIAPBOS_PAJAK_TOTAL_DPP_JAN_2026)} · Setor Rp140.400</span>
             </div>
           </div>
 
-          <div className="print-avoid-break break-inside-avoid space-y-2 font-sans text-[11px] pt-3 border-t-2 border-dashed border-slate-300">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
-                5. SURAT TUGAS &amp; SPPD (OTOMATIS MASUK REGISTER SURAT OPERATOR)
-              </p>
-              <span className="font-mono text-[10px] text-slate-700">
-                No. SPPD: 094/017/SD-SIPADU/II/2026
-              </span>
-            </div>
-            <table className="w-full border-collapse border border-slate-800 text-[10.5px]">
+          {/* 4. BAST Barang & Jasa */}
+          <div className="space-y-1.5 font-sans text-[10.5px]">
+            <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
+              3. BAST BARANG ({id.nomorDokumen.bastBarang}) &amp; BAST JASA ({id.nomorDokumen.bastJasa})
+            </p>
+            <p className="text-[10.5px]">
+              • <strong>BAST Barang (22 Jan 2026, Faktur {id.nomorDokumen.fakturBpu05}):</strong>{' '}
+              180 eks Buku Teks Utama senilai <strong>Rp9.360.000</strong> dari <strong>{id.penyediaUtama.nama}</strong>.
+            </p>
+            <p className="text-[10.5px]">
+              • <strong>BAST Jasa Contoh Template (29 Jan 2026, SPK {id.nomorDokumen.spkJasa}):</strong>{' '}
+              {id.penyediaJasa.nama} — {SIAPBOS_BAST_JASA_ITEMS.map((i) => `${i.uraian.split(' ')[0]} ${i.vol}`).join(', ')}{' '}
+              = <strong>Rp1.800.000</strong> (catatan PPh Pasal 23 2%).
+            </p>
+          </div>
+
+          {/* 5. Laporan Realisasi 10 Komponen */}
+          <div className="space-y-1 font-sans text-[9.5px]">
+            <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
+              4. REALISASI PENGGUNAAN DANA TAHAP I (JANUARI 2026 — {id.serapanTahap1Persen})
+            </p>
+            <table className="w-full border-collapse border border-slate-800 tabular-nums">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-slate-800 px-1.5 py-1 text-center w-6">No</th>
+                  <th className="border border-slate-800 px-1.5 py-1 text-left">Komponen BOS Reguler</th>
+                  <th className="border border-slate-800 px-1.5 py-1 text-right">Pagu T1</th>
+                  <th className="border border-slate-800 px-1.5 py-1 text-right">Realisasi Jan</th>
+                  <th className="border border-slate-800 px-1.5 py-1 text-right">Sisa T1</th>
+                  <th className="border border-slate-800 px-1.5 py-1 text-center w-12">Serap</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1.5 font-semibold w-44 bg-slate-50">
-                    Pegawai Ditugaskan
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1.5">
-                    Siti Rahmawati, S.Pd. · Penata Muda Tk.I (III/b) · Operator &amp; Pengurus Barang
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1.5 font-semibold bg-slate-50">
-                    Maksud &amp; Tujuan
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1.5">
-                    Verifikasi SPJ BOSP Tahap I &amp; Rekonsiliasi ARKAS di Dinas Pendidikan Kab.
-                    Nusantara
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1.5 font-semibold bg-slate-50">
-                    Biaya Perjalanan Dinas
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1.5 font-mono tabular-nums">
-                    Uang Harian Rp 150.000 + Transport PP Rp 100.000 = <strong>Rp 250.000</strong>{' '}
-                    (Lunas)
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-800 px-2 py-1.5 font-semibold bg-slate-50">
-                    Status Kelengkapan Audit
-                  </td>
-                  <td className="border border-slate-800 px-2 py-1.5 font-semibold text-[#059669]">
-                    Terverifikasi: BKU, Pembantu Pajak, BA Kas &amp; SPTJM sinkron otomatis 100%
-                  </td>
+                {SIAPBOS_COMPONENTS_10_2026.map((c) => (
+                  <tr key={c.no}>
+                    <td className="border border-slate-800 px-1.5 py-0.5 text-center">{c.no}</td>
+                    <td className="border border-slate-800 px-1.5 py-0.5">{c.komponen}</td>
+                    <td className="border border-slate-800 px-1.5 py-0.5 text-right font-mono">{c.tahap1.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-1.5 py-0.5 text-right font-mono">{c.realisasiJan.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-1.5 py-0.5 text-right font-mono">{(c.tahap1 - c.realisasiJan).toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-1.5 py-0.5 text-center font-mono font-semibold">{c.serapLabel}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-100 font-bold">
+                  <td colSpan={2} className="border border-slate-800 px-1.5 py-1 text-right">TOTAL TAHAP I</td>
+                  <td className="border border-slate-800 px-1.5 py-1 text-right font-mono">85.500.000</td>
+                  <td className="border border-slate-800 px-1.5 py-1 text-right font-mono text-[#059669]">22.332.500</td>
+                  <td className="border border-slate-800 px-1.5 py-1 text-right font-mono">63.167.500</td>
+                  <td className="border border-slate-800 px-1.5 py-1 text-center font-mono">26,1%</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          {/* 6. BAPK, RPK & SPTJM */}
+          <div className="print-avoid-break break-inside-avoid pt-2 border-t border-slate-200 font-sans text-[10px] space-y-1.5">
+            <p className="font-bold uppercase text-xs text-[#0B192C] font-serif">
+              5. BAPK ({id.nomorDokumen.bapk}), RPK ({id.nomorDokumen.rpk}) &amp; SPTJM ({id.nomorDokumen.sptjm})
+            </p>
+            <p>
+              Pecahan fisik tunai per Sabtu, {id.tanggalPenutupanLabel}:{' '}
+              {SIAPBOS_PECAHAN_FISIK_JAN_2026.map((p) => `${p.qty}×${p.nominal >= 1000 ? `${p.nominal / 1000}rb` : p.nominal}`).join(', ')}{' '}
+              = <strong>Rp3.167.500</strong> + Saldo Bank <strong>Rp60.000.000</strong> = <strong>Rp63.167.500</strong> (Selisih <strong>Rp0 / Nihil</strong>).
+            </p>
+            <p className="text-emerald-800 font-semibold">
+              Seluruh 9 dokumen contoh + RKAS &amp; Rincian Alokasi 10 Komponen ({fmtRp(id.totalPaguTahunan)}) sinkron 100% mengacu {id.regulasiAcuan}.
+            </p>
           </div>
         </div>
       </div>

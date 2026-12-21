@@ -93,6 +93,28 @@ export const SIPADU_OFFICIAL_FAQS: SipaduFaqItem[] = [
       </>
     ),
   },
+  {
+    question:
+      'Apa dasar format laporan SIAP BOS dan Administrasi Kepala Sekolah ini? Apakah sesuai format resmi?',
+    answer: (
+      <>
+        Format pembukuan inti kami sepenuhnya mengikuti regulasi resmi terbaru (
+        <strong className="font-bold text-[#0B192C]">Permendikdasmen No. 8 Tahun 2025</strong>,{' '}
+        <strong className="font-bold text-[#0B192C]">ARKAS 4</strong>, dan{' '}
+        <strong className="font-bold text-[#0B192C]">Format BOS K-2 e-RKAM V2 Kemenag</strong>).
+        Untuk dokumen pendukung SPJ serta administrasi Kepala Sekolah (RKJM, RKT, KSP/KOM,
+        Supervisi/PKG, EDS/KIB, BAST, SPMU, SPTJM, dll.), formatnya disusun mengacu pada{' '}
+        <strong className="font-bold text-[#0B192C]">UU No. 20 Tahun 2003</strong>,{' '}
+        <strong className="font-bold text-[#0B192C]">
+          PP No. 57 Tahun 2021 jo. PP No. 4 Tahun 2022
+        </strong>
+        , <strong className="font-bold text-[#0B192C]">Permendikbudristek No. 9 Tahun 2022</strong>
+        , serta kelaziman pemeriksaan Dinas Pendidikan/Inspektorat. Seluruh template bersifat
+        fleksibel sehingga dapat langsung disesuaikan dengan kop, tata naskah dinas, dan aturan
+        daerah masing-masing.
+      </>
+    ),
+  },
 ];
 
 interface SipaduFaqSectionProps {

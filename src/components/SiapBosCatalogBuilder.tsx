@@ -29,6 +29,19 @@ import {
 } from '../data/siapbosDocCatalog.ts';
 import { blankOr, formatIndonesianDate } from '../data/schoolTemplates.ts';
 import { downloadSchoolDocumentPdf, printSchoolDocument } from '../utils/schoolExport.ts';
+import {
+  SIAPBOS_BANK_JAN_2026,
+  SIAPBOS_BAST_JASA_ITEMS,
+  SIAPBOS_BKU_JAN_2026,
+  SIAPBOS_BPU01_ITEMS,
+  SIAPBOS_BPU05_ITEMS,
+  SIAPBOS_COMPONENTS_10_2026,
+  SIAPBOS_KAS_TUNAI_JAN_2026,
+  SIAPBOS_PAJAK_REKAP_JAN_2026,
+  SIAPBOS_PAJAK_TOTAL_DPP_JAN_2026,
+  SIAPBOS_PECAHAN_FISIK_JAN_2026,
+  SIAPBOS_SAMPLE_IDENTITY,
+} from '../data/siapbosSample2026.ts';
 import { ThreeStepWorkflowBar } from './ThreeStepWorkflowBar.tsx';
 
 export interface SiapbosCatalogPrefill {
@@ -90,8 +103,8 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
 
   // Admin-only editable identity overrides (strictly readOnly when isAdminMode === false)
   const [adminIdentity, setAdminIdentity] = useState({
-    namaSekolah: schoolSettings.namaSekolah || workspace.profile.namaSekolah || 'SD/MI PERCONTOHAN SIPADU',
-    npsn: schoolSettings.npsn || workspace.profile.npsn || '00000000',
+    namaSekolah: schoolSettings.namaSekolah || workspace.profile.namaSekolah || SIAPBOS_SAMPLE_IDENTITY.namaSekolah,
+    npsn: schoolSettings.npsn || workspace.profile.npsn || SIAPBOS_SAMPLE_IDENTITY.npsn,
     namaKepsek: schoolSettings.namaKepalaSekolah || workspace.profile.namaKepalaSekolah || 'Nama Kepala Sekolah, S.Pd.',
     nipKepsek: schoolSettings.nipKepalaSekolah || workspace.profile.nipKepalaSekolah || '19800101 200501 1 001',
     namaBendahara: workspace.profile.namaBendahara || 'Nama Bendahara BOS, S.E.',
@@ -104,8 +117,8 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
         namaSekolah:
           schoolSettings.namaSekolah?.trim() ||
           workspace.profile.namaSekolah?.trim() ||
-          'SD/MI PERCONTOHAN SIPADU',
-        npsn: schoolSettings.npsn?.trim() || workspace.profile.npsn?.trim() || '00000000',
+          SIAPBOS_SAMPLE_IDENTITY.namaSekolah,
+        npsn: schoolSettings.npsn?.trim() || workspace.profile.npsn?.trim() || SIAPBOS_SAMPLE_IDENTITY.npsn,
         namaKepsek:
           schoolSettings.namaKepalaSekolah?.trim() ||
           workspace.profile.namaKepalaSekolah?.trim() ||
@@ -168,15 +181,15 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   };
   const valStr = (key: string, fallback = '-') => formValues[key]?.trim() || fallback;
-  const cityLabel = blankOr(schoolSettings.kotaTempatCetak, 'Kota Pendidikan');
+  const cityLabel = blankOr(schoolSettings.kotaTempatCetak, 'Kabupaten / Kota (Contoh)');
   const dateLabel = formValues.tanggalDokumen
     ? formatIndonesianDate(formValues.tanggalDokumen)
-    : formatIndonesianDate(new Date().toISOString().slice(0, 10));
+    : SIAPBOS_SAMPLE_IDENTITY.tanggalPenutupanLabel;
 
   const kuitansiTax = useMemo(() => {
-    const bruto = num('nominalBruto', 3330000);
+    const bruto = num('nominalBruto', 9_360_000);
     const hasPpn = formValues.ppnMode === 'Termasuk PPN 11%';
-    const pphMode = formValues.pphMode || 'Tanpa PPh';
+    const pphMode = formValues.pphMode || 'PPh 22 (1,5% Barang)';
     const jenisTransaksi = pphMode.includes('21')
       ? 'HONORARIUM'
       : pphMode.includes('23')
@@ -194,30 +207,50 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
     });
   }, [formValues.nominalBruto, formValues.pphMode, formValues.ppnMode]);
 
-  const paguTotal = num('paguTotal', 126000000);
-  const realisasiTotal = num('realisasiTotal', Math.round(paguTotal * 0.92));
-
-  const rkasRows = useMemo(
-    () => [
-      { kode: '05.02', rek: '5.1.02.01.01.0001', komponen: 'Pengembangan Perpustakaan & Buku Teks', vol: '160 Eks', pct: 18, pagu: Math.round(paguTotal * 0.18), real: Math.round(realisasiTotal * 0.19) },
-      { kode: '03.05', rek: '5.1.02.01.01.0024', komponen: 'Pelaksanaan Asesmen, KKG & ATK Pembelajaran', vol: '1 Paket', pct: 22, pagu: Math.round(paguTotal * 0.22), real: Math.round(realisasiTotal * 0.22) },
-      { kode: '05.05', rek: '5.1.02.02.01.0013', komponen: 'Pembayaran Honorarium & Kegiatan Ekstrakurikuler', vol: '12 Bln', pct: 25, pagu: Math.round(paguTotal * 0.25), real: Math.round(realisasiTotal * 0.24) },
-      { kode: '05.08', rek: '5.1.02.03.02.0010', komponen: 'Pemeliharaan Sarana Prasarana Sekolah', vol: '4 Ruang', pct: 17, pagu: Math.round(paguTotal * 0.17), real: Math.round(realisasiTotal * 0.16) },
-      { kode: '07.12', rek: '5.1.02.02.01.0061', komponen: 'Langganan Daya, Listrik & Internet Sekolah', vol: '12 Bln', pct: 18, pagu: paguTotal - (Math.round(paguTotal * 0.18) + Math.round(paguTotal * 0.22) + Math.round(paguTotal * 0.25) + Math.round(paguTotal * 0.17)), real: realisasiTotal - (Math.round(realisasiTotal * 0.19) + Math.round(realisasiTotal * 0.22) + Math.round(realisasiTotal * 0.24) + Math.round(realisasiTotal * 0.16)) },
-    ],
-    [paguTotal, realisasiTotal]
+  const paguTotal = num(
+    'paguTotal',
+    activeDoc.id === 'laporan_realisasi'
+      ? SIAPBOS_SAMPLE_IDENTITY.paguTahap1
+      : SIAPBOS_SAMPLE_IDENTITY.totalPaguTahunan
   );
+  const realisasiTotal = num('realisasiTotal', SIAPBOS_SAMPLE_IDENTITY.totalRealisasiBelanjaJan);
+
+  const rkasRows = useMemo(() => {
+    const basePagu =
+      activeDoc.id === 'laporan_realisasi'
+        ? SIAPBOS_SAMPLE_IDENTITY.paguTahap1
+        : SIAPBOS_SAMPLE_IDENTITY.totalPaguTahunan;
+    const scale = paguTotal / basePagu;
+    return SIAPBOS_COMPONENTS_10_2026.map((c) => {
+      const rowBasePagu = activeDoc.id === 'laporan_realisasi' ? c.tahap1 : c.tahunan;
+      const pagu = Math.round(rowBasePagu * scale);
+      const real =
+        activeDoc.id === 'laporan_realisasi' &&
+        Math.abs(paguTotal - SIAPBOS_SAMPLE_IDENTITY.paguTahap1) < 1 &&
+        Math.abs(realisasiTotal - SIAPBOS_SAMPLE_IDENTITY.totalRealisasiBelanjaJan) < 1
+          ? c.realisasiJan
+          : Math.round((c.realisasiJan / SIAPBOS_SAMPLE_IDENTITY.totalRealisasiBelanjaJan) * realisasiTotal);
+      return {
+        kode: c.kode,
+        rek: c.rek,
+        komponen: c.komponen,
+        uraianSingkat: c.uraianSingkat,
+        vol: activeDoc.id === 'laporan_realisasi' ? c.serapLabel : `${c.porsi.toFixed(1).replace('.', ',')}%`,
+        pct: c.porsi,
+        tahap1: Math.round(c.tahap1 * (paguTotal / SIAPBOS_SAMPLE_IDENTITY.totalPaguTahunan)),
+        tahap2: Math.round(c.tahap2 * (paguTotal / SIAPBOS_SAMPLE_IDENTITY.totalPaguTahunan)),
+        pagu,
+        real,
+        keteranganJan: c.keteranganJan,
+      };
+    });
+  }, [activeDoc.id, paguTotal, realisasiTotal]);
 
   const bkuRows = useMemo(() => {
-    const saldoAwal = num('saldoAwal', 12500000);
-    const items = [
-      { tgl: '02 Des 2026', bukti: 'BKM-001', kode: '4.1.01', uraian: 'Saldo Awal Kas / Penerimaan BOSP Tahap 2', debet: saldoAwal, kredit: 0 },
-      { tgl: '05 Des 2026', bukti: 'BKK-011', kode: '5.1.02.01', uraian: 'Pengadaan Buku Teks Utama & Koleksi Perpustakaan', debet: 0, kredit: 4850000 },
-      { tgl: '12 Des 2026', bukti: 'BKK-012', kode: '5.1.02.02', uraian: 'Pembayaran Langganan Internet & Listrik Sekolah', debet: 0, kredit: 1250000 },
-      { tgl: '16 Des 2026', bukti: 'BKP-013', kode: '2.1.01', uraian: 'Pungut PPN 11% & PPh 22 Belanja ATK (No. Bukti Kuitansi: BKK-014)', debet: 375000, kredit: 0 },
-      { tgl: '19 Des 2026', bukti: 'BKK-014', kode: '5.1.02.01', uraian: 'Belanja Kertas HVS, Tinta Printer & Map Arsip SPJ', debet: 0, kredit: 3330000 },
-      { tgl: '22 Des 2026', bukti: 'SSP-014', kode: '2.1.01', uraian: 'Setor Pajak PPN & PPh 22 ke Kas Negara (Ref: BKK-014)', debet: 0, kredit: 375000 },
-    ];
+    const saldoAwal = Number(String(formValues.saldoAwal ?? '0').replace(/[^\d.-]/g, '')) || 0;
+    const items = SIAPBOS_BKU_JAN_2026.map((row, idx) =>
+      idx === 0 ? { ...row, debet: saldoAwal } : { ...row }
+    );
     let running = 0;
     return items.map((row) => {
       running = running + row.debet - row.kredit;
@@ -225,16 +258,7 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
     });
   }, [formValues.saldoAwal]);
 
-  const pajakRows = useMemo(
-    () => [
-      { no: 1, tgl: '05 Des 2026', bukti: 'BKK-011', jenis: 'PPN 11%', rekanan: 'Toko Buku Cerdas', ntpn: '7B4C91E2A014', pungut: 480000, setor: 480000 },
-      { no: 2, tgl: '05 Des 2026', bukti: 'BKK-011', jenis: 'PPh 22 (1,5%)', rekanan: 'Toko Buku Cerdas', ntpn: '9D2F44C8B112', pungut: 65000, setor: 65000 },
-      { no: 3, tgl: '19 Des 2026', bukti: 'BKK-014', jenis: 'PPN 11%', rekanan: 'CV Mitra Aksara', ntpn: '4E8A12D7F091', pungut: 330000, setor: 330000 },
-      { no: 4, tgl: '19 Des 2026', bukti: 'BKK-014', jenis: 'PPh 22 (1,5%)', rekanan: 'CV Mitra Aksara', ntpn: '6C1B88E3A554', pungut: 45000, setor: 45000 },
-      { no: 5, tgl: '26 Des 2026', bukti: 'BKK-015', jenis: 'PPh 21 (5%)', rekanan: 'Narasumber Workshop', ntpn: '3F7D50C2E881', pungut: 75000, setor: 75000 },
-    ],
-    []
-  );
+  const pajakRows = SIAPBOS_PAJAK_REKAP_JAN_2026;
 
   const renderKop = () => (
     <header className="print-avoid-break break-inside-avoid border-b-[3px] border-double border-slate-900 pb-2.5 flex items-center justify-between gap-3">
@@ -251,13 +275,16 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
       </div>
       <div className="flex-1 text-center space-y-0.5 leading-tight">
         <p className="text-[9.5px] font-bold uppercase tracking-wide text-slate-800">
-          {kopSurat.headerLine1.trim() || `PEMERINTAH ${cityLabel.toUpperCase()} · DINAS PENDIDIKAN`}
+          {kopSurat.headerLine1.trim() || SIAPBOS_SAMPLE_IDENTITY.pemdaHeader}
         </p>
         <h2 className="text-sm sm:text-base font-bold uppercase text-[#0F294A] font-serif">
           {identity.namaSekolah}
         </h2>
         <p className="text-[9px] text-slate-600 font-sans">
-          {blankOr(schoolSettings.alamatSekolah, 'Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id')} · NPSN: {identity.npsn} · Pengelola Dana BOS/BOSP
+          {blankOr(schoolSettings.alamatSekolah, SIAPBOS_SAMPLE_IDENTITY.alamat)} · NPSN: {identity.npsn} · NPWP: {SIAPBOS_SAMPLE_IDENTITY.npwpSekolah}
+        </p>
+        <p className="text-[8.5px] text-emerald-800 font-sans font-semibold">
+          Acuan Regulasi: {SIAPBOS_SAMPLE_IDENTITY.regulasiAcuan} · Pengelola Dana BOSP Reguler TA 2026
         </p>
       </div>
       <div className="w-12 h-12 flex items-center justify-center shrink-0">
@@ -346,8 +373,8 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
         const totalPagu = rkasRows.reduce((s, r) => s + r.pagu, 0);
         const totalReal = rkasRows.reduce((s, r) => s + r.real, 0);
         const sisaTotal = totalPagu - totalReal;
-        const pctSerapan = totalPagu > 0 ? Math.round((totalReal / totalPagu) * 100) : 0;
-        const jumlahSiswa = num('jumlahSiswa', 140);
+        const pctSerapan = totalPagu > 0 ? ((totalReal / totalPagu) * 100).toFixed(1).replace('.', ',') : '0,0';
+        const jumlahSiswa = num('jumlahSiswa', SIAPBOS_SAMPLE_IDENTITY.jumlahMurid);
         return (
           <div className="space-y-3 text-[10.5px] font-sans">
             <div className="text-center space-y-0.5">
@@ -502,17 +529,8 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
         const totDebet = bkuRows.reduce((s, r) => s + r.debet, 0);
         const totKredit = bkuRows.reduce((s, r) => s + r.kredit, 0);
         const jenisBuku = valStr('jenisBuku', 'Semua (Kas, Bank & Pajak)');
-        const kasTunaiRows = [
-          { tgl: '02 Des 2026', bukti: 'BKM-T01', uraian: 'Tarik Tunai dari Rekening Bank BOS', debet: 4800000, kredit: 0 },
-          { tgl: '19 Des 2026', bukti: 'BKK-014', uraian: 'Pembayaran Belanja ATK, HVS & Tinta Printer', debet: 0, kredit: 3330000 },
-          { tgl: '23 Des 2026', bukti: 'BKK-015', uraian: 'Belanja Konsumsi Rapat Dewan Guru / Komite', debet: 0, kredit: 450000 },
-        ];
-        const bankRows = [
-          { tgl: '02 Des 2026', bukti: 'BKM-001', uraian: 'Saldo Awal Rekening Giro/Tabungan Bank BOS', debet: num('saldoAwal', 12500000), kredit: 0 },
-          { tgl: '02 Des 2026', bukti: 'BKK-T01', uraian: 'Penarikan Tunai Operasional ke Kas Bendahara', debet: 0, kredit: 4800000 },
-          { tgl: '05 Des 2026', bukti: 'BKK-011', uraian: 'Transfer Pembayaran Buku Teks Perpustakaan', debet: 0, kredit: 4850000 },
-          { tgl: '12 Des 2026', bukti: 'BKK-012', uraian: 'Auto-debet Tagihan Listrik & Internet Sekolah', debet: 0, kredit: 1250000 },
-        ];
+        const kasTunaiRows = [...SIAPBOS_KAS_TUNAI_JAN_2026];
+        const bankRows = [...SIAPBOS_BANK_JAN_2026];
         const showTunai = activeDoc.id === 'buku_pembantu' && (jenisBuku.includes('Semua') || jenisBuku.includes('Tunai'));
         const showBank = activeDoc.id === 'buku_pembantu' && (jenisBuku.includes('Semua') || jenisBuku.includes('Bank'));
         const showPajak = activeDoc.id === 'buku_pembantu' && (jenisBuku.includes('Semua') || jenisBuku.includes('Pajak'));
@@ -665,10 +683,12 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
                 {showPajak &&
                   renderMiniLedger(
                     'III. Buku Pembantu Pajak (PPN / PPh 21 / PPh 22 / PPh 23)',
-                    pajakRows.flatMap((p) => [
-                      { tgl: p.tgl, bukti: `${p.bukti}/PJK`, uraian: `Pungut ${p.jenis} — ${p.rekanan}`, debet: p.pungut, kredit: 0 },
-                      { tgl: p.tgl, bukti: p.ntpn, uraian: `Setor ${p.jenis} ke Kas Negara (NTPN)`, debet: 0, kredit: p.setor },
-                    ])
+                    pajakRows
+                      .filter((p) => p.pungut > 0 || p.setor > 0)
+                      .flatMap((p) => [
+                        { tgl: p.tgl, bukti: p.noPungut, uraian: `Terima ${p.jenis} — ${p.uraian}`, debet: p.pungut, kredit: 0 },
+                        { tgl: p.tglSetor, bukti: p.ntpn, uraian: `Setor ${p.jenis} ke Kas Negara (Kode MAP ${SIAPBOS_SAMPLE_IDENTITY.kodeMapPph22})`, debet: 0, kredit: p.setor },
+                      ])
                   )}
                 <p className="text-[10px] font-serif leading-relaxed text-justify text-slate-700">
                   Ketiga buku pembantu di atas merupakan rincian rekonsiliasi dari Buku Kas Umum (BKU) dan telah dicocokkan dengan fisik kas brankas, rekening koran bank, serta bukti setor pajak negara (NTPN).
@@ -685,19 +705,19 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
       }
 
       case 'kuitansi': {
-        const bruto = num('nominalBruto', 3330000);
+        const bruto = num('nominalBruto', 9_360_000);
         return (
           <div className="space-y-3 text-[11px] font-sans">
             <div className="flex items-start justify-between border-b border-slate-300 pb-2">
               <div>
-                <h3 className="text-sm font-bold uppercase text-[#0F294A]">KUITANSI / BUKTI PEMBAYARAN</h3>
+                <h3 className="text-sm font-bold uppercase text-[#0F294A]">KUITANSI / BUKTI PENGELUARAN UANG (BPU)</h3>
                 <p className="text-[10px] text-slate-600">
-                  No. Bukti: <strong className="font-mono">{valStr('nomorBukti', 'BKU-2026-014')}</strong> · TA {valStr('tahunAnggaran', '2026')} ({valStr('tahap', 'Tahap 2')})
+                  No. Bukti: <strong className="font-mono">{valStr('nomorBukti', 'BPU-05')}</strong> · TA {valStr('tahunAnggaran', '2026')} ({valStr('tahap', 'Tahap 1')})
                 </p>
               </div>
               <div className="text-right text-[10px]">
                 <p className="text-slate-500">Kode Rekening</p>
-                <p className="font-mono font-bold">{valStr('kodeRekening', '5.1.02.01.01.0024')}</p>
+                <p className="font-mono font-bold">{valStr('kodeRekening', '5.2.05.01.01.0001')}</p>
               </div>
             </div>
             <table className="w-full leading-relaxed">
@@ -705,10 +725,10 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
                 <tr className="print-avoid-break">
                   <td className="w-40 py-1 font-semibold">Sudah terima dari</td>
                   <td className="w-3">:</td>
-                  <td>Bendahara Dana BOS/BOSP {identity.namaSekolah}</td>
+                  <td>Bendahara BOSP Reguler {identity.namaSekolah}</td>
                 </tr>
                 <tr className="print-avoid-break">
-                  <td className="py-1 font-semibold">Uang sejumlah</td>
+                  <td className="py-1 font-semibold">Uang sebanyak</td>
                   <td>:</td>
                   <td className="italic font-semibold bg-slate-50 px-2 border border-slate-300">
                     {terbilangRupiah(bruto)}
@@ -717,18 +737,20 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
                 <tr className="print-avoid-break">
                   <td className="py-1 font-semibold align-top">Untuk pembayaran</td>
                   <td className="align-top">:</td>
-                  <td>{valStr('uraianTransaksi', 'Pengadaan perlengkapan pembelajaran dan operasional sekolah.')}</td>
+                  <td>{valStr('uraianTransaksi', 'Pengadaan Buku Teks Utama Kurikulum Nasional sebanyak 180 eksemplar @ Rp52.000 sesuai Faktur INV/2026/01/042.')}</td>
                 </tr>
               </tbody>
             </table>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border border-slate-800 bg-slate-50 p-2.5 text-[10.5px] print-avoid-break">
               <div>
-                <p className="text-slate-500 text-[9.5px]">Nominal Bruto</p>
+                <p className="text-slate-500 text-[9.5px]">Jumlah Kotor</p>
                 <p className="font-mono font-bold tabular-nums">{fmt(kuitansiTax.nominalBruto)}</p>
               </div>
               <div>
-                <p className="text-slate-500 text-[9.5px]">PPN 11%</p>
-                <p className="font-mono font-bold tabular-nums">{fmt(kuitansiTax.nominalPpn)}</p>
+                <p className="text-slate-500 text-[9.5px]">PPN</p>
+                <p className="font-mono font-bold tabular-nums">
+                  {kuitansiTax.nominalPpn > 0 ? fmt(kuitansiTax.nominalPpn) : 'Dibebaskan'}
+                </p>
               </div>
               <div>
                 <p className="text-slate-500 text-[9.5px]">PPh (21/22/23)</p>
@@ -737,45 +759,91 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
                 </p>
               </div>
               <div>
-                <p className="text-slate-500 text-[9.5px]">Diterima Bersih</p>
+                <p className="text-slate-500 text-[9.5px]">Dibayar Bersih</p>
                 <p className="font-mono font-bold tabular-nums text-[#059669]">
                   {fmt(kuitansiTax.nominalNetto)}
                 </p>
               </div>
             </div>
-            {renderSignatures({ role: 'Penerima / Rekanan,', name: valStr('rekanan', 'CV Mitra Aksara') })}
+
+            <div className="print-avoid-break space-y-1">
+              <p className="text-[10px] font-bold uppercase text-[#0F294A]">
+                Rincian Faktur Lampiran BPU-05 ({SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.fakturBpu05} · NPWP {SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.npwp})
+              </p>
+              <table className="w-full border-collapse border border-slate-800 text-[9.5px]">
+                <thead>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-800 px-2 py-1 text-center w-8">No</th>
+                    <th className="border border-slate-800 px-2 py-1 text-left">Nama Barang / Judul Buku</th>
+                    <th className="border border-slate-800 px-2 py-1 text-center w-16">Vol</th>
+                    <th className="border border-slate-800 px-2 py-1 text-right w-24">Harga</th>
+                    <th className="border border-slate-800 px-2 py-1 text-right w-24">Jumlah</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono tabular-nums">
+                  {SIAPBOS_BPU05_ITEMS.map((item) => (
+                    <tr key={item.no}>
+                      <td className="border border-slate-800 px-2 py-1 text-center">{item.no}</td>
+                      <td className="border border-slate-800 px-2 py-1 font-sans">{item.nama}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-center">{item.vol}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-right">{item.harga.toLocaleString('id-ID')}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-right">{item.jumlah.toLocaleString('id-ID')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-[9.5px] text-slate-600 pt-1">
+                Contoh BPU Operasional lainnya — <strong>BPU-01 (18-01-2026, {SIAPBOS_SAMPLE_IDENTITY.penyediaAtk.nama}, {SIAPBOS_SAMPLE_IDENTITY.penyediaAtk.nota}):</strong>{' '}
+                {SIAPBOS_BPU01_ITEMS.map((i) => `${i.nama.split(' (')[0]} ${i.vol}`).join(' + ')} = <strong>Rp3.850.000</strong>.
+              </p>
+            </div>
+
+            {renderSignatures({
+              role: 'Penerima / Penyedia,',
+              name: valStr('rekanan', SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.nama),
+              sub: 'Meterai Rp10.000',
+            })}
           </div>
         );
       }
 
       case 'bapk':
       case 'register_penutupan_kas': {
-        const sTunai = num('saldoTunai', 1450000);
-        const sBank = num('saldoBank', 8650000);
-        const sBuku = num('saldoBuku', 10100000);
+        const sTunai = num('saldoTunai', SIAPBOS_SAMPLE_IDENTITY.saldoTunaiAkhir);
+        const sBank = num('saldoBank', SIAPBOS_SAMPLE_IDENTITY.saldoBankAkhir);
+        const sBuku = num('saldoBuku', SIAPBOS_SAMPLE_IDENTITY.saldoAkhirBku);
         const totalFisik = sTunai + sBank;
         const selisih = totalFisik - sBuku;
-        const pecahanRows = [
-          { nominal: 100000, lembar: Math.floor(sTunai / 100000) },
-          { nominal: 50000, lembar: Math.floor((sTunai % 100000) / 50000) },
-          { nominal: 20000, lembar: Math.floor((sTunai % 50000) / 20000) },
-          { nominal: 10000, lembar: Math.floor((sTunai % 20000) / 10000) },
-          { nominal: 5000, lembar: Math.floor((sTunai % 10000) / 5000) },
-        ];
-        const sisaLogam = sTunai % 5000;
+        const isDefaultSampleTunai = sTunai === SIAPBOS_SAMPLE_IDENTITY.saldoTunaiAkhir;
+        const pecahanRows = isDefaultSampleTunai
+          ? SIAPBOS_PECAHAN_FISIK_JAN_2026.map((p) => ({
+              label: p.label,
+              qtyText: `${p.qty} ${p.unit}`,
+              jumlah: p.jumlah,
+            }))
+          : [
+              { label: 'Uang Kertas Pecahan Rp100.000', qtyText: `${Math.floor(sTunai / 100000)} lembar`, jumlah: Math.floor(sTunai / 100000) * 100000 },
+              { label: 'Uang Kertas Pecahan Rp50.000', qtyText: `${Math.floor((sTunai % 100000) / 50000)} lembar`, jumlah: Math.floor((sTunai % 100000) / 50000) * 50000 },
+              { label: 'Uang Kertas Pecahan Rp20.000', qtyText: `${Math.floor((sTunai % 50000) / 20000)} lembar`, jumlah: Math.floor((sTunai % 50000) / 20000) * 20000 },
+              { label: 'Uang Kertas Pecahan Rp5.000', qtyText: `${Math.floor((sTunai % 20000) / 5000)} lembar`, jumlah: Math.floor((sTunai % 20000) / 5000) * 5000 },
+              { label: 'Uang Kertas Kecil / Logam', qtyText: '1 paket', jumlah: sTunai % 5000 },
+            ].filter((r) => r.jumlah > 0);
         return (
           <div className="space-y-3 text-[10.5px] font-serif leading-relaxed">
             <div className="text-center space-y-0.5 font-sans">
               <h3 className="text-xs sm:text-sm font-bold uppercase text-[#0F294A] underline underline-offset-4">
                 {activeDoc.id === 'bapk'
                   ? 'BERITA ACARA PEMERIKSAAN KAS (BAPK)'
-                  : 'REGISTER PENUTUPAN KAS BULANAN / TAHUNAN'}
+                  : 'REGISTER PENUTUPAN KAS'}
               </h3>
               <p className="text-[10px] text-slate-600">
-                {activeDoc.id === 'bapk'
-                  ? `Nomor: ${valStr('nomorDokumen', '900/012/BAPK/XII/2026')}`
-                  : `Periode Penutupan: ${valStr('bulanLabel', 'Desember 2026')}`}{' '}
-                · Tahun Anggaran {valStr('tahunAnggaran', '2026')}
+                Nomor:{' '}
+                <strong className="font-mono">
+                  {activeDoc.id === 'bapk'
+                    ? valStr('nomorDokumen', SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.bapk)
+                    : SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.rpk}
+                </strong>{' '}
+                · Periode {valStr('bulanLabel', SIAPBOS_SAMPLE_IDENTITY.periodeContoh)}
               </p>
             </div>
 
@@ -838,23 +906,14 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
               </thead>
               <tbody>
                 {pecahanRows.map((p) => (
-                  <tr key={p.nominal}>
-                    <td className="border border-slate-800 px-2 py-1">Uang Kertas {fmt(p.nominal)}</td>
-                    <td className="border border-slate-800 px-2 py-1 text-center font-mono">{p.lembar} lbr</td>
+                  <tr key={p.label}>
+                    <td className="border border-slate-800 px-2 py-1">{p.label}</td>
+                    <td className="border border-slate-800 px-2 py-1 text-center font-mono">{p.qtyText}</td>
                     <td className="border border-slate-800 px-2 py-1 text-right font-mono tabular-nums">
-                      {(p.nominal * p.lembar).toLocaleString('id-ID')}
+                      {p.jumlah.toLocaleString('id-ID')}
                     </td>
                   </tr>
                 ))}
-                {sisaLogam > 0 && (
-                  <tr>
-                    <td className="border border-slate-800 px-2 py-1">Uang Kertas Kecil / Logam</td>
-                    <td className="border border-slate-800 px-2 py-1 text-center font-mono">1 pkt</td>
-                    <td className="border border-slate-800 px-2 py-1 text-right font-mono tabular-nums">
-                      {sisaLogam.toLocaleString('id-ID')}
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
 
@@ -883,15 +942,15 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
       }
 
       case 'bast': {
-        const nilai = num('nominalBruto', 3330000);
+        const nilai = num('nominalBruto', 9_360_000);
         return (
           <div className="space-y-3 text-[10.5px] font-serif leading-relaxed">
             <div className="text-center space-y-0.5 font-sans">
               <h3 className="text-xs sm:text-sm font-bold uppercase text-[#0F294A] underline underline-offset-4">
-                BERITA ACARA SERAH TERIMA BARANG / JASA (BAST)
+                BERITA ACARA SERAH TERIMA (BAST) BARANG &amp; CONTOH JASA
               </h3>
               <p className="text-[10px] text-slate-600">
-                Nomor: <strong className="font-mono">{valStr('nomorDokumen', '027/014/BAST/XII/2026')}</strong> · TA {valStr('tahunAnggaran', '2026')} ({valStr('tahap', 'Tahap 2')})
+                BAST Barang: <strong className="font-mono">{valStr('nomorDokumen', SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.bastBarang)}</strong> · Faktur {SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.fakturBpu05} (BPU-05)
               </p>
             </div>
 
@@ -899,79 +958,99 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
               ['Satuan Pendidikan', identity.namaSekolah],
               ['NPSN', identity.npsn],
               ['Tanggal Serah Terima', dateLabel],
-              ['Nilai Pengadaan', fmt(nilai)],
+              ['Nilai Serah Terima', fmt(nilai)],
             ])}
-
-            <p className="text-justify">
-              Pada hari ini tanggal <strong>{dateLabel}</strong>, bertempat di <strong>{identity.namaSekolah}</strong>, kami yang bertanda tangan di bawah ini:
-            </p>
 
             <table className="w-full border-collapse border border-slate-300 text-[10px] font-sans leading-relaxed print-avoid-break">
               <tbody>
                 <tr className="bg-slate-50">
                   <td className="border border-slate-300 px-2.5 py-1.5 w-44 font-bold text-[#0F294A]">PIHAK PERTAMA (Penyedia)</td>
                   <td className="border border-slate-300 px-2.5 py-1.5">
-                    <strong>{valStr('pemilikRekanan', 'H. Hendra Wijaya')}</strong> — Direktur/Pemilik <strong>{valStr('rekanan', 'CV Mitra Aksara')}</strong>, bertindak untuk dan atas nama penyedia barang/jasa.
+                    <strong>{valStr('pemilikRekanan', SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.jabatan)}</strong> — <strong>{valStr('rekanan', SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.nama)}</strong> ({SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.alamat})
                   </td>
                 </tr>
                 <tr>
                   <td className="border border-slate-300 px-2.5 py-1.5 font-bold text-[#0F294A]">PIHAK KEDUA (Sekolah)</td>
                   <td className="border border-slate-300 px-2.5 py-1.5">
-                    <strong>{identity.namaKepsek}</strong> (NIP. <span className="font-mono">{identity.nipKepsek}</span>) — Kepala Sekolah <strong>{identity.namaSekolah}</strong>, bertindak untuk dan atas nama satuan pendidikan.
+                    Bendahara / Pengurus Barang <strong>{identity.namaSekolah}</strong> (Mengetahui Kepala Sekolah: <strong>{identity.namaKepsek}</strong>)
                   </td>
                 </tr>
               </tbody>
             </table>
 
             <div className="space-y-2">
-              <p className="text-justify">
-                <strong>Pasal 1 (Objek Serah Terima):</strong> PIHAK PERTAMA telah menyerahkan kepada PIHAK KEDUA dalam keadaan baru, lengkap, baik, dan sesuai spesifikasi pesanan seluruh barang/jasa sebagaimana tercantum di bawah ini:
+              <p className="font-sans text-[10px] font-bold uppercase text-[#0F294A]">
+                A. BAST Barang — {SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.bastBarang} (Kamis, 22 Januari 2026)
               </p>
-              <table className="w-full border-collapse border border-slate-800 text-[10px] font-sans print-avoid-break">
+              <table className="w-full border-collapse border border-slate-800 text-[9.5px] font-sans print-avoid-break">
                 <thead>
                   <tr className="bg-slate-100">
                     <th className="border border-slate-800 px-2 py-1 text-center w-8">No</th>
-                    <th className="border border-slate-800 px-2 py-1 text-left">Uraian Barang / Jasa</th>
-                    <th className="border border-slate-800 px-2 py-1 text-center w-24">Kondisi</th>
-                    <th className="border border-slate-800 px-2 py-1 text-right w-32">Nilai (Rp)</th>
+                    <th className="border border-slate-800 px-2 py-1 text-left">Nama Barang / Spesifikasi</th>
+                    <th className="border border-slate-800 px-2 py-1 text-center w-16">Vol</th>
+                    <th className="border border-slate-800 px-2 py-1 text-right w-24">Harga</th>
+                    <th className="border border-slate-800 px-2 py-1 text-right w-24">Jumlah</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
-                    <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">1</td>
-                    <td className="border border-slate-800 px-2 py-1.5">
-                      {valStr('uraianTransaksi', 'Pengadaan perlengkapan pembelajaran dan ATK sekolah.')}
-                    </td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-center font-semibold text-[#059669]">Baik / Lengkap</td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono tabular-nums font-bold">{fmt(nilai)}</td>
+                <tbody className="font-mono tabular-nums">
+                  {SIAPBOS_BPU05_ITEMS.map((item) => (
+                    <tr key={item.no}>
+                      <td className="border border-slate-800 px-2 py-1 text-center">{item.no}</td>
+                      <td className="border border-slate-800 px-2 py-1 font-sans">{item.nama}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-center">{item.vol}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-right">{item.harga.toLocaleString('id-ID')}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-right">{item.jumlah.toLocaleString('id-ID')}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-slate-50 font-bold">
+                    <td colSpan={4} className="border border-slate-800 px-2 py-1 text-right font-sans">TOTAL SERAH TERIMA BARANG (180 eks)</td>
+                    <td className="border border-slate-800 px-2 py-1 text-right">{nilai.toLocaleString('id-ID')}</td>
                   </tr>
                 </tbody>
               </table>
-              <p className="text-[10px] font-sans italic bg-slate-50 border border-slate-300 px-2.5 py-1.5">
-                Terbilang: <strong>{terbilangRupiah(nilai)}</strong>
-              </p>
-              <p className="text-justify">
-                <strong>Pasal 2 (Pembayaran &amp; Pencatatan Aset):</strong> PIHAK KEDUA menerima hasil pengadaan tersebut untuk dicatat pada administrasi inventaris/barang milik sekolah dan dibayarkan sesuai bukti kuitansi sah Dana BOS/BOSP Tahun Anggaran {valStr('tahunAnggaran', '2026')}.
-              </p>
-            </div>
 
-            <p className="text-justify">
-              Demikian Berita Acara Serah Terima (BAST) ini dibuat dalam rangkap secukupnya untuk dipergunakan sebagaimana mestinya serta sebagai kelengkapan dokumen SPJ siap audit.
-            </p>
+              <p className="font-sans text-[10px] font-bold uppercase text-[#0F294A] pt-2">
+                B. Contoh Template BAST Jasa — {SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.bastJasa} (SPK {SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.spkJasa})
+              </p>
+              <table className="w-full border-collapse border border-slate-800 text-[9.5px] font-sans print-avoid-break">
+                <thead>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-800 px-2 py-1 text-center w-8">No</th>
+                    <th className="border border-slate-800 px-2 py-1 text-left">Uraian Pekerjaan Jasa ({SIAPBOS_SAMPLE_IDENTITY.penyediaJasa.nama})</th>
+                    <th className="border border-slate-800 px-2 py-1 text-center w-16">Vol</th>
+                    <th className="border border-slate-800 px-2 py-1 text-right w-24">Jumlah</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono tabular-nums">
+                  {SIAPBOS_BAST_JASA_ITEMS.map((item) => (
+                    <tr key={item.no}>
+                      <td className="border border-slate-800 px-2 py-1 text-center">{item.no}</td>
+                      <td className="border border-slate-800 px-2 py-1 font-sans">{item.uraian}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-center">{item.vol}</td>
+                      <td className="border border-slate-800 px-2 py-1 text-right">{item.jumlah.toLocaleString('id-ID')}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-slate-50 font-bold">
+                    <td colSpan={3} className="border border-slate-800 px-2 py-1 text-right font-sans">TOTAL NILAI PEKERJAAN JASA (Catatan: PPh Pasal 23 2%)</td>
+                    <td className="border border-slate-800 px-2 py-1 text-right">1.800.000</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
             {renderSignatures({
               label: 'Yang Menyerahkan,',
               role: 'PIHAK PERTAMA (Penyedia),',
-              name: valStr('pemilikRekanan', 'H. Hendra Wijaya'),
-              sub: valStr('rekanan', 'CV Mitra Aksara'),
+              name: valStr('pemilikRekanan', SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.nama),
+              sub: valStr('rekanan', SIAPBOS_SAMPLE_IDENTITY.penyediaUtama.alamat),
             })}
           </div>
         );
       }
 
       case 'sptjm': {
-        const jmlDana = num('jumlahDana', 63000000);
-        const sisa = num('saldoSisa', 10100000);
+        const jmlDana = num('jumlahDana', SIAPBOS_SAMPLE_IDENTITY.paguTahap1);
+        const sisa = num('saldoSisa', SIAPBOS_SAMPLE_IDENTITY.saldoAkhirBku);
         const digunakan = Math.max(0, jmlDana - sisa);
         return (
           <div className="space-y-3 text-[10.5px] font-serif leading-relaxed">
@@ -980,7 +1059,7 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
                 SURAT PERNYATAAN TANGGUNG JAWAB MUTLAK (SPTJM)
               </h3>
               <p className="text-[10px] text-slate-600">
-                Nomor: <strong className="font-mono">{valStr('nomorDokumen', '900/020/SPTJM/XII/2026')}</strong> · TA {valStr('tahunAnggaran', '2026')}
+                Nomor: <strong className="font-mono">{valStr('nomorDokumen', SIAPBOS_SAMPLE_IDENTITY.nomorDokumen.sptjm)}</strong> · Periode {SIAPBOS_SAMPLE_IDENTITY.periodeContoh}
               </p>
             </div>
 
@@ -989,37 +1068,45 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
               <tbody>
                 <tr><td className="w-40 font-semibold px-3 py-1">Nama Lengkap</td><td className="w-3">:</td><td className="font-bold">{identity.namaKepsek}</td></tr>
                 <tr><td className="font-semibold px-3 py-1">NIP</td><td>:</td><td className="font-mono">{identity.nipKepsek}</td></tr>
-                <tr><td className="font-semibold px-3 py-1">Jabatan</td><td>:</td><td>{valStr('jabatanKepsek', 'Kepala Sekolah')} {identity.namaSekolah}</td></tr>
-                <tr><td className="font-semibold px-3 py-1">NPSN / Satuan Pendidikan</td><td>:</td><td className="font-mono">{identity.npsn} — {identity.namaSekolah}</td></tr>
+                <tr><td className="font-semibold px-3 py-1">Jabatan</td><td>:</td><td>{valStr('jabatanKepsek', `Kepala ${identity.namaSekolah}`)}</td></tr>
+                <tr><td className="font-semibold px-3 py-1">NPSN / Satuan Pendidikan</td><td>:</td><td className="font-mono">{identity.npsn} — {identity.namaSekolah} ({SIAPBOS_SAMPLE_IDENTITY.jumlahMurid} Murid)</td></tr>
               </tbody>
             </table>
 
             <p className="text-justify">
-              Dengan ini menyatakan secara sadar dan bertanggung jawab penuh secara formal maupun material atas kebenaran pengelolaan Dana BOS/BOSP <strong>{valStr('tahap', 'Tahap 2')}</strong> Tahun Anggaran <strong>{valStr('tahunAnggaran', '2026')}</strong> dengan rincian sebagai berikut:
+              Dengan ini menyatakan dengan sesungguhnya bahwa saya bertanggung jawab penuh secara formal dan material atas penerimaan, pengelolaan, penggunaan, dan pelaporan Dana BOSP Reguler Tahun Anggaran <strong>{valStr('tahunAnggaran', '2026')}</strong> periode pelaporan <strong>{SIAPBOS_SAMPLE_IDENTITY.periodeContoh}</strong> dengan ringkasan realisasi sebagai berikut:
             </p>
 
             <table className="w-full border-collapse border border-slate-800 text-[10px] font-sans print-avoid-break">
               <tbody>
                 <tr>
-                  <td className="border border-slate-800 px-2.5 py-1.5">1. Total Dana BOS/BOSP Diterima ({valStr('tahap', 'Tahap 2')})</td>
-                  <td className="border border-slate-800 px-2.5 py-1.5 text-right font-mono tabular-nums w-40 font-bold">{fmt(jmlDana)}</td>
+                  <td className="border border-slate-800 px-2.5 py-1.5">1. Saldo Awal Bulan Januari 2026</td>
+                  <td className="border border-slate-800 px-2.5 py-1.5 text-right font-mono tabular-nums w-40">Rp0</td>
                 </tr>
                 <tr>
-                  <td className="border border-slate-800 px-2.5 py-1.5">2. Total Penggunaan / Realisasi Belanja Sah</td>
+                  <td className="border border-slate-800 px-2.5 py-1.5">2. Penerimaan Dana BOS Reguler Tahap I TA 2026</td>
+                  <td className="border border-slate-800 px-2.5 py-1.5 text-right font-mono tabular-nums font-bold">{fmt(jmlDana)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-800 px-2.5 py-1.5">3. Realisasi Belanja Bulan Januari 2026 (BPU-01 s.d. BPU-10)</td>
                   <td className="border border-slate-800 px-2.5 py-1.5 text-right font-mono tabular-nums">{fmt(digunakan)}</td>
                 </tr>
+                <tr>
+                  <td className="border border-slate-800 px-2.5 py-1.5">4. Pungutan &amp; Penyetoran Pajak (PPh Pasal 22 telah disetor penuh)</td>
+                  <td className="border border-slate-800 px-2.5 py-1.5 text-right font-mono tabular-nums">{fmt(SIAPBOS_SAMPLE_IDENTITY.pph22Total)}</td>
+                </tr>
                 <tr className="bg-emerald-50 font-bold">
-                  <td className="border border-slate-800 px-2.5 py-1.5">3. Sisa Saldo Akhir Periode (Tunai &amp; Bank)</td>
+                  <td className="border border-slate-800 px-2.5 py-1.5">Saldo Akhir Kas per 31 Januari 2026 (Bank Rp60.000.000 + Tunai Rp3.167.500)</td>
                   <td className="border border-slate-800 px-2.5 py-1.5 text-right font-mono tabular-nums text-[#059669]">{fmt(sisa)}</td>
                 </tr>
               </tbody>
             </table>
 
             <ol className="list-decimal list-outside pl-5 space-y-1 text-justify">
-              <li>Seluruh dana telah digunakan sesuai RKAS serta Petunjuk Teknis Pengelolaan Dana BOSP yang berlaku dan tidak digunakan untuk kepentingan pribadi maupun di luar ketentuan.</li>
-              <li>Seluruh bukti pengeluaran (Kuitansi, Nota/Faktur, SPK, BAST, Daftar Hadir/Honor, dan dokumentasi kegiatan) tersimpan lengkap dan tertib di sekolah untuk siap diperiksa sewaktu-waktu.</li>
-              <li>Seluruh kewajiban perpajakan (PPN, PPh 21, PPh 22, dan PPh 23) telah dipungut dan disetorkan ke Kas Negara sesuai ketentuan perpajakan yang berlaku.</li>
-              <li>Apabila di kemudian hari ditemukan ketidaksesuaian atau kelebihan pembayaran, saya bersedia mempertanggungjawabkan dan menindaklanjuti sesuai peraturan perundang-undangan.</li>
+              <li>Seluruh pengeluaran Dana BOSP Reguler telah digunakan sesuai RKAS Tahun Anggaran 2026 serta mengacu pada petunjuk teknis pengelolaan Dana BOSP yang berlaku (<strong>{SIAPBOS_SAMPLE_IDENTITY.regulasiAcuan}</strong>).</li>
+              <li>Bukti-bukti pengeluaran yang sah dan lengkap (kuitansi/BPU, nota/faktur, BAST barang/jasa, daftar penerimaan honor, serta bukti setor pajak) telah diverifikasi dan dicatat dalam BKU dan buku pembantu.</li>
+              <li>Kewajiban perpajakan atas transaksi yang dikenakan pajak telah dipungut dan disetorkan ke Kas Negara sesuai ketentuan peraturan perundang-undangan perpajakan yang berlaku.</li>
+              <li>Apabila di kemudian hari ditemukan ketidaksesuaian, kekurangan volume, atau penyimpangan, saya bersedia bertanggung jawab penuh sesuai ketentuan hukum yang berlaku.</li>
             </ol>
 
             <div className="print-avoid-break break-inside-avoid pt-3 space-y-2">
@@ -1054,76 +1141,84 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
           <div className="space-y-3 text-[10.5px] font-sans">
             <div className="text-center space-y-0.5">
               <h3 className="text-xs sm:text-sm font-bold uppercase text-[#0F294A] underline underline-offset-4">
-                REKAPITULASI PEMUNGUTAN &amp; PENYETORAN PAJAK DANA BOS
+                REKAPITULASI PEMUNGUTAN &amp; PENYETORAN PAJAK
               </h3>
               <p className="text-[10px] text-slate-600">
-                Nomor: <strong className="font-mono">{valStr('nomorDokumen', '900/027/PAJAK/XII/2026')}</strong> · {valStr('tahap', 'Tahap 2')} TA {valStr('tahunAnggaran', '2026')}
+                Periode: <strong>{SIAPBOS_SAMPLE_IDENTITY.periodeContoh}</strong> · NPWP: {SIAPBOS_SAMPLE_IDENTITY.npwpSekolah} · Kode MAP: <strong>{SIAPBOS_SAMPLE_IDENTITY.kodeMapPph22}</strong>
               </p>
             </div>
 
             {renderMetaGrid([
               ['Satuan Pendidikan', identity.namaSekolah],
               ['NPSN', identity.npsn],
-              ['Periode', valStr('tahap', 'Tahap 2')],
-              ['Status Setor', sisaPajak === 0 ? 'LUNAS / 100% DISETOR' : `Sisa ${fmt(sisaPajak)}`],
+              ['Saldo Awal Pajak', 'Rp0'],
+              ['Status Akhir Bulan', sisaPajak === 0 ? 'Lunas Disetor (Rp0 / Nihil)' : `Sisa ${fmt(sisaPajak)}`],
             ])}
 
             <p className="font-serif text-justify leading-relaxed text-slate-800">
-              Berikut disampaikan rekapitulasi pemungutan dan penyetoran kewajiban perpajakan (PPN, PPh Pasal 21, PPh Pasal 22, dan PPh Pasal 23) atas belanja Dana BOS/BOSP pada <strong>{identity.namaSekolah}</strong> lengkap dengan Nomor Transaksi Penerimaan Negara (NTPN) sebagai bukti setor sah ke Kas Negara:
+              Berikut disampaikan rekapitulasi pemungutan dan penyetoran pajak BOSP Reguler TA 2026 Bulan Januari 2026 pada <strong>{identity.namaSekolah}</strong> selaras BKU &amp; Buku Pembantu Pajak (Total DPP <strong>{fmt(SIAPBOS_PAJAK_TOTAL_DPP_JAN_2026)}</strong>):
             </p>
 
-            <table className="w-full border-collapse border border-slate-800 text-[9.5px]">
+            <table className="w-full border-collapse border border-slate-800 text-[9px]">
               <thead>
                 <tr className="bg-slate-100 print-avoid-break">
-                  <th className="border border-slate-800 px-2 py-1.5 text-center w-8">No</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-left w-24">Tanggal</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-center w-20">No. Bukti</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-left w-28">Jenis Pajak</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-left">Rekanan / Penerima</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-center w-28">NTPN</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-right w-24">Dipungut</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-right w-24">Disetor</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-center w-7">No</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left w-20">Tanggal</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-center w-16">No. Bukti</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left">Uraian Transaksi / Penyedia</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-right w-20">DPP (Rp)</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left w-24">Jenis &amp; Tarif</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-center w-20">NTPN / Ref</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-right w-18">Pungut</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-right w-18">Setor</th>
                 </tr>
               </thead>
               <tbody>
                 {pajakRows.map((p, idx) => (
                   <tr key={p.no} className={`print-avoid-break ${idx % 2 === 1 ? 'bg-slate-50/50' : ''}`}>
-                    <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">{p.no}</td>
-                    <td className="border border-slate-800 px-2 py-1.5">{p.tgl}</td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-center font-mono">{p.bukti}</td>
-                    <td className="border border-slate-800 px-2 py-1.5 font-semibold">{p.jenis}</td>
-                    <td className="border border-slate-800 px-2 py-1.5">{p.rekanan}</td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-center font-mono text-[9px]">{p.ntpn}</td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono tabular-nums">{p.pungut.toLocaleString('id-ID')}</td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono tabular-nums">{p.setor.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-center font-mono">{p.no}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5">{p.tgl}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-center font-mono">{p.bukti}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5">{p.uraian}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono tabular-nums">{p.dpp.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 font-semibold">{p.jenis}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-center font-mono">{p.ntpn}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono tabular-nums">{p.pungut.toLocaleString('id-ID')}</td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono tabular-nums">{p.setor.toLocaleString('id-ID')}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-100 font-bold print-avoid-break">
-                  <td colSpan={6} className="border border-slate-800 px-2 py-1.5 text-right">
-                    TOTAL PAJAK (SISA BELUM DISETOR: {formatRupiah(sisaPajak)})
+                  <td colSpan={4} className="border border-slate-800 px-2 py-1.5 text-right">
+                    JUMLAH REKAPITULASI PAJAK JANUARI 2026
                   </td>
-                  <td className="border border-slate-800 px-2 py-1.5 text-right font-mono tabular-nums">{fmt(totPungut)}</td>
-                  <td className="border border-slate-800 px-2 py-1.5 text-right font-mono tabular-nums text-[#059669]">{fmt(totSetor)}</td>
+                  <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono tabular-nums">
+                    {SIAPBOS_PAJAK_TOTAL_DPP_JAN_2026.toLocaleString('id-ID')}
+                  </td>
+                  <td colSpan={2} className="border border-slate-800 px-1.5 py-1.5 text-center font-mono text-[8.5px]">
+                    MAP {SIAPBOS_SAMPLE_IDENTITY.kodeMapPph22}
+                  </td>
+                  <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono tabular-nums">{totPungut.toLocaleString('id-ID')}</td>
+                  <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono tabular-nums text-[#059669]">{totSetor.toLocaleString('id-ID')}</td>
                 </tr>
               </tbody>
             </table>
 
             <div className="print-avoid-break grid grid-cols-2 sm:grid-cols-4 gap-2 border border-slate-800 bg-slate-50 p-2 text-[9.5px]">
               <div>
-                <p className="text-slate-500">Total PPN Disetor</p>
+                <p className="text-slate-500">PPN Dipungut / Disetor</p>
                 <p className="font-mono font-bold tabular-nums">{fmt(totPpn)}</p>
               </div>
               <div>
-                <p className="text-slate-500">Total PPh Disetor</p>
+                <p className="text-slate-500">PPh 22 Disetor ({SIAPBOS_SAMPLE_IDENTITY.kodeMapPph22})</p>
                 <p className="font-mono font-bold tabular-nums">{fmt(totPph)}</p>
               </div>
               <div>
-                <p className="text-slate-500">Total Keseluruhan</p>
+                <p className="text-slate-500">Total Disetor</p>
                 <p className="font-mono font-bold tabular-nums text-[#059669]">{fmt(totSetor)}</p>
               </div>
               <div>
-                <p className="text-slate-500">Sisa Hutang Pajak</p>
-                <p className="font-mono font-bold tabular-nums">{fmt(sisaPajak)}</p>
+                <p className="text-slate-500">Saldo Pajak Terutang</p>
+                <p className="font-mono font-bold tabular-nums">{fmt(sisaPajak)} (Nihil)</p>
               </div>
             </div>
 

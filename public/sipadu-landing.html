@@ -1048,6 +1048,23 @@
               </div>
             </div>
           </div>
+
+          <!-- FAQ 6: Dasar format laporan SIAP BOS dan Administrasi Kepala Sekolah -->
+          <div class="faq-item" data-open="false">
+            <button
+              type="button"
+              aria-expanded="false"
+              class="faq-trigger flex w-full items-center justify-between gap-4 px-6 py-5 text-left focus:outline-none focus-visible:bg-slate-50"
+            >
+              <span class="font-display text-base font-bold text-slate-900">Apa dasar format laporan SIAP BOS dan Administrasi Kepala Sekolah ini? Apakah sesuai format resmi?</span>
+              <i data-lucide="chevron-down" class="faq-chevron h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div class="faq-content">
+              <div class="faq-inner px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                Format pembukuan inti kami sepenuhnya mengikuti regulasi resmi terbaru (<strong class="font-semibold text-slate-800">Permendikdasmen No. 8 Tahun 2025</strong>, <strong class="font-semibold text-slate-800">ARKAS 4</strong>, dan <strong class="font-semibold text-slate-800">Format BOS K-2 e-RKAM V2 Kemenag</strong>). Untuk dokumen pendukung SPJ serta administrasi Kepala Sekolah (RKJM, RKT, KSP/KOM, Supervisi/PKG, EDS/KIB, BAST, SPMU, SPTJM, dll.), formatnya disusun mengacu pada <strong class="font-semibold text-slate-800">UU No. 20 Tahun 2003</strong>, <strong class="font-semibold text-slate-800">PP No. 57 Tahun 2021 jo. PP No. 4 Tahun 2022</strong>, <strong class="font-semibold text-slate-800">Permendikbudristek No. 9 Tahun 2022</strong>, serta kelaziman pemeriksaan Dinas Pendidikan/Inspektorat. Seluruh template bersifat fleksibel sehingga dapat langsung disesuaikan dengan kop, tata naskah dinas, dan aturan daerah masing-masing.
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1330,29 +1347,35 @@
             '</tbody></table></div>',
         },
         rkas: {
-          title: 'Tabel RKT & Rencana Kegiatan dan Anggaran Sekolah (RKAS BOSP)',
+          title: 'RKAS BOSP Reguler TA 2026 — SD Negeri Harapan Nusantara (10 Komponen)',
           body:
-            buildKop('SD Negeri Nusantara', 'Desa Nusantara, Kecamatan Nusantara, Kabupaten Nusantara, Provinsi Nusantara • NPSN: 1020XXXX • Pengelola Dana BOSP') +
+            buildKop('SD Negeri Harapan Nusantara', 'Jl. Pendidikan Nusantara No. 1 (Contoh) • NPSN: 00000000 (Contoh) • NPWP: 00.000.000.0-000.000 (Contoh)') +
             '<div class="mt-4 text-center">' +
-            '<p class="font-display text-sm font-extrabold uppercase text-slate-900">MATRIKS RENCANA KEGIATAN DAN ANGGARAN SEKOLAH (RKAS BOSP)</p>' +
-            '<p class="text-[11px] text-slate-500">Tahun Anggaran 2026 • Tahap I &amp; II Selaras 8 Standar Nasional Pendidikan</p>' +
+            '<p class="font-display text-sm font-extrabold uppercase text-slate-900">RINGKASAN RENCANA KEGIATAN DAN ANGGARAN SEKOLAH (RKAS)</p>' +
+            '<p class="text-[11px] text-slate-500">BOSP Reguler TA 2026 • 180 Murid × Rp950.000 • Mengacu Permendikdasmen Nomor 8 Tahun 2026</p>' +
             '</div>' +
-            '<table class="mt-4 w-full border-collapse border border-slate-300 text-xs tabular-nums">' +
+            '<table class="mt-4 w-full border-collapse border border-slate-300 text-[11px] tabular-nums">' +
             '<thead class="bg-[#1E3A8A] text-white">' +
-            '<tr><th class="border border-slate-300 px-2.5 py-2 text-left">Kode SNP</th><th class="border border-slate-300 px-2.5 py-2 text-left">Uraian Kegiatan Prioritas &amp; Komponen</th><th class="border border-slate-300 px-2.5 py-2 text-right">Volume</th><th class="border border-slate-300 px-2.5 py-2 text-right">Pagu BOSP</th></tr>' +
+            '<tr><th class="border border-slate-300 px-2 py-1.5 text-center w-8">No</th><th class="border border-slate-300 px-2 py-1.5 text-left">Komponen Penggunaan Dana BOS Reguler</th><th class="border border-slate-300 px-2 py-1.5 text-right">Tahap I</th><th class="border border-slate-300 px-2 py-1.5 text-right">Tahap II</th><th class="border border-slate-300 px-2 py-1.5 text-right">Total 1 Tahun</th><th class="border border-slate-300 px-2 py-1.5 text-center w-12">Porsi</th></tr>' +
             '</thead>' +
             '<tbody class="text-slate-700">' +
-            '<tr><td class="border border-slate-300 px-2.5 py-2 font-semibold">05.02</td><td class="border border-slate-300 px-2.5 py-2">Pengadaan Buku Teks Utama Kurikulum Nasional &amp; Koleksi Perpustakaan</td><td class="border border-slate-300 px-2.5 py-2 text-right">160 Eks</td><td class="border border-slate-300 px-2.5 py-2 text-right">Rp 18.400.000</td></tr>' +
-            '<tr><td class="border border-slate-300 px-2.5 py-2 font-semibold">03.05</td><td class="border border-slate-300 px-2.5 py-2">Pelaksanaan Asesmen Sumatif, Kegiatan KKG, &amp; Pengadaan ATK Pembelajaran</td><td class="border border-slate-300 px-2.5 py-2 text-right">1 Paket</td><td class="border border-slate-300 px-2.5 py-2 text-right">Rp 24.750.000</td></tr>' +
-            '<tr><td class="border border-slate-300 px-2.5 py-2 font-semibold">05.08</td><td class="border border-slate-300 px-2.5 py-2">Pemeliharaan Ringan Ruang Kelas, Pengecatan &amp; Sanitasi Sekolah</td><td class="border border-slate-300 px-2.5 py-2 text-right">4 Ruang</td><td class="border border-slate-300 px-2.5 py-2 text-right">Rp 15.200.000</td></tr>' +
-            '<tr><td class="border border-slate-300 px-2.5 py-2 font-semibold">07.12</td><td class="border border-slate-300 px-2.5 py-2">Pembayaran Langganan Daya Listrik, Internet Sekolah &amp; Honorarium Ekstra</td><td class="border border-slate-300 px-2.5 py-2 text-right">12 Bln</td><td class="border border-slate-300 px-2.5 py-2 text-right">Rp 19.800.000</td></tr>' +
-            '<tr class="bg-slate-50 font-bold text-slate-900"><td colspan="3" class="border border-slate-300 px-2.5 py-2 text-right">TOTAL ANGGARAN BOSP TERVERIFIKASI</td><td class="border border-slate-300 px-2.5 py-2 text-right">Rp 78.150.000</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">1</td><td class="border border-slate-300 px-2 py-1">Penerimaan Murid Baru</td><td class="border border-slate-300 px-2 py-1 text-right">1.710.000</td><td class="border border-slate-300 px-2 py-1 text-right">1.710.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">3.420.000</td><td class="border border-slate-300 px-2 py-1 text-center">2,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">2</td><td class="border border-slate-300 px-2 py-1">Pengembangan Perpustakaan (min. 10%)</td><td class="border border-slate-300 px-2 py-1 text-right">9.405.000</td><td class="border border-slate-300 px-2 py-1 text-right">9.405.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">18.810.000</td><td class="border border-slate-300 px-2 py-1 text-center">11,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">3</td><td class="border border-slate-300 px-2 py-1">Pembelajaran &amp; Ekstrakurikuler</td><td class="border border-slate-300 px-2 py-1 text-right">11.970.000</td><td class="border border-slate-300 px-2 py-1 text-right">11.970.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">23.940.000</td><td class="border border-slate-300 px-2 py-1 text-center">14,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">4</td><td class="border border-slate-300 px-2 py-1">Asesmen &amp; Evaluasi Pembelajaran</td><td class="border border-slate-300 px-2 py-1 text-right">7.695.000</td><td class="border border-slate-300 px-2 py-1 text-right">7.695.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">15.390.000</td><td class="border border-slate-300 px-2 py-1 text-center">9,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">5</td><td class="border border-slate-300 px-2 py-1">Administrasi Kegiatan Sekolah</td><td class="border border-slate-300 px-2 py-1 text-right">11.115.000</td><td class="border border-slate-300 px-2 py-1 text-right">11.115.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">22.230.000</td><td class="border border-slate-300 px-2 py-1 text-center">13,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">6</td><td class="border border-slate-300 px-2 py-1">Pengembangan Profesi Guru &amp; Tendik</td><td class="border border-slate-300 px-2 py-1 text-right">5.130.000</td><td class="border border-slate-300 px-2 py-1 text-right">5.130.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">10.260.000</td><td class="border border-slate-300 px-2 py-1 text-center">6,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">7</td><td class="border border-slate-300 px-2 py-1">Langganan Daya &amp; Jasa</td><td class="border border-slate-300 px-2 py-1 text-right">7.695.000</td><td class="border border-slate-300 px-2 py-1 text-right">7.695.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">15.390.000</td><td class="border border-slate-300 px-2 py-1 text-center">9,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">8</td><td class="border border-slate-300 px-2 py-1">Pemeliharaan Sarana &amp; Prasarana (maks. 20%)</td><td class="border border-slate-300 px-2 py-1 text-right">12.825.000</td><td class="border border-slate-300 px-2 py-1 text-right">12.825.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">25.650.000</td><td class="border border-slate-300 px-2 py-1 text-center">15,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">9</td><td class="border border-slate-300 px-2 py-1">Penyediaan Alat Multimedia Pembelajaran</td><td class="border border-slate-300 px-2 py-1 text-right">4.275.000</td><td class="border border-slate-300 px-2 py-1 text-right">4.275.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">8.550.000</td><td class="border border-slate-300 px-2 py-1 text-center">5,0%</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1 text-center">10</td><td class="border border-slate-300 px-2 py-1">Pembayaran Honor Non-ASN (maks. 20% negeri)</td><td class="border border-slate-300 px-2 py-1 text-right">13.680.000</td><td class="border border-slate-300 px-2 py-1 text-right">13.680.000</td><td class="border border-slate-300 px-2 py-1 text-right font-semibold">27.360.000</td><td class="border border-slate-300 px-2 py-1 text-center">16,0%</td></tr>' +
+            '<tr class="bg-slate-50 font-bold text-slate-900"><td colspan="2" class="border border-slate-300 px-2 py-1.5 text-right">TOTAL PAGU BOS REGULER 2026</td><td class="border border-slate-300 px-2 py-1.5 text-right">85.500.000</td><td class="border border-slate-300 px-2 py-1.5 text-right">85.500.000</td><td class="border border-slate-300 px-2 py-1.5 text-right">Rp 171.000.000</td><td class="border border-slate-300 px-2 py-1.5 text-center">100,0%</td></tr>' +
             '</tbody>' +
             '</table>' +
-            '<p class="mt-3 text-xs italic text-slate-700">Terbilang: Tujuh Puluh Delapan Juta Seratus Lima Puluh Ribu Rupiah.</p>' +
-            '<div class="mt-7 grid grid-cols-2 gap-6 text-xs text-slate-800">' +
-            '<div><p>Menyetujui,<br/>Kepala SD Negeri Nusantara</p><p class="mt-10 font-bold underline">Nama Kepala Sekolah, S.Pd.</p><p class="tabular-nums text-[11px]">NIP. 197405XX XXXXXX X XXX</p></div>' +
-            '<div class="text-right"><p>Nusantara, 15 Januari 2026<br/>Bendahara Dana BOSP</p><p class="mt-10 font-bold underline">Nama Bendahara BOS, S.Pd.</p><p class="tabular-nums text-[11px]">NIP. 199002XX XXXXXX X XXX</p></div>' +
+            '<p class="mt-3 text-xs italic text-slate-700">Terbilang: Seratus Tujuh Puluh Satu Juta Rupiah. Kepmendikdasmen No. 1/P/2026.</p>' +
+            '<div class="mt-6 grid grid-cols-2 gap-6 text-xs text-slate-800">' +
+            '<div><p>Menyetujui,<br/>Kepala SD Negeri Harapan Nusantara</p><p class="mt-9 font-bold underline">(.......................................)</p><p class="tabular-nums text-[11px]">NIP. ..................................</p></div>' +
+            '<div class="text-right"><p>Ditetapkan tanggal 21 Desember 2026<br/>Bendahara Sekolah</p><p class="mt-9 font-bold underline">(.......................................)</p><p class="tabular-nums text-[11px]">NIP. ..................................</p></div>' +
             '</div>',
         },
         modul: {
@@ -1387,32 +1410,34 @@
             '</div>',
         },
         siapbos: {
-          title: 'Mini Bundel SPJ SIAPBOS — Kuitansi, Pajak Otomatis, SPK & BAST',
+          title: 'Mini Bundel SPJ SIAP BOS — Sinkron BKU Januari 2026 (SD Negeri Harapan Nusantara)',
           body:
-            buildKop('SD Negeri Nusantara', 'Desa Nusantara, Kecamatan Nusantara, Kabupaten Nusantara, Provinsi Nusantara • NPSN: 1020XXXX • Bundel SPJ SIAPBOS') +
-            '<div class="mt-4 flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-2 text-[11px]">' +
-            '<strong class="text-slate-900 uppercase">1. KUITANSI DINAS BOSP • NO: BKU-2026-014</strong>' +
-            '<span class="font-mono">Kode Rekening: 5.1.02.01.01.0024</span>' +
+            buildKop('SD Negeri Harapan Nusantara', 'Jl. Pendidikan Nusantara No. 1 (Contoh) • NPSN: 00000000 (Contoh) • NPWP: 00.000.000.0-000.000 (Contoh) • Permendikdasmen No. 8 Tahun 2026') +
+            '<div class="mt-3 flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-2 text-[11px]">' +
+            '<strong class="text-slate-900 uppercase">1. KUITANSI BPU-05 • BUKU TEKS UTAMA (22 JANUARI 2026)</strong>' +
+            '<span class="font-mono">Kode: 05.02.03 · 5.2.05.01.01.0001</span>' +
             '</div>' +
-            '<p class="mt-2 text-xs text-slate-700">Sudah terima dari <strong>Bendahara Dana BOSP SD Negeri Nusantara</strong> uang sejumlah <em>Tiga Juta Tiga Ratus Tiga Puluh Ribu Rupiah</em> untuk pengadaan Kertas HVS, Tinta Printer, dan ATK Administrasi.</p>' +
+            '<p class="mt-2 text-xs text-slate-700">Sudah terima dari <strong>Bendahara BOSP Reguler SD Negeri Harapan Nusantara</strong> uang sejumlah <em>Sembilan juta tiga ratus enam puluh ribu rupiah</em> untuk 180 eks Buku Teks Utama Kurikulum Nasional @ Rp52.000 (Faktur INV/2026/01/042, PPN dibebaskan).</p>' +
             '<div class="mt-3 grid grid-cols-4 gap-2 rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-xs tabular-nums">' +
-            '<div><span class="block text-[10px] text-slate-500">Bruto</span><strong>Rp 3.330.000</strong></div>' +
-            '<div><span class="block text-[10px] text-slate-500">PPN 11%</span><strong>Rp 330.000</strong></div>' +
-            '<div><span class="block text-[10px] text-slate-500">PPh 22 (1,5%)</span><strong>Rp 45.000</strong></div>' +
-            '<div><span class="block text-[10px] text-slate-500">Netto</span><strong class="text-[#059669]">Rp 2.955.000</strong></div>' +
+            '<div><span class="block text-[10px] text-slate-500">Jumlah Kotor</span><strong>Rp 9.360.000</strong></div>' +
+            '<div><span class="block text-[10px] text-slate-500">PPN</span><strong>Dibebaskan</strong></div>' +
+            '<div><span class="block text-[10px] text-slate-500">PPh 22 (1,5%)</span><strong>Rp 140.400</strong></div>' +
+            '<div><span class="block text-[10px] text-slate-500">Dibayar Bersih</span><strong class="text-[#059669]">Rp 9.219.600</strong></div>' +
             '</div>' +
-            '<p class="mt-4 text-xs font-bold uppercase text-[#1E3A8A]">2. Rincian SPK &amp; BAST (No. 027/014/SD-SIPADU/II/2026)</p>' +
-            '<table class="mt-2 w-full border-collapse border border-slate-300 text-[11px] tabular-nums">' +
-            '<thead class="bg-slate-100"><tr><th class="border border-slate-300 px-2 py-1 text-left">Uraian Barang</th><th class="border border-slate-300 px-2 py-1 text-center">Vol</th><th class="border border-slate-300 px-2 py-1 text-right">Jumlah</th></tr></thead>' +
+            '<p class="mt-3 text-xs font-bold uppercase text-[#1E3A8A]">2. BAST Barang (421.2/014/BAST-BARANG/BOS/2026) &amp; Ringkasan BKU Jan 2026</p>' +
+            '<table class="mt-1.5 w-full border-collapse border border-slate-300 text-[11px] tabular-nums">' +
+            '<thead class="bg-slate-100"><tr><th class="border border-slate-300 px-2 py-1 text-left">Uraian Barang / Dokumen Sinkron</th><th class="border border-slate-300 px-2 py-1 text-center">Vol / Ref</th><th class="border border-slate-300 px-2 py-1 text-right">Jumlah</th></tr></thead>' +
             '<tbody>' +
-            '<tr><td class="border border-slate-300 px-2 py-1">Kertas HVS A4 70gr (1 Dus / 5 Rim)</td><td class="border border-slate-300 px-2 py-1 text-center">6 Dus</td><td class="border border-slate-300 px-2 py-1 text-right">Rp 1.590.000</td></tr>' +
-            '<tr><td class="border border-slate-300 px-2 py-1">Tinta Printer Epson 003 Original 4 Warna</td><td class="border border-slate-300 px-2 py-1 text-center">4 Set</td><td class="border border-slate-300 px-2 py-1 text-right">Rp 1.440.000</td></tr>' +
-            '<tr><td class="border border-slate-300 px-2 py-1">Spidol Boardmarker &amp; Map Arsip SPJ</td><td class="border border-slate-300 px-2 py-1 text-center">1 Pkt</td><td class="border border-slate-300 px-2 py-1 text-right">Rp 300.000</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1">Buku Teks Utama (B. Indo 60, Mat 60, IPAS &amp; Pancasila 60)</td><td class="border border-slate-300 px-2 py-1 text-center">180 eks</td><td class="border border-slate-300 px-2 py-1 text-right">Rp 9.360.000</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1">Kertas HVS A4 40 rim &amp; F4 30 rim — Toko ATK Sinar Jaya</td><td class="border border-slate-300 px-2 py-1 text-center">BPU-01</td><td class="border border-slate-300 px-2 py-1 text-right">Rp 3.850.000</td></tr>' +
+            '<tr><td class="border border-slate-300 px-2 py-1">BAST Jasa Servis Printer/Kipas/Pompa — CV Teknik Mandiri Sejahtera</td><td class="border border-slate-300 px-2 py-1 text-center">Contoh Jasa</td><td class="border border-slate-300 px-2 py-1 text-right">Rp 1.800.000</td></tr>' +
+            '<tr class="bg-emerald-50 font-bold"><td class="border border-slate-300 px-2 py-1">Saldo Akhir BKU 31 Jan 2026 (Bank Rp60.000.000 + Tunai Rp3.167.500)</td><td class="border border-slate-300 px-2 py-1 text-center">26,1%</td><td class="border border-slate-300 px-2 py-1 text-right text-[#059669]">Rp 63.167.500</td></tr>' +
             '</tbody></table>' +
-            '<div class="mt-6 grid grid-cols-3 gap-4 text-center text-[11px] text-slate-800">' +
-            '<div><p>Kepala Sekolah</p><p class="mt-9 font-bold underline">Nama Kepala Sekolah, S.Pd.</p></div>' +
-            '<div><p>Bendahara BOSP</p><p class="mt-9 font-bold underline">Nama Bendahara BOS, S.E.</p></div>' +
-            '<div><p>Rekanan (CV Mitra Aksara)</p><p class="mt-9 font-bold underline">H. Hendra Wijaya</p></div>' +
+            '<p class="mt-2 text-[10.5px] text-slate-600">Selaras: BAPK <strong>421.2/028/BAPK-BOS/2026</strong> · RPK <strong>421.2/029/RPK-BOS/2026</strong> · SPTJM <strong>421.2/032/SPTJM-BOS/2026</strong> · Rekap Pajak DPP <strong>Rp20.522.500</strong> (MAP 411122-910).</p>' +
+            '<div class="mt-5 grid grid-cols-3 gap-4 text-center text-[11px] text-slate-800">' +
+            '<div><p>Kepala Sekolah</p><p class="mt-8 font-bold underline">(.............................)</p></div>' +
+            '<div><p>Bendahara Sekolah</p><p class="mt-8 font-bold underline">(.............................)</p></div>' +
+            '<div><p>CV Pustaka Edukasi Mandiri</p><p class="mt-8 font-bold underline">(.............................)</p></div>' +
             '</div>',
         },
         operator: {
