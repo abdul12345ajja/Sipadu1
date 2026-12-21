@@ -32,6 +32,10 @@ export const EMPTY_SCHOOL_SETTINGS: SchoolSettings = {
   nipKepalaSekolah: '',
   statusAkreditasi: '',
   jumlahSiswa: 0,
+  jumlahRombel: 0,
+  satuanBiayaBos: 950000,
+  lokasiSekolah: '',
+  catatanLokasiSekolah: '',
 };
 
 export const EMPTY_MASTER_TEACHERS: TeacherMasterEntry[] = [];

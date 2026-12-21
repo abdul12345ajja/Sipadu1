@@ -17,12 +17,16 @@ import {
 } from 'lucide-react';
 import { PROMO_BADGE_TEXT, isPromoActive } from '../../shared/sipaduPackages.ts';
 import { getWhatsAppSupportPath } from '../utils/schoolGovernance.ts';
+import { PRINCIPAL_SAMPLE_PACK } from '../data/principalSamplePack.ts';
+import { SIAPBOS_CATALOG_DOCS } from '../data/siapbosDocCatalog.ts';
 import type { ComplianceTab } from './ComplianceInfoModal.tsx';
+import { ProtectedSamplePreview } from './ProtectedSamplePreview.tsx';
 import {
   SAMPLE_TABS,
   SampleSheetDocumentContent,
   type SampleDocKind,
 } from './SampleDocumentPreviewModal.tsx';
+import { SchoolPricingCards } from './SchoolPricingCards.tsx';
 import { CostEfficiencySection } from './CostEfficiencySection.tsx';
 import { EasyOrderStepsSection } from './EasyOrderStepsSection.tsx';
 import { FloatingWhatsAppButton } from './FloatingWhatsAppButton.tsx';
@@ -170,11 +174,10 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onOpenSample,
 }) => {
   const promoVisible = isPromoActive();
-  const [guruBillingCycle, setGuruBillingCycle] = useState<'semester' | 'tahun'>('tahun');
   const [activeFeatureTab, setActiveFeatureTab] = useState<'guru' | 'siapbos' | 'operator'>(
     'guru'
   );
-  const [inlineSample, setInlineSample] = useState<SampleDocKind>('operator');
+  const [inlineSample, setInlineSample] = useState<SampleDocKind>('ksp');
 
   const handleGoCatalog = () => {
     if (onOpenCatalog) {
@@ -186,17 +189,6 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
   const whatsappMitraUrl = getWhatsAppSupportPath(
     'Halo Admin SIPADU, saya ingin mengajukan sekolah / akun kami untuk Program Mitra Uji Coba Penuh GRATIS 1 Semester (kuota 5 sekolah pertama).'
-  );
-  const whatsappGuruUrl = getWhatsAppSupportPath(
-    guruBillingCycle === 'semester'
-      ? 'Halo Admin SIPADU, saya ingin mengaktifkan Paket Mandiri Guru — Perangkat Ajar (Rp 35.000 / Semester) untuk pembelian pribadi.'
-      : 'Halo Admin SIPADU, saya ingin mengaktifkan Paket Mandiri Guru — Perangkat Ajar (Rp 50.000 / Tahun) untuk pembelian pribadi.'
-  );
-  const whatsappSiapbosOperatorUrl = getWhatsAppSupportPath(
-    'Halo Admin SIPADU, saya ingin mengaktifkan Paket Praktis Bendahara & Operator — SIAPBOS + Persuratan (Rp 75.000 / Tahun).'
-  );
-  const whatsappYayasanUrl = getWhatsAppSupportPath(
-    'Halo Admin SIPADU, kami ingin mengaktifkan Paket Yayasan / Sekolah Swasta — All-In-One 1 Sekolah (Rp 350.000 / Tahun).'
   );
   const whatsappRefundClaimUrl = getWhatsAppSupportPath(
     'Halo Admin SIPADU, saya ingin bertanya mengenai klaim Garansi Uang Kembali 100% (7 Hari Tanpa Potongan).'
@@ -393,15 +385,16 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="space-y-2 max-w-3xl">
                 <p className="text-xs font-semibold text-[#059669]">
-                  Lihat Dulu Hasil Aslinya · Tanpa Login · Tanpa Isi Data Sekolah
+                  Katalog Lengkap {PRINCIPAL_SAMPLE_PACK.length} Kepsek + {SIAPBOS_CATALOG_DOCS.length} SIAP BOS + Guru &amp; Operator · Proteksi Watermark
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C] text-balance">
-                  Cek Langsung Dokumen Siap Cetak Sebelum Mengisi Data Apa Pun
+                  Periksa Pratinjau Halaman Awal Seluruh Dokumen Sebelum Membeli
                 </h2>
                 <p className="text-sm sm:text-base text-slate-600">
-                  Khawatir data bocor atau hasil tidak sesuai harapan? Seluruh contoh di bawah
-                  memakai data simulasi—periksa dulu kerapian Modul Ajar, SPJ SIAPBOS, hingga 7
-                  surat resmi Operator. Jika sudah cocok, baru isi data sekolah Anda.
+                  Seluruh contoh menampilkan halaman awal ber-watermark{' '}
+                  <strong className="text-[#0B192C]">CONTOH - SIPADU.MY.ID</strong> memakai data
+                  simulasi netral. Isi lengkap, tabel penuh, dan file editable tanpa watermark
+                  terbuka setelah aktivasi paket.
                 </p>
               </div>
               <button
@@ -409,8 +402,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 onClick={() => onOpenSample(inlineSample)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 text-xs sm:text-sm font-bold text-[#0B192C] bg-white border border-slate-300 hover:border-[#0B192C] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <Printer className="w-4 h-4 text-[#059669]" />
-                <span>Buka Layar Penuh &amp; Unduh PDF</span>
+                <Eye className="w-4 h-4 text-[#059669]" />
+                <span>Buka Katalog Lengkap (23 Sampel)</span>
               </button>
             </div>
 
@@ -419,27 +412,27 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setInlineSample('modul');
-                  onOpenSample('modul');
+                  setInlineSample('ksp');
+                  onOpenSample('ksp');
                 }}
                 className="text-left p-6 rounded-2xl border border-slate-200 bg-white hover:border-[#059669] transition-colors flex flex-col justify-between gap-5"
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#059669]">
                     <BookOpenCheck className="w-4 h-4 shrink-0" />
-                    <span>Sampel 1 · Untuk Guru &amp; Kurikulum</span>
+                    <span>Kepala Sekolah · {PRINCIPAL_SAMPLE_PACK.length} Dokumen</span>
                   </div>
                   <h3 className="text-base font-bold text-[#0B192C]">
-                    Modul Ajar Kurikulum Merdeka + LKPD Siap Cetak
+                    RKJM, RKT, KSP/KOM, Supervisi/PKG, EDS/KIB, Kaldik, SK Tugas &amp; Mutasi
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Lengkap identitas, CP/TP, skenario Memahami–Mengaplikasi–Merefleksi, rubrik
-                    KKTP 4 tingkat, hingga LKPD terisi &amp; pedoman skor.
+                    Seluruh 9 dokumen strategis &amp; manajerial Kepala Sekolah tampil sebagai
+                    pratinjau halaman awal ber-watermark.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#059669]">
-                  <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pratinjau &amp; Unduh PDF Guru →</span>
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <span>Lihat Pratinjau 9 Dokumen Kepsek →</span>
                 </span>
               </button>
 
@@ -454,19 +447,19 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-800">
                     <Landmark className="w-4 h-4 shrink-0" />
-                    <span>Sampel 2 · Untuk Bendahara / Staf TU</span>
+                    <span>SIAP BOS · {SIAPBOS_CATALOG_DOCS.length} Dokumen TA 2026</span>
                   </div>
                   <h3 className="text-base font-bold text-[#0B192C]">
-                    Mini Bundel SPJ SIAPBOS (1x Input Jadi 5+ Berkas)
+                    BKU, Pembantu Kas/Bank/Pajak, BAPK, Register Kas, Kuitansi, BAST &amp; SPTJM
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Contoh cetak Kuitansi BOSP + PPN/PPh &amp; Terbilang, SPK, BAPB Pemeriksaan,
-                    BAST, hingga Surat Tugas &amp; SPPD Dinas.
+                    Seluruh 11 dokumen penatausahaan BOSP Reguler sinkron dengan RKAS, Rincian 10
+                    Komponen, Rekap Pajak &amp; Realisasi.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B192C]">
-                  <Printer className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pratinjau &amp; Unduh Bundel SIAPBOS →</span>
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <span>Lihat Pratinjau 11 Dokumen SIAP BOS →</span>
                 </span>
               </button>
 
@@ -481,29 +474,29 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#1D4ED8]">
                     <MailCheck className="w-4 h-4 shrink-0" />
-                    <span>Sampel 3 · 8+ Surat Resmi Operator</span>
+                    <span>Guru &amp; Operator · Perangkat &amp; Surat</span>
                   </div>
                   <h3 className="text-base font-bold text-[#0B192C]">
-                    Dispensasi, SKL, Pindah, Tugas, SPT TU &amp; Undangan
+                    Modul Ajar + LKPD, 8+ Surat Resmi Operator &amp; Jadwal Mengajar
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Lengkap tabel siswa, SKL 9 mapel + kotak foto 3×4 cm, mutasi Dapodik, SPT TU 2
-                    halaman, undangan rapor, &amp; Buku Agenda auto-sync.
+                    Dispensasi, SKL 9 mapel + kotak foto 3×4 cm, mutasi Dapodik, SPT TU, undangan
+                    rapor, serta perangkat ajar Kurikulum Merdeka.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1D4ED8]">
-                  <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span>Lihat Semua 9 Lembar Surat →</span>
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <span>Lihat Pratinjau Guru &amp; Operator →</span>
                 </span>
               </button>
             </div>
 
-            {/* Inline Live Paper Review Showcase */}
+            {/* Inline Protected Preview Showcase */}
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div
                   role="tablist"
-                  aria-label="Pilih dokumen untuk direviu langsung"
+                  aria-label="Pilih dokumen untuk dipratinjau"
                   className="flex flex-wrap items-center gap-1.5"
                 >
                   {SAMPLE_TABS.map((tab) => {
@@ -538,13 +531,19 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                   onClick={() => onOpenSample(inlineSample)}
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span>Cetak / Unduh PDF Sampel Ini</span>
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <span>Lihat Semua 23 Sampel</span>
                 </button>
               </div>
 
-              <div className="bg-slate-100/80 p-4 sm:p-8 max-h-[600px] overflow-y-auto">
-                <SampleSheetDocumentContent kind={inlineSample} />
+              <div className="bg-slate-100/80 p-4 sm:p-8 max-h-[680px] overflow-y-auto">
+                <ProtectedSamplePreview
+                  sampleKey={`landing-${inlineSample}`}
+                  visiblePages={<SampleSheetDocumentContent kind={inlineSample} />}
+                  lockedSectionCount={3}
+                  lockedLabel="Isi lengkap dokumen, seluruh halaman inti, tabel penuh, dan file editable (.DOCX / .XLSX / .PDF tanpa watermark)"
+                  onGoToPackages={handleGoCatalog}
+                />
               </div>
             </div>
           </div>
@@ -857,230 +856,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
-              {/* Paket 1: Mandiri Guru */}
-              <article className="bg-white border border-slate-200 rounded-2xl p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <span className="text-xs font-semibold text-[#059669]">
-                      Pembelian Pribadi Guru
-                    </span>
-                    <h3 className="text-lg font-bold text-[#0B192C]">
-                      Paket Mandiri Guru — Perangkat Ajar
-                    </h3>
-                  </div>
-
-                  <div className="space-y-2.5 pb-4 border-b border-slate-100">
-                    <div
-                      role="tablist"
-                      aria-label="Pilih masa aktif Paket Mandiri Guru"
-                      className="inline-flex rounded-lg bg-slate-100 p-1 text-xs"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={guruBillingCycle === 'semester'}
-                        onClick={() => setGuruBillingCycle('semester')}
-                        className={`px-3 py-1 font-semibold rounded-md transition-colors whitespace-nowrap ${
-                          guruBillingCycle === 'semester'
-                            ? 'bg-white text-[#0B192C] shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        1 Semester
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={guruBillingCycle === 'tahun'}
-                        onClick={() => setGuruBillingCycle('tahun')}
-                        className={`px-3 py-1 font-semibold rounded-md transition-colors whitespace-nowrap ${
-                          guruBillingCycle === 'tahun'
-                            ? 'bg-white text-[#0B192C] shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        1 Tahun (Hemat)
-                      </button>
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-extrabold text-[#0B192C] font-mono tabular-nums">
-                        {guruBillingCycle === 'semester' ? 'Rp 35.000' : 'Rp 50.000'}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        / {guruBillingCycle === 'semester' ? 'Semester' : 'Tahun'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                      <span>
-                        Akses penuh Modul Ajar, ATP, Prota, Promes, Jurnal, &amp; Bank Soal.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                      <span>Unduh format PDF F4/A4 &amp; Word (.docx) siap cetak.</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                      <span>Tersimpan di Cloud tanpa menunggu pencairan dana sekolah.</span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="space-y-2">
-                  <a
-                    href={whatsappGuruUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>
-                      Aktifkan Paket Guru (
-                      {guruBillingCycle === 'semester' ? 'Rp 35rb' : 'Rp 50rb'})
-                    </span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={onEnterSipadu}
-                    className="w-full py-1.5 text-xs font-semibold text-slate-600 hover:text-[#0B192C] hover:underline"
-                  >
-                    Coba Generator Perangkat Ajar →
-                  </button>
-                </div>
-              </article>
-
-              {/* Paket 2: Praktis Bendahara & Operator (Featured) */}
-              <article className="bg-[#0B192C] text-white border-2 border-[#D4AF37] rounded-2xl p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <span className="text-xs font-bold text-[#D4AF37]">
-                      Paling Laris · Pembelian Pribadi Staf / Sekolah
-                    </span>
-                    <h3 className="text-lg font-bold text-white">
-                      Paket Praktis Bendahara &amp; Operator — SIAPBOS + Persuratan
-                    </h3>
-                  </div>
-
-                  <div className="pb-4 border-b border-white/15">
-                    <span className="text-3xl font-extrabold text-[#D4AF37] font-mono tabular-nums">
-                      Rp 75.000
-                    </span>
-                    <span className="text-xs text-slate-300"> / Tahun (Setara Rp 6.250/bln)</span>
-                  </div>
-
-                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-200">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                      <span>
-                        Akses penuh <strong>17 Fitur SIAPBOS</strong> (Kuitansi, SPK, BAPB, BAST,
-                        SPMU, Honor, SPPD, BKU, SPTJM, Impor ARKAS/e-RKAM &amp; Bundel 1-Klik).
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                      <span>
-                        Akses penuh <strong>Ruang Operator</strong> (Surat Masuk &amp; Keluar
-                        sinkron otomatis + Template Surat Cepat).
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                      <span>Cloud Online aman dibuka dari laptop bendahara maupun operator.</span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="space-y-2">
-                  <a
-                    href={whatsappSiapbosOperatorUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors text-center"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>Aktifkan SIAPBOS + Operator (Rp 75rb/Thn)</span>
-                  </a>
-                  {onOpenSiapbos && (
-                    <button
-                      type="button"
-                      onClick={onOpenSiapbos}
-                      className="w-full py-1.5 text-xs font-semibold text-amber-200 hover:text-white hover:underline"
-                    >
-                      Coba Demo Ruang SIAPBOS →
-                    </button>
-                  )}
-                </div>
-              </article>
-
-              {/* Paket 3: Yayasan / Sekolah Swasta */}
-              <article className="bg-white border border-slate-200 rounded-2xl p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <span className="text-xs font-semibold text-[#1D4ED8]">
-                      Kolektif Sekolah / Yayasan
-                    </span>
-                    <h3 className="text-lg font-bold text-[#0B192C]">
-                      Paket Yayasan / Sekolah — All-In-One 1 Sekolah
-                    </h3>
-                  </div>
-
-                  <div className="pb-4 border-b border-slate-100">
-                    <span className="text-3xl font-extrabold text-[#0B192C] font-mono tabular-nums">
-                      Rp 350.000
-                    </span>
-                    <span className="text-xs text-slate-500"> / Tahun · Unlimited Akun</span>
-                  </div>
-
-                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
-                      <span>
-                        Unlimited akun untuk seluruh Guru, Kepala Sekolah, Bendahara &amp; Operator
-                        dalam 1 sekolah.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
-                      <span>
-                        Akses lengkap semua 22 dokumen + SIAPBOS (17 SPJ) + Persuratan + Word
-                        (.docx).
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
-                      <span>
-                        Disertai Invoice &amp; Kuitansi resmi + prioritas pendampingan format
-                        daerah.
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="space-y-2">
-                  <a
-                    href={whatsappYayasanUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-xl transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>Aktifkan Paket Sekolah (Rp 350rb/Thn)</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleGoCatalog}
-                    className="w-full py-1.5 text-xs font-semibold text-slate-600 hover:text-[#0B192C] hover:underline"
-                  >
-                    Bandingkan Semua Paket Lengkap →
-                  </button>
-                </div>
-              </article>
-            </div>
+            <SchoolPricingCards onSelectPlan={() => handleGoCatalog()} />
 
             {/* 100% Risk-Reversal Guarantee Strip */}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -1144,7 +920,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </blockquote>
               <div className="pt-3 border-t border-slate-100">
                 <p className="text-sm font-bold text-[#0B192C]">
-                  Abdul Patah Haris, S.Pd.I, Gr.
+                  Tim Pengembang SIPADU
                 </p>
                 <p className="text-xs text-slate-600">
                   Inisiator &amp; Perancang Sistem Kurikulum SIPADU (sipadu.my.id)

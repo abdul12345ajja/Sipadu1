@@ -1,7 +1,7 @@
 import type { MonitoredUserRecord, UserIdentity } from '../types/monitoring.ts';
 
-// Base64 encoding of "Abdul Patah Haris, S.Pd.I."
-export const AUTHOR_NAME_B64 = 'QWJkdWwgUGF0YWggSGFyaXMsIFMuUGQuSS4=';
+// Base64 encoding of "Tim Pengembang SIPADU"
+export const AUTHOR_NAME_B64 = 'VGltIFBlbmdlbWJhbmcgU0lQQURV';
 
 export function decodeAuthorIdentity(b64: string = AUTHOR_NAME_B64): string {
   if (typeof globalThis.atob === 'function') {

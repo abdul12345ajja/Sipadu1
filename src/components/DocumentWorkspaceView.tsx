@@ -1145,7 +1145,7 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
                     <div className="sipadu-security-watermark" aria-hidden="true">
                       {Array.from({ length: 12 }).map((_, idx) => (
                         <span key={idx}>
-                          SIPADU • Abdul Patah Haris, S.Pd.I, Gr. •{' '}
+                          SIPADU •{' '}
                           {documentRecord.signerSchoolName || 'Dokumen Resmi Sekolah'}
                         </span>
                       ))}

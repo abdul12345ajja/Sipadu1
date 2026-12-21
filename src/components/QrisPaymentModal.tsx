@@ -1237,7 +1237,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             <div className="space-y-4">
               <div className="space-y-2">
                 <p className="text-[11px] font-bold text-slate-600">
-                  Pilih Eceran Satuan (Mulai Rp 2.000) atau Paket Hemat Resmi
+                  Pilih Eceran Satuan (Mulai {formatRupiah(TIER_INFO.TIER_2K.amount)}) atau Paket Hemat Resmi
                 </p>
                 <div className="grid grid-cols-1 gap-2">
                   {!isSubscriptionSku(initialSku) && (

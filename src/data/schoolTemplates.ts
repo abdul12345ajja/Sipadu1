@@ -21,6 +21,7 @@ import {
   supportsWakasek,
 } from '../utils/schoolGovernance.ts';
 import { computeScopedDocumentId } from '../utils/schoolPricing.ts';
+import { buildSchoolContextNarratives } from '../utils/schoolProfileNarratives.ts';
 import {
   type RichBabUnit,
   buildProportionalExamQuestions,
@@ -543,6 +544,13 @@ function buildBlocksForTemplate(
   const teacherNip = blankOr(teacher.nikNip, DOTS);
   const akreditasi = blankOr(ctx.statusAkreditasi, DOTS);
   const studentCountDisplay = ctx.jumlahSiswa > 0 ? `${ctx.jumlahSiswa} Peserta Didik` : DOTS;
+  const jumlahRombelVal = Math.max(0, ctx.jumlahRombel ?? 0);
+  const rombelCountDisplay = jumlahRombelVal > 0 ? `${jumlahRombelVal} Rombel` : DOTS;
+  const studentRombelDisplay =
+    jumlahRombelVal > 0
+      ? `${studentCountDisplay} (${rombelCountDisplay})`
+      : studentCountDisplay;
+  const satuanBiayaBosVal = Math.max(0, ctx.satuanBiayaBos ?? 950_000);
   const teacherCountDisplay = ctx.jumlahGuru > 0 ? `${ctx.jumlahGuru} Pendidik` : DOTS;
   const classStudents = resolveClassStudents(ctx.masterStudents, teacher.kelas);
   const babUnits = resolveEffectiveBabUnits(ctx);
@@ -557,6 +565,18 @@ function buildBlocksForTemplate(
     ctx.jpPerMinggu && ctx.jpPerMinggu > 0 ? ctx.jpPerMinggu : officialAlloc.jpPerMinggu;
   const schoolLocationLine = buildSchoolLocationLine(ctx);
   const formattedDate = formatIndonesianDate(ctx.tanggalCetak);
+  const contextNarratives = buildSchoolContextNarratives({
+    lokasiSekolah: ctx.lokasiSekolah,
+    catatanLokasiSekolah: ctx.catatanLokasiSekolah,
+    schoolName,
+    satuanLabel: term.satuanLabel,
+    komiteLabel: term.komiteLabel,
+    locationLine: schoolLocationLine,
+    jumlahSiswa: ctx.jumlahSiswa,
+    jumlahRombel: jumlahRombelVal,
+    teacherCountDisplay,
+    tahunAjaran,
+  });
 
   switch (tpl.id) {
     // ================= 9 KEPALA SEKOLAH / MADRASAH TEMPLATES =================
@@ -572,7 +592,10 @@ function buildBlocksForTemplate(
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
             { label: 'Periode RKJM (4 Tahun)', value: blankOr(ctx.principalDocs.periodeRkjm, DOTS) },
             { label: 'Status Akreditasi', value: akreditasi },
-            { label: 'Jumlah PTK & Peserta Didik', value: `${teacherCountDisplay} · ${studentCountDisplay}` },
+            { label: 'Jumlah PTK & Peserta Didik', value: `${teacherCountDisplay} · ${studentRombelDisplay}` },
+            ...(contextNarratives.hasCustomLocation
+              ? [{ label: 'Keadaan / Lokasi Sekolah', value: contextNarratives.locationLabel }]
+              : []),
             { label: `${term.kepalaLabel} Penanggung Jawab`, value: `${headName} (NIP. ${headNip})` },
             ...(ctx.kopSurat.includeRegulationRef && regulationLabel
               ? [{ label: 'Rujukan Regulasi', value: regulationLabel }]
@@ -602,9 +625,7 @@ function buildBlocksForTemplate(
           subsections: [
             {
               heading: 'A. Latar Belakang',
-              paragraphs: [
-                `Perubahan kebijakan pendidikan nasional, dinamika kebutuhan peserta didik, serta tuntutan peningkatan capaian literasi, numerasi, dan karakter menuntut ${schoolName} memiliki peta jalan pembangunan yang terukur dalam rentang empat tahun. Perencanaan jangka menengah berbasis data Rapor Pendidikan memastikan setiap program dan penganggaran selaras dengan akar masalah yang paling berdampak terhadap kualitas belajar peserta didik.`,
-              ],
+              paragraphs: [contextNarratives.rkjmLatarBelakang],
             },
             {
               heading: 'B. Landasan Hukum',
@@ -616,7 +637,7 @@ function buildBlocksForTemplate(
                 `Menetapkan arah pengembangan mutu ${term.satuanLabel.toLowerCase()} secara berkelanjutan berbasis 8 Standar Nasional Pendidikan.`,
                 'Menyelaraskan program prioritas Rapor Pendidikan dengan alokasi sumber daya dan perencanaan pembiayaan RKAS BOS.',
                 'Menyediakan indikator capaian tahunan yang objektif bagi evaluasi kinerja kepala satuan pendidikan, pendidik, dan tenaga kependidikan.',
-                `Sasaran meliputi seluruh rombongan belajar (${studentCountDisplay}), PTK (${teacherCountDisplay}), Komite ${term.satuanLabel}, serta ekosistem lingkungan belajar.`,
+                `Sasaran meliputi seluruh rombongan belajar (${studentRombelDisplay}), PTK (${teacherCountDisplay}), Komite ${term.satuanLabel}, serta ekosistem lingkungan belajar.`,
               ],
             },
           ],
@@ -624,20 +645,18 @@ function buildBlocksForTemplate(
         {
           id: 'rkjm-bab2',
           kind: 'prose',
-          title: 'BAB II. PEMBAHASAN & ANALISIS STRATEGIS 4 TAHUNAN',
+          title: 'BAB II. GAMBARAN UMUM & ANALISIS SWOT 4 TAHUNAN',
           pageBreakBefore: true,
-          headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS STRATEGIS' },
+          headerLines: { line1: 'BAB II.', line2: 'GAMBARAN UMUM DAN ANALISIS STRATEGIS' },
           paragraphs: [
-            ctx.principalDocs.rkjmRingkasan.trim() ||
-              `Berdasarkan hasil refleksi dan analisis kebutuhan ${schoolName}, fokus pembangunan empat tahunan diarahkan pada penguatan pembelajaran mendalam, transformasi kepemimpinan instruksional, revitalisasi budaya baca-tulis-hitung, serta digitalisasi tata kelola administrasi dan pelaporan keuangan.`,
+            ctx.principalDocs.rkjmRingkasan.trim() || contextNarratives.rkjmGambaranUmum,
           ],
           subsections: [
             {
-              heading: 'A. Kendala Strategis di Lapangan',
+              heading: 'A. Analisis Peluang & Tantangan Lingkungan (SWOT)',
               bulletItems: [
-                'Variasi tingkat penguasaan pendidik terhadap asesmen formatif berdiferensiasi dan pemanfaatan perangkat ajar digital.',
-                'Keterbatasan ketersediaan sarana pendukung praktik pembelajaran kontekstual serta pemeliharaan rutin ruang belajar.',
-                'Perlunya peningkatan konsistensi keterlibatan orang tua/wali dalam pendampingan literasi dan pembiasaan karakter di rumah.',
+                `Peluang (Opportunities): ${contextNarratives.swotOpportunity}`,
+                `Tantangan (Threats): ${contextNarratives.swotThreat}`,
               ],
             },
             {
@@ -687,7 +706,10 @@ function buildBlocksForTemplate(
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
             { label: `${term.kepalaLabel} Penanggung Jawab`, value: `${headName} (NIP. ${headNip})` },
-            { label: 'Jumlah PTK & Peserta Didik', value: `${teacherCountDisplay} · ${studentCountDisplay}` },
+            { label: 'Jumlah PTK & Peserta Didik', value: `${teacherCountDisplay} · ${studentRombelDisplay}` },
+            ...(contextNarratives.hasCustomLocation
+              ? [{ label: 'Keadaan / Lokasi Sekolah', value: contextNarratives.locationLabel }]
+              : []),
             ...(ctx.kopSurat.includeRegulationRef && regulationLabel
               ? [{ label: 'Rujukan Regulasi', value: regulationLabel }]
               : []),
@@ -736,12 +758,11 @@ function buildBlocksForTemplate(
         {
           id: 'rkt-bab2',
           kind: 'prose',
-          title: 'BAB II. PEMBAHASAN PROGRAM, KENDALA & TINDAK LANJUT',
+          title: 'BAB II. POTRET AWAL, PROGRAM PRIORITAS & TINDAK LANJUT',
           pageBreakBefore: true,
-          headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS PROGRAM KERJA' },
+          headerLines: { line1: 'BAB II.', line2: 'POTRET AWAL DAN ANALISIS PROGRAM KERJA' },
           paragraphs: [
-            ctx.principalDocs.rktRingkasan.trim() ||
-              `Pelaksanaan program kerja ${schoolName} pada Tahun Pelajaran ${tahunAjaran} berfokus pada lima pilar utama: (1) Kurikulum & Pembelajaran Mendalam, (2) Penguatan Karakter & Kesiswaan, (3) Supervisi Klinis & Penilaian Kinerja Guru (PKG), (4) Asesmen Mutu Satuan Pendidikan, serta (5) Tata Kelola Sarana Prasarana & Keuangan BOS yang transparan.`,
+            ctx.principalDocs.rktRingkasan.trim() || contextNarratives.rktPotretAwal,
           ],
           subsections: [
             {
@@ -749,15 +770,15 @@ function buildBlocksForTemplate(
               bulletItems: [
                 'Jadwal kegiatan lintas bidang kerap berdekatan pada pertengahan dan akhir semester sehingga menuntut penyesuaian kalender kerja.',
                 'Keterbatasan waktu pendampingan individu guru saat pelaksanaan projek kokurikuler dan asesmen sumatif.',
-                'Tantangan penyesuaian administrasi SPJ BOS agar seluruh bukti pajak dan dokumen pendukung sinkron tepat waktu.',
+                contextNarratives.swotThreat,
               ],
             },
             {
-              heading: 'B. Strategi Solusi & Rekomendasi Tindak Lanjut',
+              heading: 'B. Program Prioritas & Rekomendasi Tindak Lanjut',
               bulletItems: [
                 'Menetapkan matriks jadwal terpadu dan rapat koordinasi bulanan awal pekan untuk meminimalkan benturan agenda.',
                 `Membentuk tim kerja kolaboratif (${wakasekOk ? `${wakaPrefix} bidang terkait` : 'koordinator kurikulum, kesiswaan, dan sarpras'}) dengan uraian tugas tertulis.`,
-                'Menerapkan pencatatan kas, pajak, dan arsip surat dinas secara digital agar pelaporan semester maupun tahunan selalu siap diperiksa.',
+                contextNarratives.rktPrioritasLingkungan,
               ],
             },
           ],
@@ -806,7 +827,14 @@ function buildBlocksForTemplate(
         (sum, item) => sum + Math.max(0, item.volume) * Math.max(0, item.hargaSatuan),
         0
       );
-      const pagu = Math.max(0, ctx.principalDocs.paguBosTahunan);
+      const computedPagu =
+        ctx.jumlahSiswa > 0 && satuanBiayaBosVal > 0
+          ? ctx.jumlahSiswa * satuanBiayaBosVal
+          : 0;
+      const pagu =
+        ctx.principalDocs.paguBosTahunan > 0
+          ? ctx.principalDocs.paguBosTahunan
+          : computedPagu;
       const saldo = pagu - totalBelanja;
 
       return [
@@ -818,7 +846,18 @@ function buildBlocksForTemplate(
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
-            { label: 'Jumlah Peserta Didik Terdaftar', value: studentCountDisplay },
+            ...(contextNarratives.hasCustomLocation
+              ? [{ label: 'Keadaan / Lokasi Sekolah', value: contextNarratives.locationLabel }]
+              : []),
+            { label: 'Jumlah Peserta Didik & Rombel', value: studentRombelDisplay },
+            ...(ctx.jumlahSiswa > 0
+              ? [
+                  {
+                    label: 'Satuan Biaya BOS / Murid / Tahun',
+                    value: `${formatRupiahId(satuanBiayaBosVal)} (${ctx.jumlahSiswa} × ${formatRupiahId(satuanBiayaBosVal)})`,
+                  },
+                ]
+              : []),
             { label: 'Total Pagu Penerimaan BOS', value: pagu > 0 ? formatRupiahId(pagu) : DOTS },
             { label: 'Total Rencana Pengeluaran', value: items.length > 0 ? formatRupiahId(totalBelanja) : DOTS },
             { label: 'Sisa / Saldo Anggaran BOS', value: pagu > 0 || items.length > 0 ? formatRupiahId(saldo) : DOTS },
@@ -869,14 +908,8 @@ function buildBlocksForTemplate(
         kosp.swotWeakness,
         'Optimalisasi pembelajaran berdiferensiasi berbasis asesmen diagnostik awal, pemanfaatan perangkat TIK interaktif di seluruh rombel, dan variasi strategi penguatan literasi-numerasi perlu terus ditingkatkan.'
       );
-      const swotO = blankOr(
-        kosp.swotOpportunity,
-        `Dukungan penuh kebijakan Kurikulum Merdeka (${term.isMadrasah ? 'KMA 450/2024 & KMA 1503/2025' : 'Permendikbudristek 12/2024'}), aktivasi Komunitas Belajar, kemitraan orang tua, dunia usaha/masyarakat, dan pembinaan intensif dari ${term.pengawasLabel}.`
-      );
-      const swotT = blankOr(
-        kosp.swotThreat,
-        'Kesenjangan literasi digital di lingkungan keluarga, paparan gawai yang kurang terkontrol, serta dinamika perubahan sosial-budaya peserta didik di luar jam belajar.'
-      );
+      const swotO = blankOr(kosp.swotOpportunity, contextNarratives.swotOpportunity);
+      const swotT = blankOr(kosp.swotThreat, contextNarratives.swotThreat);
 
       const tpkRows: string[][] = kosp.timPengembangKurikulum?.trim()
         ? kosp.timPengembangKurikulum
@@ -990,7 +1023,7 @@ function buildBlocksForTemplate(
               `Tujuan Jangka Panjang (4 Tahun Pelajaran): Menghasilkan lulusan yang berakhlak mulia, menguasai kompetensi literasi-numerasi standar nasional, bernalar kritis, kreatif, sehat jasmani-rohani, serta siap melanjutkan ke jenjang pendidikan berikutnya maupun bermasyarakat.`,
             ];
 
-      const kspHeadName = blankOr(ctx.namaKepalaSekolah, 'Abdul Patah Haris');
+      const kspHeadName = blankOr(ctx.namaKepalaSekolah, 'Nama Kepala Sekolah');
       const kspInstansiInduk =
         !term.isMadrasah && ctx.kotaCetak.trim()
           ? docJenjang === 'SMA' || docJenjang === 'SMK'
@@ -1108,7 +1141,10 @@ function buildBlocksForTemplate(
             { label: 'Jenjang / Status Akreditasi', value: `${docJenjang} / Akreditasi ${akreditasi}` },
             { label: 'Alamat & Kode Pos', value: `${schoolLocationLine} (Kode Pos: ${blankOr(kosp.kodePos, DOTS)})` },
             { label: 'Instansi Induk Pembina', value: term.instansiInduk },
-            { label: `Data PTK & Siswa (${term.sistemDataLabel})`, value: `${teacherCountDisplay} · ${studentCountDisplay}` },
+            { label: `Data PTK & Siswa (${term.sistemDataLabel})`, value: `${teacherCountDisplay} · ${studentRombelDisplay}` },
+            ...(contextNarratives.hasCustomLocation
+              ? [{ label: 'Keadaan / Lokasi Sekolah', value: contextNarratives.locationLabel }]
+              : []),
           ],
         },
         {
@@ -1121,26 +1157,20 @@ function buildBlocksForTemplate(
               heading: 'A. Rasional dan Latar Belakang',
               paragraphs: [
                 `Penyusunan ${docKepanjangan} merupakan wujud nyata implementasi otonomi ${satuanLower} dalam merancang, melaksanakan, dan mengevaluasi program pembelajaran yang berpusat pada peserta didik. Kurikulum operasional ini disusun agar seluruh kegiatan pendidikan memiliki arah yang jelas, terukur, serta relevan dengan perkembangan ilmu pengetahuan, teknologi, dan nilai-nilai luhur Pancasila.`,
-                `Melalui kerangka Kurikulum Merdeka yang mengutamakan pembelajaran mendalam, ${schoolName} berkomitmen menghadirkan pengalaman belajar yang bermakna, kontekstual, dan ramah anak bagi seluruh ${studentCountDisplay} di bawah bimbingan ${teacherCountDisplay}.`,
+                `Melalui kerangka Kurikulum Merdeka yang mengutamakan pembelajaran mendalam, ${schoolName} berkomitmen menghadirkan pengalaman belajar yang bermakna, kontekstual, dan ramah anak bagi seluruh ${studentRombelDisplay} di bawah bimbingan ${teacherCountDisplay}.`,
               ],
             },
             {
               heading: `B. Karakteristik ${term.satuanLabel}`,
               paragraphs: [
-                blankOr(
-                  kosp.karakteristik,
-                  `${schoolName} yang berlokasi di ${schoolLocationLine} memiliki lingkungan sosial, budaya, dan geografis yang kondusif untuk pengembangan potensi akademik maupun nonakademik peserta didik. Keragaman latar belakang keluarga peserta didik dikelola secara inklusif melalui pendekatan pembelajaran berdiferensiasi serta kemitraan aktif bersama orang tua dan ${term.komiteLabel}.`
-                ),
+                blankOr(kosp.karakteristik, contextNarratives.kspKarakteristik),
                 `Dari aspek sumber daya manusia, penyelenggaraan pendidikan didukung oleh ${teacherCountDisplay} yang terus meningkatkan kompetensi pedagogik, profesional, sosial, dan kepribadian melalui forum Komunitas Belajar internal maupun pelatihan eksternal.`,
               ],
             },
             {
               heading: 'C. Profil Rapor Pendidikan dan Analisis Kebutuhan',
               paragraphs: [
-                blankOr(
-                  kosp.raporPendidikanCatatan,
-                  `Berdasarkan hasil evaluasi Rapor Pendidikan dan Perencanaan Berbasis Data (PBD), ${schoolName} memprioritaskan program peningkatan mutu pada tiga pilar utama, yaitu penguatan kemampuan literasi membaca teks informasi dan sastra, penguatan numerasi pemecahan masalah kontekstual, serta pemeliharaan iklim keamanan, kebinekaan, dan karakter peserta didik.`
-                ),
+                blankOr(kosp.raporPendidikanCatatan, contextNarratives.kspRaporCatatan),
               ],
             },
             {
@@ -1264,10 +1294,7 @@ function buildBlocksForTemplate(
           subsections: [
             {
               paragraphs: [
-                blankOr(
-                  kosp.kokurikuler,
-                  `Kegiatan kokurikuler ${term.kokurikulerLabel} dilaksanakan secara lintas disiplin ilmu untuk menguatkan delapan dimensi profil lulusan serta nilai karakter kebangsaan dan keagamaan. Pelaksanaannya dijadwalkan secara terstruktur melalui sistem blok atau reguler terpadu disertai pameran/gelar karya pada akhir projek.`
-                ),
+                blankOr(kosp.kokurikuler, contextNarratives.kspKokurikulerIntro),
               ],
             },
           ],
@@ -1278,8 +1305,8 @@ function buildBlocksForTemplate(
           title: `Tabel 3.2 Matriks Program Kokurikuler (${term.isMadrasah ? 'P5RA' : 'P5'}) & Ekstrakurikuler`,
           columns: ['Jenis Kegiatan', 'Tema / Bidang Fokus', 'Sasaran Nilai Karakter', 'Pelaksanaan & JP'],
           rows: [
-            ['Kokurikuler 1', 'Gaya Hidup Berkelanjutan & Peduli Lingkungan', 'Beriman, Gotong Royong, Kreatif', 'Semester Ganjil (Terjadwal)'],
-            ['Kokurikuler 2', 'Kearifan Lokal & Kebinekaan Indonesia', 'Berkebinekaan Global, Bernalar Kritis', 'Semester Genap (Gelar Karya)'],
+            ['Kokurikuler 1', contextNarratives.kokurikulerThemes.theme1, contextNarratives.kokurikulerThemes.focus1, 'Semester Ganjil (Terjadwal)'],
+            ['Kokurikuler 2', contextNarratives.kokurikulerThemes.theme2, contextNarratives.kokurikulerThemes.focus2, 'Semester Genap (Gelar Karya)'],
             ['Ekstrakurikuler Wajib', 'Pendidikan Kepramukaan / Kepanduan', 'Kemandirian, Kepemimpinan & Disiplin', 'Setiap Pekan (2 JP)'],
             ['Ekstrakurikuler Pilihan', 'Olahraga, Seni, Sains/KIR & Keagamaan', 'Minat Bakat & Prestasi Peserta Didik', 'Terjadwal Sesuai Pilihan'],
           ],
@@ -1738,6 +1765,7 @@ function buildBlocksForTemplate(
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
+            { label: 'Jumlah Peserta Didik & Rombel', value: studentRombelDisplay },
             { label: `Pejabat Penetap (${term.kepalaLabel})`, value: `${headName} (NIP. ${headNip})` },
           ],
         },
@@ -1810,6 +1838,7 @@ function buildBlocksForTemplate(
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
+            { label: 'Jumlah Peserta Didik & Rombel', value: studentRombelDisplay },
             { label: 'Bulan Laporan', value: blankOr(ctx.principalDocs.bulanRekapKehadiran, DOTS) },
           ],
         },
@@ -1874,6 +1903,7 @@ function buildBlocksForTemplate(
             { label: satuanFieldLabel, value: schoolName },
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
+            { label: 'Jumlah Peserta Didik & Rombel', value: studentRombelDisplay },
             { label: term.kepalaLabel, value: `${headName} (NIP. ${headNip})` },
           ],
         },
@@ -2050,6 +2080,10 @@ function buildBlocksForTemplate(
             { label: 'NPSN', value: npsn },
             { label: 'Tahun Pelajaran', value: `${tahunAjaran} (Semester ${ctx.semester})` },
             { label: 'Status Akreditasi', value: akreditasi },
+            { label: 'Jumlah Peserta Didik & Rombel', value: studentRombelDisplay },
+            ...(contextNarratives.hasCustomLocation
+              ? [{ label: 'Keadaan / Lokasi Sekolah', value: contextNarratives.locationLabel }]
+              : []),
             { label: `${term.kepalaLabel} Penanggung Jawab`, value: `${headName} (NIP. ${headNip})` },
           ],
         },
@@ -2099,23 +2133,17 @@ function buildBlocksForTemplate(
           title: 'BAB II. PEMBAHASAN & ANALISIS CAPAIAN EDS / RAPOR PENDIDIKAN',
           pageBreakBefore: true,
           headerLines: { line1: 'BAB II.', line2: 'PEMBAHASAN DAN ANALISIS CAPAIAN' },
-          paragraphs: [
-            `Berdasarkan pemetaan awal Rapor Pendidikan dan tinjauan lapangan terhadap iklim belajar di ${schoolName}, indikator Literasi (A.1), Numerasi (A.2), Indeks Karakter (A.3), serta Kualitas Pembelajaran (D.1) menjadi prioritas utama perbaikan berkelanjutan. Pemeliharaan aset dan peralatan pembelajaran turut dianalisis agar mendukung kelancaran kegiatan belajar mengajar.`,
-          ],
+          paragraphs: [contextNarratives.edsCatatanLingkungan],
           subsections: [
             {
-              heading: 'A. Kendala & Akar Masalah Utama',
-              bulletItems: [
-                'Sebagian peserta didik membutuhkan pendampingan lebih intensif pada pemahaman bacaan inferensial dan soal pemecahan masalah numerasi.',
-                'Variasi pemanfaatan hasil asesmen diagnostik awal dalam merancang kelompok belajar diferensiasi.',
-                'Sebagian sarana pendukung ruang kelas dan perangkat TIK memerlukan jadwal pemeliharaan preventif yang teratur.',
-              ],
+              heading: 'A. Kendala, Konteks Lingkungan & Akar Masalah Utama',
+              bulletItems: contextNarratives.edsAkarMasalahBullets,
             },
             {
               heading: 'B. Solusi Nyata & Rekomendasi Tindak Lanjut PBD',
               bulletItems: [
-                'Menjalankan program pembiasaan literasi 15 menit terpandu serta klinik numerasi kontekstual setiap pekan.',
-                'Mengoptimalkan komunitas belajar pendidik untuk merancang asesmen formatif dan tindak lanjut remedial/pengayaan.',
+                contextNarratives.edsTableAkarMasalah.literasiTl,
+                contextNarratives.edsTableAkarMasalah.numerasiTl,
                 'Mengintegrasikan daftar prioritas perbaikan sarana KIB-B dan KIB-C ke dalam penyusunan RKAS BOS tahun berjalan.',
               ],
             },
@@ -2127,10 +2155,10 @@ function buildBlocksForTemplate(
           title: 'Tabel 2.1 Matriks Indikator Rapor Pendidikan & Tindak Lanjut PBD',
           columns: ['Indikator Prioritas', `Capaian ${term.satuanLabel}`, 'Akar Masalah', 'Rencana Tindak Lanjut PBD'],
           rows: [
-            ['A.1 Kemampuan Literasi', DOTS, 'Perlu pemetaan kecakapan membaca pemahaman', 'Penguatan pojok baca & literasi lintas mapel'],
-            ['A.2 Kemampuan Numerasi', DOTS, 'Pembiasaan soal pemecahan masalah kontekstual', 'Klinik numerasi terstruktur setiap pekan'],
-            ['A.3 Indeks Karakter', DOTS, 'Pembiasaan nilai profil lulusan di kelas', 'Integrasi pembiasaan positif & kokurikuler'],
-            ['D.1 Kualitas Pembelajaran', DOTS, 'Optimalisasi asesmen formatif & diferensiasi', 'Supervisi klinis dan penguatan komunitas belajar'],
+            ['A.1 Kemampuan Literasi', DOTS, contextNarratives.edsTableAkarMasalah.literasi, contextNarratives.edsTableAkarMasalah.literasiTl],
+            ['A.2 Kemampuan Numerasi', DOTS, contextNarratives.edsTableAkarMasalah.numerasi, contextNarratives.edsTableAkarMasalah.numerasiTl],
+            ['A.3 Indeks Karakter', DOTS, contextNarratives.edsTableAkarMasalah.karakter, contextNarratives.edsTableAkarMasalah.karakterTl],
+            ['D.1 Kualitas Pembelajaran', DOTS, contextNarratives.edsTableAkarMasalah.pembelajaran, contextNarratives.edsTableAkarMasalah.pembelajaranTl],
           ],
         },
         {

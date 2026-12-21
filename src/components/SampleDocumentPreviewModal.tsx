@@ -1,18 +1,27 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
   CalendarDays,
-  Download,
   FileCheck2,
   Landmark,
+  Lock,
   MailCheck,
-  Printer,
   X,
 } from 'lucide-react';
-import { downloadSchoolDocumentPdf, printSchoolDocument } from '../utils/schoolExport.ts';
+import {
+  NEUTRAL_SCHOOL_IDENTITY,
+  PRINCIPAL_SAMPLE_PACK,
+} from '../data/principalSamplePack.ts';
+import {
+  SIAPBOS_CATALOG_DOCS,
+  type SiapbosCatalogDocId,
+} from '../data/siapbosDocCatalog.ts';
 import { OperatorSamplePackView } from './OperatorSamplePackView.tsx';
+import { PrincipalOfficialDocSheets } from './PrincipalOfficialSheetRenderer.tsx';
+import { ProtectedSamplePreview } from './ProtectedSamplePreview.tsx';
+import { SiapBosSampleDocPreview } from './SiapBosSampleDocPreview.tsx';
 import {
   SIAPBOS_BAST_JASA_ITEMS,
   SIAPBOS_BPU01_ITEMS,
@@ -29,6 +38,7 @@ interface SampleDocumentPreviewModalProps {
   open: boolean;
   initialSample?: SampleDocKind;
   onStartFree: () => void;
+  onGoToPackages?: () => void;
   onClose: () => void;
 }
 
@@ -1144,61 +1154,127 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
   );
 };
 
+type CatalogPreviewSelection =
+  | { group: 'kepsek'; templateId: string }
+  | { group: 'siapbos'; docId: SiapbosCatalogDocId }
+  | { group: 'lainnya'; kind: 'modul' | 'operator' | 'jadwal' };
+
+function mapInitialSampleToSelection(sample: SampleDocKind): CatalogPreviewSelection {
+  if (sample === 'ksp') return { group: 'kepsek', templateId: 'ks-kosp' };
+  if (sample === 'siapbos') return { group: 'siapbos', docId: 'bku' };
+  if (sample === 'operator') return { group: 'lainnya', kind: 'operator' };
+  if (sample === 'jadwal') return { group: 'lainnya', kind: 'jadwal' };
+  return { group: 'lainnya', kind: 'modul' };
+}
+
 export const SampleDocumentPreviewModal: React.FC<SampleDocumentPreviewModalProps> = ({
   open,
   initialSample = 'modul',
   onStartFree,
+  onGoToPackages,
   onClose,
 }) => {
-  const [activeSample, setActiveSample] = useState<SampleDocKind>(initialSample);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
-  const sheetViewportRef = useRef<HTMLDivElement | null>(null);
+  const [selection, setSelection] = useState<CatalogPreviewSelection>(() =>
+    mapInitialSampleToSelection(initialSample)
+  );
 
   React.useEffect(() => {
     if (open) {
-      setActiveSample(initialSample);
-      setPdfNotice(null);
+      setSelection(mapInitialSampleToSelection(initialSample));
     }
   }, [open, initialSample]);
 
+  const activeKsDoc = useMemo(() => {
+    if (selection.group !== 'kepsek') return null;
+    return (
+      PRINCIPAL_SAMPLE_PACK.find((d) => d.templateId === selection.templateId) ??
+      PRINCIPAL_SAMPLE_PACK[0]
+    );
+  }, [selection]);
+
+  const activeSiapbosDoc = useMemo(() => {
+    if (selection.group !== 'siapbos') return null;
+    return (
+      SIAPBOS_CATALOG_DOCS.find((d) => d.id === selection.docId) ?? SIAPBOS_CATALOG_DOCS[0]
+    );
+  }, [selection]);
+
   if (!open) return null;
 
-  const currentTab = SAMPLE_TABS.find((t) => t.id === activeSample) ?? SAMPLE_TABS[0];
-
-  const handlePrintSample = () => {
-    setPdfNotice(null);
-    printSchoolDocument(sheetViewportRef.current, currentTab.fileTitle, 'F4', (msg) =>
-      setPdfNotice(msg)
-    );
-  };
-
-  const handleDownloadPdfSample = async () => {
-    if (!sheetViewportRef.current || downloadingPdf) return;
-    setDownloadingPdf(true);
-    setPdfNotice(null);
-    try {
-      await downloadSchoolDocumentPdf(sheetViewportRef.current, currentTab.fileTitle, 'F4');
-      setPdfNotice('File PDF sampel berhasil diunduh ke perangkat Anda (tanpa perlu login).');
-    } catch {
-      setPdfNotice(
-        'Gagal menyusun PDF otomatis. Gunakan tombol Cetak F4 lalu pilih Simpan sebagai PDF.'
-      );
-    } finally {
-      setDownloadingPdf(false);
+  const handleGoPackages = () => {
+    onClose();
+    if (onGoToPackages) {
+      onGoToPackages();
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sipadu:navigate', { detail: { path: '/paket' } }));
+    } else {
+      onStartFree();
     }
   };
+
+  let headerTitle = 'Katalog Sampel Dokumen Resmi SIPADU';
+  let headerSubtitle = 'Pratinjau terbatas ber-watermark · Seluruh dokumen lengkap terbuka setelah aktivasi paket';
+  let previewKey = 'sample-default';
+  let previewNode: React.ReactNode = null;
+  let lockedLabel = 'Halaman inti, tabel lengkap, dan file editable (.DOCX / .XLSX / .PDF tanpa watermark)';
+  let lockedCount = 4;
+
+  if (selection.group === 'kepsek' && activeKsDoc) {
+    headerTitle = `${activeKsDoc.code} · ${activeKsDoc.fullTitle}`;
+    headerSubtitle = `Administrasi Kepala Sekolah · Pratinjau halaman awal dari ${activeKsDoc.pages.length} halaman`;
+    previewKey = `modal-ks-${activeKsDoc.templateId}`;
+    lockedCount = Math.max(2, activeKsDoc.pages.length - 2);
+    lockedLabel = `${Math.max(1, activeKsDoc.pages.length - 2)} halaman inti (${activeKsDoc.shortTitle}), tabel lengkap & file editable tanpa watermark`;
+    const previewDoc = {
+      ...activeKsDoc,
+      pages: activeKsDoc.pages.slice(0, 2),
+    };
+    previewNode = (
+      <PrincipalOfficialDocSheets doc={previewDoc} identity={NEUTRAL_SCHOOL_IDENTITY} />
+    );
+  } else if (selection.group === 'siapbos' && activeSiapbosDoc) {
+    headerTitle = `${activeSiapbosDoc.badgeCode} · ${activeSiapbosDoc.title}`;
+    headerSubtitle = 'SIAP BOS Reguler TA 2026 · Data sinkron SD Negeri Harapan Nusantara (Contoh)';
+    previewKey = `modal-siapbos-${activeSiapbosDoc.id}`;
+    lockedCount = 3;
+    lockedLabel = `Isi penuh ${activeSiapbosDoc.title}, seluruh baris transaksi, lampiran tanda tangan & file editable (.XLSX / .PDF tanpa watermark)`;
+    previewNode = <SiapBosSampleDocPreview docId={activeSiapbosDoc.id} />;
+  } else if (selection.group === 'lainnya') {
+    const labelMap = {
+      modul: {
+        title: 'Modul Ajar Pembelajaran Mendalam + LKPD',
+        sub: 'Perangkat Ajar Guru · Pratinjau bagian awal ber-watermark',
+        locked: 'Skenario lengkap, LKPD penuh, rubrik asesmen KKTP & file editable (.DOCX / .PDF tanpa watermark)',
+      },
+      operator: {
+        title: '8+ Surat Resmi & Buku Agenda Operator',
+        sub: 'Tata Usaha & Persuratan · Pratinjau lembar awal ber-watermark',
+        locked: 'Seluruh 8+ surat resmi (Dispensasi, SKL, Pindah, Tugas, SPT TU, Undangan) & format siap edit',
+      },
+      jadwal: {
+        title: 'Jadwal Mengajar Guru (Gratis Rp 0)',
+        sub: 'Matriks Senin–Sabtu Anti-Bentrok · Contoh tata letak resmi',
+        locked: 'Versi siap cetak tanpa watermark & sinkronisasi otomatis profil sekolah Anda',
+      },
+    }[selection.kind];
+    headerTitle = labelMap.title;
+    headerSubtitle = labelMap.sub;
+    previewKey = `modal-other-${selection.kind}`;
+    lockedCount = 3;
+    lockedLabel = labelMap.locked;
+    previewNode = <SampleSheetDocumentContent kind={selection.kind} />;
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="sample-preview-title"
-      className="no-print fixed inset-0 z-[88] flex items-center justify-center bg-[#0B192C]/80 backdrop-blur-[2px] p-3 sm:p-5"
+      className="fixed inset-0 z-[88] flex items-center justify-center bg-[#0B192C]/80 backdrop-blur-[2px] p-2 sm:p-4 print:hidden"
     >
-      <div className="w-full max-w-5xl max-h-[92vh] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
-        {/* Sticky Header with Back, Title, Direct PDF & Print */}
-        <div className="sticky top-0 z-10 px-5 sm:px-6 py-4 bg-[#0B192C] text-white flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
+      <div className="w-full max-w-[1320px] h-[94vh] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+        {/* Sticky Header — Zero free download / print buttons */}
+        <div className="sticky top-0 z-10 px-4 sm:px-6 py-3.5 bg-[#0B192C] text-white flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1210,30 +1286,19 @@ export const SampleDocumentPreviewModal: React.FC<SampleDocumentPreviewModalProp
             </button>
             <div className="min-w-0">
               <h2 id="sample-preview-title" className="text-sm sm:text-base font-bold truncate">
-                Pratinjau &amp; Unduh Sampel Dokumen Resmi (Gratis Tanpa Login)
+                {headerTitle}
               </h2>
-              <p className="text-[11px] text-slate-300 truncate mt-0.5">
-                {currentTab.paperNote} · Contoh dokumen lengkap siap cetak tanpa kolom kosong
-              </p>
+              <p className="text-[11px] text-slate-300 truncate mt-0.5">{headerSubtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handlePrintSample}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 rounded-lg transition-colors whitespace-nowrap"
+              onClick={handleGoPackages}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-lg transition-colors whitespace-nowrap"
             >
-              <Printer className="w-3.5 h-3.5 shrink-0" />
-              <span>Cetak F4</span>
-            </button>
-            <button
-              type="button"
-              disabled={downloadingPdf}
-              onClick={() => void handleDownloadPdfSample()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              <span>{downloadingPdf ? 'Menyusun PDF...' : 'Unduh PDF Gratis'}</span>
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Lihat Paket &amp; Harga</span>
             </button>
             <button
               type="button"
@@ -1246,63 +1311,144 @@ export const SampleDocumentPreviewModal: React.FC<SampleDocumentPreviewModalProp
           </div>
         </div>
 
-        {/* Sample Switcher */}
-        <div className="px-5 sm:px-6 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div role="tablist" aria-label="Pilih contoh dokumen" className="flex flex-wrap gap-1.5">
-            {SAMPLE_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeSample === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => {
-                    setActiveSample(tab.id);
-                    setPdfNotice(null);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? 'bg-[#0B192C] text-white'
-                      : 'text-slate-700 hover:bg-slate-200/70 hover:text-[#0B192C]'
-                  }`}
-                >
-                  <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isActive ? 'text-[#D4AF37]' : 'text-slate-500'
-                    }`}
-                  />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-            <Printer className="w-3.5 h-3.5 text-[#059669]" />
-            <span>{currentTab.paperNote}</span>
-          </span>
-        </div>
+        {/* Body: Left Full Document Catalog + Right Protected Preview */}
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+          {/* Complete Categorized Sample Document Sidebar */}
+          <aside className="bg-slate-50 border-b lg:border-b-0 lg:border-r border-slate-200 lg:w-80 shrink-0 max-h-52 lg:max-h-none overflow-y-auto p-3 space-y-4">
+            {/* Group 1: Administrasi Kepala Sekolah (9 Dokumen) */}
+            <div className="space-y-1.5">
+              <p className="px-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#0F294A] flex items-center gap-1.5">
+                <FileCheck2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                <span>Administrasi Kepala Sekolah ({PRINCIPAL_SAMPLE_PACK.length})</span>
+              </p>
+              <div className="space-y-1">
+                {PRINCIPAL_SAMPLE_PACK.map((doc) => {
+                  const active =
+                    selection.group === 'kepsek' && selection.templateId === doc.templateId;
+                  return (
+                    <button
+                      key={doc.templateId}
+                      type="button"
+                      onClick={() => setSelection({ group: 'kepsek', templateId: doc.templateId })}
+                      className={`w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-colors flex items-center justify-between gap-2 ${
+                        active
+                          ? 'bg-[#0B192C] border-[#0B192C] text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="truncate">
+                        <span
+                          className={`font-mono text-[10px] font-bold mr-1.5 ${
+                            active ? 'text-[#D4AF37]' : 'text-slate-500'
+                          }`}
+                        >
+                          {doc.code}
+                        </span>
+                        <span className="font-semibold">{doc.shortTitle}</span>
+                      </span>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
+                          active ? 'bg-white/15 text-amber-200' : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {doc.pages.length}h
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        {pdfNotice && (
-          <div className="px-5 sm:px-6 py-2 bg-emerald-50 border-b border-emerald-200 text-xs text-emerald-900 font-medium">
-            {pdfNotice}
-          </div>
-        )}
+            {/* Group 2: SIAP BOS Reguler TA 2026 (11 Dokumen) */}
+            <div className="space-y-1.5">
+              <p className="px-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#0F294A] flex items-center gap-1.5">
+                <Landmark className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>SIAP BOS Reguler ({SIAPBOS_CATALOG_DOCS.length})</span>
+              </p>
+              <div className="space-y-1">
+                {SIAPBOS_CATALOG_DOCS.map((doc) => {
+                  const active =
+                    selection.group === 'siapbos' && selection.docId === doc.id;
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => setSelection({ group: 'siapbos', docId: doc.id })}
+                      className={`w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-colors flex items-center justify-between gap-2 ${
+                        active
+                          ? 'bg-[#0B192C] border-[#0B192C] text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="truncate font-semibold">{doc.title}</span>
+                      <span
+                        className={`text-[9.5px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                          active ? 'bg-white/15 text-amber-200' : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {doc.badgeCode}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        {/* Simulated Official Paper Sheet Viewport */}
-        <div className="p-4 sm:p-6 overflow-y-auto bg-slate-100 flex-1">
-          <div ref={sheetViewportRef}>
-            <SampleSheetDocumentContent kind={activeSample} />
+            {/* Group 3: Perangkat Guru & Operator */}
+            <div className="space-y-1.5">
+              <p className="px-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#0F294A] flex items-center gap-1.5">
+                <BookOpenCheck className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                <span>Guru &amp; Operator (3)</span>
+              </p>
+              <div className="space-y-1">
+                {[
+                  { kind: 'modul' as const, label: 'Modul Ajar + LKPD', Icon: BookOpenCheck },
+                  { kind: 'operator' as const, label: '8+ Surat & Agenda Operator', Icon: MailCheck },
+                  { kind: 'jadwal' as const, label: 'Jadwal Mengajar (Gratis Rp 0)', Icon: CalendarDays },
+                ].map(({ kind, label, Icon }) => {
+                  const active = selection.group === 'lainnya' && selection.kind === kind;
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => setSelection({ group: 'lainnya', kind })}
+                      className={`w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-colors flex items-center gap-2 ${
+                        active
+                          ? 'bg-[#0B192C] border-[#0B192C] text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          active ? 'text-[#D4AF37]' : 'text-slate-500'
+                        }`}
+                      />
+                      <span className="font-semibold truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+
+          {/* Protected Sample Preview Viewport */}
+          <div className="p-4 sm:p-6 overflow-y-auto bg-slate-100 flex-1">
+            <ProtectedSamplePreview
+              sampleKey={previewKey}
+              visiblePages={previewNode}
+              lockedSectionCount={lockedCount}
+              lockedLabel={lockedLabel}
+              onGoToPackages={handleGoPackages}
+            />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <p className="text-xs text-slate-600">
-            Seluruh contoh memakai data simulasi (tanpa perlu isi data asli). Saat cocok dan Anda
-            mengisi data sendiri, data hanya dipakai untuk mencetak dokumen sekolah Anda dan tidak
-            dibagikan ke pihak lain.
+        <div className="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <p className="text-[11px] sm:text-xs text-slate-600">
+            Seluruh 23 sampel dokumen ({PRINCIPAL_SAMPLE_PACK.length} Kepsek +{' '}
+            {SIAPBOS_CATALOG_DOCS.length} SIAP BOS + 3 Guru/Operator) menggunakan data simulasi
+            netral dan dilindungi watermark anti-salin.
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -1314,13 +1460,10 @@ export const SampleDocumentPreviewModal: React.FC<SampleDocumentPreviewModalProp
             </button>
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onStartFree();
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap"
+              onClick={handleGoPackages}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-white bg-[#059669] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap"
             >
-              <span>Buka Aplikasi SIPADU</span>
+              <span>Beli Paket Lengkap</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>

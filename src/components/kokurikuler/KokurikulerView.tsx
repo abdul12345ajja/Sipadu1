@@ -43,7 +43,7 @@ const KokurikulerWatermark: React.FC<{ schoolName: string }> = ({ schoolName }) 
   <div className="sipadu-security-watermark" aria-hidden="true">
     {Array.from({ length: 12 }).map((_, idx) => (
       <span key={idx}>
-        SIPADU • Abdul Patah Haris, S.Pd.I, Gr. • {schoolName || 'Dokumen Resmi Sekolah'}
+        SIPADU • {schoolName || 'Dokumen Resmi Sekolah'}
       </span>
     ))}
   </div>

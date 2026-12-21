@@ -23,6 +23,13 @@ import {
   type SipaduCatalogPackage,
   type SipaduCatalogPackageId,
 } from '../../shared/sipaduPackages.ts';
+import {
+  buildPlanActivationWhatsAppUrl,
+  formatPriceIdr,
+  SERVICE_FEE_IDR,
+  type AppPricingPlan,
+} from '../config/pricing.ts';
+import { SchoolPricingCards } from './SchoolPricingCards.tsx';
 import { CostEfficiencySection } from './CostEfficiencySection.tsx';
 import { EasyOrderStepsSection } from './EasyOrderStepsSection.tsx';
 import { FloatingWhatsAppButton } from './FloatingWhatsAppButton.tsx';
@@ -34,6 +41,7 @@ interface PackageCatalogViewProps {
   isAuthenticated: boolean;
   onGoHome: () => void;
   onSelectOrderPackage: (packageId: SipaduCatalogPackageId) => void;
+  onSelectSchoolPlan?: (plan: AppPricingPlan) => void;
   onOpenAuth: (mode: 'login' | 'register') => void;
   onNavigatePath: (path: FooterTargetPath, hash?: string) => void;
   onOpenTokenValidation: () => void;
@@ -43,6 +51,7 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
   isAuthenticated,
   onGoHome,
   onSelectOrderPackage,
+  onSelectSchoolPlan,
   onOpenAuth,
   onNavigatePath,
   onOpenTokenValidation,
@@ -51,7 +60,16 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
     SIPADU_DIGITAL_PACKAGES
   );
   const [detailPkg, setDetailPkg] = useState<SipaduCatalogPackage | null>(null);
+  const [activationPlan, setActivationPlan] = useState<AppPricingPlan | null>(null);
   const [serverPromoActive, setServerPromoActive] = useState<boolean | null>(null);
+
+  const handleChooseSchoolPlan = (plan: AppPricingPlan) => {
+    if (plan.paymentAction.kind === 'qris_modal' && onSelectSchoolPlan) {
+      onSelectSchoolPlan(plan);
+      return;
+    }
+    setActivationPlan(plan);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -218,8 +236,34 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
         {/* 3-Step Easy Order Guide */}
         <EasyOrderStepsSection id="cara-pesan" compact />
 
-        {/* 3 Product Packages Grid */}
-        <section id="daftar-paket" className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        {/* 5 Transparent School Administration Packages Grid */}
+        <section id="daftar-paket" className="scroll-mt-24 space-y-6">
+          <div className="space-y-1.5 max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#059669]">
+              Paket Administrasi Sekolah, Guru, Operator &amp; SIAP BOS
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B192C]">
+              5 Pilihan Paket Transparan &amp; Final (Biaya Layanan Rp 0)
+            </h2>
+            <p className="text-sm text-slate-600">
+              Setiap kartu memuat harga final, masa aktif, daftar dokumen yang didapat, serta format
+              file yang diterima setelah pembayaran terverifikasi.
+            </p>
+          </div>
+          <SchoolPricingCards onSelectPlan={handleChooseSchoolPlan} />
+        </section>
+
+        {/* Secondary Section: 3 CPNS CAT Simulator Packages */}
+        <section id="paket-cpns" className="scroll-mt-24 space-y-6 pt-6 border-t border-slate-200">
+          <div className="space-y-1 max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
+              Layanan Tambahan · Simulasi CAT CPNS
+            </p>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B192C]">
+              Paket Simulasi CAT CPNS (SKD &amp; SKB)
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {packages.map((pkg) => {
             const pricing = resolvePackagePricing(pkg);
             const isHighlighted = Boolean(pkg.featured);
@@ -376,6 +420,7 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
               </article>
             );
           })}
+          </div>
         </section>
 
         {/* Cara Pembayaran & Metode Tersedia */}
@@ -615,6 +660,82 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
                 <span>Pesan Sekarang / Beli Paket</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* School Plan Activation Info Modal (Operator / SIAP BOS / Fallback) */}
+      {activationPlan && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="activation-plan-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/75 p-4"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="bg-[#0B192C] text-white px-6 py-4 flex items-start justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
+                  Konfirmasi Paket Resmi SIPADU
+                </p>
+                <h2 id="activation-plan-title" className="text-base sm:text-lg font-extrabold truncate">
+                  {activationPlan.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivationPlan(null)}
+                aria-label="Tutup konfirmasi paket"
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-xs sm:text-sm text-slate-700">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase text-emerald-800">Total Harga Final</p>
+                  <p className="text-xs text-slate-600">{activationPlan.durationLabel}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xl font-extrabold font-mono text-[#0B192C]">
+                    {formatPriceIdr(activationPlan.finalPrice)}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#059669]">
+                    Biaya Layanan {formatPriceIdr(SERVICE_FEE_IDR)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-[#0B192C]">Format file diterima setelah bayar:</p>
+                <p className="text-xs text-slate-600">{activationPlan.fileFormats.join(' · ')}</p>
+              </div>
+
+              <p className="text-xs leading-relaxed text-slate-600">
+                Lanjutkan konfirmasi aktivasi {activationPlan.name} melalui WhatsApp resmi admin
+                SIPADU untuk menerima invoice &amp; panduan aktivasi instan sekolah Anda.
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                <a
+                  href={buildPlanActivationWhatsAppUrl(activationPlan)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors"
+                >
+                  <span>Lanjutkan Aktivasi Resmi</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setActivationPlan(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>
         </div>

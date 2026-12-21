@@ -15,8 +15,8 @@ import {
 
 test('Base64 copyright decodes to exact author identity', () => {
   const decoded = decodeAuthorIdentity(AUTHOR_NAME_B64);
-  assert.equal(decoded, 'Abdul Patah Haris, S.Pd.I.');
-  assert.ok(PRINT_DOCX_WATERMARK.includes('Abdul Patah Haris, S.Pd.I.'));
+  assert.equal(decoded, 'Tim Pengembang SIPADU');
+  assert.ok(PRINT_DOCX_WATERMARK.includes('Tim Pengembang SIPADU'));
 });
 
 test('isAuthorizedDomain allows official dev/AI Studio/Cloud Run domains and blocks clones', () => {

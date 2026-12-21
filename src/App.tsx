@@ -1088,6 +1088,24 @@ export default function App() {
               targetPath: `/checkout?paket=${encodeURIComponent(pkgId)}`,
             });
           }}
+          onSelectSchoolPlan={(plan) => {
+            if (plan.paymentAction.kind !== 'qris_modal') return;
+            const sku = plan.paymentAction.sku;
+            const ownerScope: UserRole =
+              sku === 'BUNDLE_KEPSEK'
+                ? 'principal'
+                : sku === 'TEACHER_YEARLY'
+                  ? 'teacher'
+                  : 'principal';
+            setPaymentModal({
+              open: true,
+              initialSku: sku,
+              ownerScope,
+              documentId: `SUB-${sku}-${schoolKey}`,
+              itemTitle: `${plan.name} (${blankOr(activeContext.schoolName, term.satuanLabel)})`,
+              pendingActionLabel: `Aktivasi ${plan.name}`,
+            });
+          }}
           onOpenAuth={(mode) => {
             if (authSession) {
               navigatePortal('sipadu');
@@ -1994,6 +2012,7 @@ export default function App() {
           setShowAuthPortal('register');
           navigatePortal('sipadu');
         }}
+        onGoToPackages={() => navigatePortal('paket')}
         onClose={() => setSampleDocKind(null)}
       />
 
@@ -2001,6 +2020,7 @@ export default function App() {
       <PrincipalSamplePackModal
         open={principalSampleId !== null}
         initialTemplateId={principalSampleId}
+        onGoToPackages={() => navigatePortal('paket')}
         onClose={() => setPrincipalSampleId(null)}
         onNotice={setPrintNotice}
       />

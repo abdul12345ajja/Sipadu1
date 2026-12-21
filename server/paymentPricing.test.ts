@@ -63,7 +63,7 @@ test('Paket Guru 1 Mapel & paket tahunan menyimpan lockedFieldsSnapshot dan masa
       lockedFieldsSnapshot: {
         schoolName: 'SD NEGERI NUSANTARA',
         npsn: '1020XXXX',
-        namaKepalaSekolah: 'Abdul Patah Haris',
+        namaKepalaSekolah: 'Nama Kepala Sekolah',
       },
       amount: 170512,
       reference: 'BRI-1740000100-XY12',

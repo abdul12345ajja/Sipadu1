@@ -20,6 +20,7 @@ import {
 import { useSchoolContext } from '../context/SchoolContext.tsx';
 import type { Jenjang, Semester } from '../types/perangkatAjar.ts';
 import type {
+  SchoolLocationType,
   TeacherMasterEntry,
   TeacherType,
   UserRole,
@@ -45,6 +46,10 @@ import {
   supportsWakasek,
 } from '../utils/schoolGovernance.ts';
 import { computeActiveFieldLocks } from '../utils/schoolPricing.ts';
+import {
+  SCHOOL_LOCATION_OPTIONS,
+  getSchoolLocationOption,
+} from '../utils/schoolProfileNarratives.ts';
 import { KopSuratEditorSection } from './KopSuratEditorSection.tsx';
 import { PrincipalDocEditors } from './PrincipalDocEditors.tsx';
 import { SearchableSubjectSelect } from './SearchableSubjectSelect.tsx';
@@ -685,6 +690,95 @@ export const CentralizedInputForm: React.FC<CentralizedInputFormProps> = ({
                 />
               </label>
               <label className="space-y-1">
+                <span className="font-semibold text-slate-700">Jumlah Rombel</span>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Misal: 6"
+                  value={schoolSettings.jumlahRombel ?? 0}
+                  onChange={(e) =>
+                    updateSchoolSettings({
+                      ...schoolSettings,
+                      jumlahRombel: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono focus:outline-none focus:border-[#0F294A]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-slate-700">
+                  Satuan Biaya BOSP / Murid (Rp/Thn)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={schoolSettings.satuanBiayaBos ?? 950000}
+                  onChange={(e) =>
+                    updateSchoolSettings({
+                      ...schoolSettings,
+                      satuanBiayaBos: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono focus:outline-none focus:border-[#0F294A]"
+                />
+                {schoolSettings.jumlahSiswa > 0 && (
+                  <p className="text-[10.5px] font-medium text-emerald-700">
+                    Estimasi Pagu BOSP: Rp{' '}
+                    {(
+                      schoolSettings.jumlahSiswa * (schoolSettings.satuanBiayaBos ?? 950000)
+                    ).toLocaleString('id-ID')}{' '}
+                    / tahun
+                  </p>
+                )}
+              </label>
+
+              <div className="sm:col-span-2 lg:col-span-4 rounded-lg border border-blue-200 bg-blue-50/40 p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <label className="space-y-1">
+                  <span className="font-semibold text-[#0F294A]">
+                    Keadaan / Karakteristik &amp; Lokasi Sekolah
+                  </span>
+                  <select
+                    value={schoolSettings.lokasiSekolah ?? ''}
+                    onChange={(e) =>
+                      updateSchoolSettings({
+                        ...schoolSettings,
+                        lokasiSekolah: e.target.value as SchoolLocationType,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-blue-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-[#0F294A]"
+                  >
+                    <option value="">Pilih karakteristik &amp; lokasi sekolah...</option>
+                    {SCHOOL_LOCATION_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10.5px] leading-snug text-slate-600">
+                    {getSchoolLocationOption(schoolSettings.lokasiSekolah)?.shortDesc ||
+                      'Narasi Bab I KSP/KOM, RKJM, RKT, EDS/Rapor Pendidikan, serta tema kokurikuler akan menyesuaikan otomatis berdasarkan pilihan ini.'}
+                  </p>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-[#0F294A]">
+                    Catatan Singkat Kondisi Sekolah (Opsional)
+                  </span>
+                  <textarea
+                    rows={2}
+                    placeholder="Misal: berjarak 2 km dari pasar desa, jaringan seluler kadang lemah saat hujan, mayoritas orang tua pekebun sawit..."
+                    value={schoolSettings.catatanLokasiSekolah ?? ''}
+                    onChange={(e) =>
+                      updateSchoolSettings({
+                        ...schoolSettings,
+                        catatanLokasiSekolah: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-blue-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-[#0F294A]"
+                  />
+                </label>
+              </div>
+              <label className="space-y-1">
                 <span className="font-semibold text-slate-700">Alamat Lengkap Jalan</span>
                 <input
                   type="text"
@@ -844,7 +938,7 @@ export const CentralizedInputForm: React.FC<CentralizedInputFormProps> = ({
                       <input
                         type="text"
                         disabled={fieldLocks.namaKepalaSekolah}
-                        placeholder="Abdul Patah Haris"
+                        placeholder="Nama Kepala Sekolah"
                         value={schoolSettings.namaKepalaSekolah}
                         onChange={(e) =>
                           updateSchoolSettings({

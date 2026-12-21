@@ -1,3 +1,4 @@
+import { SHARED_SKU_AMOUNTS } from '../config/pricing.ts';
 import type {
   ActiveSchoolPrintContext,
   DocumentTier,
@@ -22,7 +23,7 @@ export const TIER_INFO: Record<
 > = {
   FREE: {
     sku: 'FREE',
-    amount: 0,
+    amount: SHARED_SKU_AMOUNTS.FREE,
     shortPrice: 'GRATIS',
     badgeLabel: 'Gratis (Rp 0)',
     title: 'Jadwal Mengajar Guru (Gratis)',
@@ -31,7 +32,7 @@ export const TIER_INFO: Record<
   },
   TIER_2K: {
     sku: 'TIER_2K',
-    amount: 2000,
+    amount: SHARED_SKU_AMOUNTS.TIER_2K,
     shortPrice: 'Rp 2.000',
     badgeLabel: 'Eceran · Rp 2.000',
     title: 'Capaian Pembelajaran (CP) Satuan',
@@ -40,7 +41,7 @@ export const TIER_INFO: Record<
   },
   TIER_3K: {
     sku: 'TIER_3K',
-    amount: 3000,
+    amount: SHARED_SKU_AMOUNTS.TIER_3K,
     shortPrice: 'Rp 3.000',
     badgeLabel: 'Eceran · Rp 3.000',
     title: 'Dokumen Guru Ringan (Satuan)',
@@ -50,7 +51,7 @@ export const TIER_INFO: Record<
   },
   TIER_4K: {
     sku: 'TIER_4K',
-    amount: 4000,
+    amount: SHARED_SKU_AMOUNTS.TIER_4K,
     shortPrice: 'Rp 4.000',
     badgeLabel: 'Eceran · Rp 4.000',
     title: 'Alur Tujuan Pembelajaran (ATP) Satuan',
@@ -59,7 +60,7 @@ export const TIER_INFO: Record<
   },
   TIER_8K: {
     sku: 'TIER_8K',
-    amount: 8000,
+    amount: SHARED_SKU_AMOUNTS.TIER_8K,
     shortPrice: 'Rp 8.000',
     badgeLabel: 'Eceran · Rp 8.000',
     title: 'Dokumen Guru Menengah (Satuan)',
@@ -69,7 +70,7 @@ export const TIER_INFO: Record<
   },
   TIER_15K: {
     sku: 'TIER_15K',
-    amount: 15000,
+    amount: SHARED_SKU_AMOUNTS.TIER_15K,
     shortPrice: 'Rp 15.000',
     badgeLabel: 'Eceran · Rp 15.000',
     title: 'Dokumen Guru Lengkap (Satuan)',
@@ -79,7 +80,7 @@ export const TIER_INFO: Record<
   },
   TIER_35K: {
     sku: 'TIER_35K',
-    amount: 35000,
+    amount: SHARED_SKU_AMOUNTS.TIER_35K,
     shortPrice: 'Rp 35.000',
     badgeLabel: 'KS Manajerial · Rp 35.000',
     title: 'Dokumen Manajerial Kepala Sekolah/Madrasah',
@@ -89,7 +90,7 @@ export const TIER_INFO: Record<
   },
   TIER_100K: {
     sku: 'TIER_100K',
-    amount: 100000,
+    amount: SHARED_SKU_AMOUNTS.TIER_100K,
     shortPrice: 'Rp 100.000',
     badgeLabel: 'KS Strategis · Rp 100.000',
     title: 'Dokumen Strategis & KSP Kepala Sekolah/Madrasah',
@@ -99,7 +100,7 @@ export const TIER_INFO: Record<
   },
   BUNDLE_MAPEL_TEACHER: {
     sku: 'BUNDLE_MAPEL_TEACHER',
-    amount: 60000,
+    amount: SHARED_SKU_AMOUNTS.BUNDLE_MAPEL_TEACHER,
     shortPrice: 'Rp 60.000',
     badgeLabel: 'Paket Guru 1 Mapel',
     title: 'Paket Guru 1 Mapel (13 Dokumen)',
@@ -109,7 +110,7 @@ export const TIER_INFO: Record<
   },
   TEACHER_YEARLY: {
     sku: 'TEACHER_YEARLY',
-    amount: 150000,
+    amount: SHARED_SKU_AMOUNTS.TEACHER_YEARLY,
     shortPrice: 'Rp 150.000 / thn',
     badgeLabel: 'Guru Tahunan',
     title: 'Paket Guru Tahunan (1 Tahun / 365 Hari)',
@@ -120,7 +121,7 @@ export const TIER_INFO: Record<
   },
   BUNDLE_KEPSEK: {
     sku: 'BUNDLE_KEPSEK',
-    amount: 170000,
+    amount: SHARED_SKU_AMOUNTS.BUNDLE_KEPSEK,
     shortPrice: 'Rp 170.000 / thn',
     badgeLabel: 'Bundling KS/KM',
     title: 'Paket Bundling Kepala Sekolah / Madrasah (9 Dokumen)',
@@ -131,7 +132,7 @@ export const TIER_INFO: Record<
   },
   SCHOOL_ALL_IN_ONE: {
     sku: 'SCHOOL_ALL_IN_ONE',
-    amount: 2000000,
+    amount: SHARED_SKU_AMOUNTS.SCHOOL_ALL_IN_ONE,
     shortPrice: 'Rp 2.000.000 / thn',
     badgeLabel: 'Satu Sekolah All-in-One',
     title: 'Paket Satu Sekolah / Madrasah All-in-One (1 Tahun)',

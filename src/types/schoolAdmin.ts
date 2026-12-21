@@ -42,6 +42,14 @@ export interface AuthUserSession {
   createdAt: string;
 }
 
+export type SchoolLocationType =
+  | ''
+  | 'perkotaan'
+  | 'semi_perkotaan'
+  | 'pedesaan'
+  | 'jalan_raya'
+  | 'pesisir_terpencil';
+
 export interface SchoolSettings {
   namaSekolah: string;
   npsn: string;
@@ -58,6 +66,10 @@ export interface SchoolSettings {
   nipKepalaSekolah: string;
   statusAkreditasi: string;
   jumlahSiswa: number;
+  jumlahRombel?: number;
+  satuanBiayaBos?: number;
+  lokasiSekolah?: SchoolLocationType;
+  catatanLokasiSekolah?: string;
 }
 
 export interface KopSuratConfig {
@@ -542,6 +554,10 @@ export interface ActiveSchoolPrintContext {
   statusAkreditasi: string;
   jumlahGuru: number;
   jumlahSiswa: number;
+  jumlahRombel?: number;
+  satuanBiayaBos?: number;
+  lokasiSekolah?: SchoolLocationType;
+  catatanLokasiSekolah?: string;
   kopSurat: KopSuratConfig;
   activeTeacher: TeacherMasterEntry;
   teacherType: TeacherType;

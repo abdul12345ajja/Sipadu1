@@ -1,16 +1,17 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, FileText, Printer, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BookOpen, CheckCircle2, FileText, Lock, X } from 'lucide-react';
 import {
   NEUTRAL_SCHOOL_IDENTITY,
   PRINCIPAL_SAMPLE_PACK,
 } from '../data/principalSamplePack.ts';
-import { printDocumentContainer } from '../utils/printHelper.ts';
 import { PrincipalOfficialDocSheets } from './PrincipalOfficialSheetRenderer.tsx';
+import { ProtectedSamplePreview } from './ProtectedSamplePreview.tsx';
 
 interface PrincipalSamplePackModalProps {
   open: boolean;
   initialTemplateId?: string | null;
   onClose: () => void;
+  onGoToPackages?: () => void;
   onNotice?: (msg: string | null) => void;
 }
 
@@ -18,12 +19,11 @@ export const PrincipalSamplePackModal: React.FC<PrincipalSamplePackModalProps> =
   open,
   initialTemplateId,
   onClose,
-  onNotice,
+  onGoToPackages,
 }) => {
   const [activeId, setActiveId] = useState<string>(
     () => initialTemplateId || PRINCIPAL_SAMPLE_PACK[0].templateId
   );
-  const printRef = useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (open && initialTemplateId) {
@@ -38,30 +38,35 @@ export const PrincipalSamplePackModal: React.FC<PrincipalSamplePackModalProps> =
     [activeId]
   );
 
+  // Only expose early pages (Cover, Pengesahan/Daftar Isi) to rasterized watermark preview
+  const previewOnlyDoc = useMemo(
+    () => ({
+      ...activeDoc,
+      pages: activeDoc.pages.slice(0, 2),
+    }),
+    [activeDoc]
+  );
+
   if (!open) return null;
 
-  const handlePrint = () => {
-    printDocumentContainer(
-      printRef.current,
-      `${activeDoc.code}_${activeDoc.shortTitle.replace(/\s+/g, '_')}_SD_Negeri_Nusantara`,
-      {
-        paperSize: 'A4',
-        orientation: activeDoc.hasLandscapePages ? 'landscape' : 'portrait',
-        marginMode: 'narrow',
-        onFallbackNotice: onNotice,
-      }
-    );
+  const handleGoPackages = () => {
+    onClose();
+    if (onGoToPackages) {
+      onGoToPackages();
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sipadu:navigate', { detail: { path: '/paket' } }));
+    }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-[2px] p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-[2px] p-2 sm:p-4 print:hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Contoh Lengkap 9 Dokumen Administrasi Kepala Sekolah"
     >
       <div className="bg-slate-100 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-[1280px] h-[94vh] flex flex-col overflow-hidden">
-        {/* Top Bar */}
+        {/* Top Bar — ZERO free download/print buttons */}
         <header className="bg-[#0F294A] text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-amber-400 text-[#0F294A] flex items-center justify-center shrink-0">
@@ -72,7 +77,7 @@ export const PrincipalSamplePackModal: React.FC<PrincipalSamplePackModalProps> =
                 {activeDoc.code} · {activeDoc.fullTitle}
               </h2>
               <p className="text-[11px] text-slate-200 truncate">
-                Sampel Netral: {NEUTRAL_SCHOOL_IDENTITY.schoolName} (NPSN {NEUTRAL_SCHOOL_IDENTITY.npsn}) · {activeDoc.pages.length} Halaman Siap Cetak A4
+                Pratinjau Terproteksi: {NEUTRAL_SCHOOL_IDENTITY.schoolName} (NPSN {NEUTRAL_SCHOOL_IDENTITY.npsn}) · Menampilkan 2 dari {activeDoc.pages.length} Halaman
               </p>
             </div>
           </div>
@@ -80,11 +85,11 @@ export const PrincipalSamplePackModal: React.FC<PrincipalSamplePackModalProps> =
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handlePrint}
+              onClick={handleGoPackages}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-amber-400 hover:bg-amber-300 text-[#0F294A] rounded-lg transition-colors whitespace-nowrap"
             >
-              <Printer className="w-4 h-4 shrink-0" />
-              <span>Cetak / Simpan PDF</span>
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Beli Paket Lengkap</span>
             </button>
             <button
               type="button"
@@ -97,7 +102,7 @@ export const PrincipalSamplePackModal: React.FC<PrincipalSamplePackModalProps> =
           </div>
         </header>
 
-        {/* Body: Left Nav + Right Preview */}
+        {/* Body: Left Nav + Right Protected Preview */}
         <div className="flex-1 flex flex-col lg:flex-row min-h-0">
           {/* Document List */}
           <aside className="bg-white border-b lg:border-b-0 lg:border-r border-slate-200 lg:w-72 shrink-0 overflow-x-auto lg:overflow-y-auto p-2.5 sm:p-3">
@@ -146,16 +151,25 @@ export const PrincipalSamplePackModal: React.FC<PrincipalSamplePackModalProps> =
             <div className="hidden lg:flex items-start gap-2 mt-4 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[10.5px] text-emerald-900">
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <p>
-                Seluruh contoh memakai identitas netral <strong>SD Negeri Nusantara</strong> (NPSN <strong>1020XXXX</strong>), nominal penuh Rupiah, dan angka konsisten (rata-rata kehadiran PTK <strong>98,6%</strong>).
+                Seluruh contoh memakai identitas netral <strong>SD Negeri Nusantara</strong> (NPSN <strong>1020XXXX</strong>) dengan proteksi anti-salin &amp; watermark.
               </p>
             </div>
           </aside>
 
-          {/* Pages Area */}
+          {/* Protected Preview Area */}
           <main className="flex-1 overflow-y-auto p-3 sm:p-6">
-            <div ref={printRef}>
-              <PrincipalOfficialDocSheets doc={activeDoc} identity={NEUTRAL_SCHOOL_IDENTITY} />
-            </div>
+            <ProtectedSamplePreview
+              sampleKey={`ks-${activeDoc.templateId}`}
+              visiblePages={
+                <PrincipalOfficialDocSheets
+                  doc={previewOnlyDoc}
+                  identity={NEUTRAL_SCHOOL_IDENTITY}
+                />
+              }
+              lockedSectionCount={Math.max(2, activeDoc.pages.length - 2)}
+              lockedLabel={`${Math.max(1, activeDoc.pages.length - 2)} halaman inti (${activeDoc.fullTitle}), tabel penuh, dan file editable tanpa watermark`}
+              onGoToPackages={handleGoPackages}
+            />
           </main>
         </div>
       </div>

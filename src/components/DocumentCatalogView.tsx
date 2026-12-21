@@ -16,6 +16,7 @@ import type {
   UserRole,
 } from '../types/schoolAdmin.ts';
 import { getPrincipalSampleDocByTemplateId } from '../data/principalSamplePack.ts';
+import { formatPriceIdr, SHARED_SKU_AMOUNTS } from '../config/pricing.ts';
 import { TIER_INFO } from '../utils/schoolPricing.ts';
 import { ThreeStepWorkflowBar } from './ThreeStepWorkflowBar.tsx';
 
@@ -162,13 +163,13 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
             <div className="min-w-0 text-xs space-y-0.5">
               <p className="font-bold text-[#0F294A]">
                 {role === 'principal'
-                  ? 'Paket Bundling Kepala Sekolah / Madrasah — Rp 170.000 / Tahun (9 Dokumen Lengkap)'
-                  : 'Paket Guru 1 Mapel Rp 60.000 (13 Dokumen) · Guru Tahunan Rp 150.000/thn · Jadwal Mengajar GRATIS'}
+                  ? `Paket Bundling Kepala Sekolah / Madrasah — ${formatPriceIdr(SHARED_SKU_AMOUNTS.BUNDLE_KEPSEK)} / Tahun (9 Dokumen Lengkap)`
+                  : `Paket Guru 1 Mapel ${formatPriceIdr(SHARED_SKU_AMOUNTS.BUNDLE_MAPEL_TEACHER)} (13 Dokumen) · Guru Tahunan ${formatPriceIdr(SHARED_SKU_AMOUNTS.TEACHER_YEARLY)}/thn · Jadwal Mengajar GRATIS`}
               </p>
               <p className="text-slate-700">
                 {role === 'principal'
-                  ? 'Buka sekaligus seluruh dokumen RKJM, RKT, RKAS BOS, Dokumen 1 KSP/KOM (7 Bab + 6 Lampiran), SK Tugas, Mutasi, Kaldik, Supervisi/PKG & EDS — atau pilih Paket All-in-One Rp 2.000.000/thn (+ Word .docx).'
-                  : 'Cetak gratis Jadwal Mengajar (Rp 0), beli eceran mulai Rp 2.000–Rp 15.000, atau hemat dengan Paket 1 Mapel Rp 60.000 / Paket Guru Tahunan Rp 150.000/thn (kunci identitas anti-transfer).'}
+                  ? `Buka sekaligus seluruh dokumen RKJM, RKT, RKAS BOS, Dokumen 1 KSP/KOM (7 Bab + 6 Lampiran), SK Tugas, Mutasi, Kaldik, Supervisi/PKG & EDS — atau pilih Paket All-in-One ${formatPriceIdr(SHARED_SKU_AMOUNTS.SCHOOL_ALL_IN_ONE)}/thn (+ Word .docx).`
+                  : `Cetak gratis Jadwal Mengajar (Rp 0), beli eceran mulai ${formatPriceIdr(SHARED_SKU_AMOUNTS.TIER_2K)}–${formatPriceIdr(SHARED_SKU_AMOUNTS.TIER_15K)}, atau hemat dengan Paket 1 Mapel ${formatPriceIdr(SHARED_SKU_AMOUNTS.BUNDLE_MAPEL_TEACHER)} / Paket Guru Tahunan ${formatPriceIdr(SHARED_SKU_AMOUNTS.TEACHER_YEARLY)}/thn (kunci identitas anti-transfer).`}
               </p>
             </div>
           </div>

@@ -166,7 +166,7 @@ test('Admin Token Console mendukung setup/login aman serta menerbitkan token SIP
     {
       mode: 'direct_sipadu',
       email: 'kepsek@sekolah.sch.id',
-      namaLengkap: 'Abdul Patah Haris',
+      namaLengkap: 'Nama Kepala Sekolah',
       schoolName: 'SD Negeri Nusantara',
       sipaduSku: 'BUNDLE_KEPSEK',
     },

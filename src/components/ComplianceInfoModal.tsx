@@ -16,6 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  APP_PRICING_PLANS,
+  formatPriceIdr,
+  RETAIL_DOCUMENT_TIERS,
+  SHARED_SKU_AMOUNTS,
+  TEACHER_MAPEL_BUNDLE_PRICE,
+} from '../config/pricing.ts';
+import {
   APP_BUSINESS_ADDRESS,
   APP_COPYRIGHT_FULL,
   APP_DEVELOPER_NAME,
@@ -51,7 +58,7 @@ const TAB_ITEMS: Array<{
 const PACKAGE_PLANS = [
   {
     name: 'Paket Bundling 1 Mata Pelajaran',
-    price: 'Rp 60.000',
+    price: formatPriceIdr(TEACHER_MAPEL_BUNDLE_PRICE),
     billing: 'Sekali Beli',
     summary:
       'Membuka seluruh 13 dokumen perangkat ajar Guru untuk 1 mata pelajaran, 1 nama guru, 1 satuan pendidikan, dan 1 tahun ajaran.',
@@ -62,97 +69,22 @@ const PACKAGE_PLANS = [
     ],
     featured: false,
   },
-  {
-    name: 'Paket Langganan Guru',
-    price: 'Rp 150.000',
-    billing: 'Per Tahun (365 Hari)',
-    summary:
-      'Akses penuh seluruh dokumen Guru sesuai peran (Wali Kelas SD/MI atau Guru Bidang Studi) selama 1 tahun ajaran penuh.',
-    features: [
-      'Semua perangkat ajar Guru SD/MI, SMP/MTs, atau SMA/SMK/MA',
-      'Pembaruan otomatis Ganjil & Genap tanpa biaya tambahan per dokumen',
-      'Sinkronisasi data siswa, daftar nilai, dan analisis remedial',
-    ],
-    featured: false,
-  },
-  {
-    name: 'Paket Administrasi Kepala Sekolah / Madrasah',
-    price: 'Rp 170.000',
-    billing: 'Per Tahun (365 Hari)',
-    summary:
-      'Membuka seluruh 9 dokumen manajerial dan strategis Kepala Sekolah/Madrasah termasuk Dokumen 1 KSP/KOM lengkap.',
-    features: [
-      'RKJM 4 Tahunan, RKT, RKAS Dana BOS, EDS/Rapor Pendidikan, & KSP/KOM',
-      'SK Pembagian Tugas, Rekap Kehadiran & Mutasi, Kaldik, & Supervisi PKG',
-      'Otomatisasi Kop Surat instansi, Logo Kabupaten, dan Lembar Pengesahan',
-    ],
-    featured: false,
-  },
-  {
-    name: 'Paket Satu Sekolah / Madrasah (All-in-One)',
-    price: 'Rp 2.000.000',
-    billing: 'Per Tahun · Unlimited Akun per NPSN',
-    summary:
-      'Lisensi menyeluruh satu satuan pendidikan untuk Kepala Sekolah, seluruh Guru, dan Operator Sekolah terhubung 1 NPSN resmi.',
-    features: [
-      'Akses tanpa batas untuk seluruh akun pendidik & tenaga kependidikan per NPSN',
-      'Mencakup seluruh 9 dokumen Kepala Sekolah, 13 dokumen Guru, & modul PPDB',
-      'Eksklusif akses unduh format Word (.docx) yang dapat disunting lanjutan',
-    ],
-    featured: true,
-  },
-] as const;
+  ...APP_PRICING_PLANS.map((plan) => ({
+    name: plan.name,
+    price: formatPriceIdr(plan.finalPrice),
+    billing: plan.durationLabel,
+    summary: plan.audience,
+    features: plan.includedItems.slice(0, 3),
+    featured: Boolean(plan.featured),
+  })),
+];
 
-const RETAIL_PRICING_ROWS = [
-  {
-    item: 'Jadwal Mengajar Guru',
-    jenjang: 'SD/MI, SMP/MTs, SMA/SMK/MA',
-    price: 'Gratis (Rp 0)',
-    highlight: true,
-  },
-  {
-    item: 'Capaian Pembelajaran (CP) Kurikulum Nasional',
-    jenjang: 'Fase A – F',
-    price: 'Rp 2.000',
-    highlight: false,
-  },
-  {
-    item: 'Tujuan Pembelajaran (TP), Program Tahunan (Prota), Program Semester (Promes), Presensi & Daftar Nilai',
-    jenjang: 'Per Dokumen / Semester',
-    price: 'Rp 3.000',
-    highlight: false,
-  },
-  {
-    item: 'Alur Tujuan Pembelajaran (ATP) / Silabus',
-    jenjang: 'Lengkap JP & Profil Lulusan',
-    price: 'Rp 4.000',
-    highlight: false,
-  },
-  {
-    item: 'KKTP/KBM, Jurnal Mengajar Harian, Analisis Hasil Ulangan & Remedial, Administrasi Wali Kelas & BK',
-    jenjang: 'Per Dokumen Guru',
-    price: 'Rp 8.000',
-    highlight: false,
-  },
-  {
-    item: 'Modul Ajar / RPP Pembelajaran Mendalam + LKPD & Kisi-kisi / Paket Soal Ujian',
-    jenjang: 'Per Dokumen Lengkap',
-    price: 'Rp 15.000',
-    highlight: false,
-  },
-  {
-    item: 'Dokumen Manajerial Kepala Sekolah / Madrasah (SK Tugas, Kehadiran & Mutasi, Kaldik, Supervisi/PKG)',
-    jenjang: 'Per Dokumen KS',
-    price: 'Rp 35.000',
-    highlight: false,
-  },
-  {
-    item: 'Dokumen Strategis Kepala Sekolah / Madrasah (RKJM, RKT, RKAS BOS, KSP/KOM 7 Bab + 6 Lampiran, EDS)',
-    jenjang: 'Per Dokumen KS',
-    price: 'Rp 100.000',
-    highlight: false,
-  },
-] as const;
+const RETAIL_PRICING_ROWS = RETAIL_DOCUMENT_TIERS.map((tier) => ({
+  item: tier.title,
+  jenjang: tier.jenjangLabel,
+  price: tier.sku === 'FREE' ? 'Gratis (Rp 0)' : formatPriceIdr(tier.amount),
+  highlight: tier.sku === 'FREE',
+}));
 
 export const ComplianceInfoModal: React.FC<ComplianceInfoModalProps> = ({
   open,
@@ -432,14 +364,14 @@ export const ComplianceInfoModal: React.FC<ComplianceInfoModalProps> = ({
                       berhasil.
                     </li>
                     <li>
-                      <strong>Paket Bundling 1 Mata Pelajaran (Rp 60.000):</strong> Sistem sekali
+                      <strong>Paket Bundling 1 Mata Pelajaran ({formatPriceIdr(TEACHER_MAPEL_BUNDLE_PRICE)}):</strong> Sistem sekali
                       beli untuk 13 dokumen Guru pada 1 mata pelajaran, 1 nama guru, 1 sekolah, dan
                       1 tahun ajaran terkunci.
                     </li>
                     <li>
-                      <strong>Paket Langganan Tahunan:</strong> Paket Guru Tahunan (Rp 150.000/tahun),
-                      Paket Administrasi Kepala Sekolah/Madrasah (Rp 170.000/tahun), dan Paket Satu
-                      Sekolah All-in-One Unlimited Akun per NPSN (Rp 2.000.000/tahun) berlaku selama{' '}
+                      <strong>Paket Langganan Tahunan:</strong> Paket Guru ({formatPriceIdr(SHARED_SKU_AMOUNTS.TEACHER_YEARLY)}/tahun),
+                      Paket Administrasi Kepala Sekolah ({formatPriceIdr(SHARED_SKU_AMOUNTS.BUNDLE_KEPSEK)}/tahun), dan Paket Lengkap /
+                      Sekolah All-in-One Unlimited Akun per NPSN ({formatPriceIdr(SHARED_SKU_AMOUNTS.SCHOOL_ALL_IN_ONE)}/tahun) berlaku selama{' '}
                       <strong>365 hari kalender</strong> terhitung sejak tanggal aktivasi resmi.
                     </li>
                     <li>

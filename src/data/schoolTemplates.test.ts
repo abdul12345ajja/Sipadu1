@@ -417,7 +417,7 @@ test('Tata naskah dinas Dokumen 1 KSP: pemisahan halaman BAB I–VII, 4 blok pen
   const kspCtx = createContext({
     jenjang: 'SD',
     schoolName: 'SDN 2 Merdeka',
-    namaKepalaSekolah: 'Abdul Patah Haris, S.Pd.I, Gr.',
+    namaKepalaSekolah: 'Nama Kepala Sekolah',
     principalDocs: {
       ...EMPTY_PRINCIPAL_DOCS_INPUT,
       kosp: {
@@ -443,7 +443,7 @@ test('Tata naskah dinas Dokumen 1 KSP: pemisahan halaman BAB I–VII, 4 blok pen
   assert.equal(pengesahan.komiteJabatan, 'Ketua Komite Sekolah');
   assert.equal(pengesahan.komiteNama, 'H. Rahmat Hidayat');
   assert.equal(pengesahan.kepalaJabatan, 'Kepala Sekolah');
-  assert.equal(pengesahan.kepalaNama, 'Abdul Patah Haris, S.Pd.I, Gr.');
+  assert.equal(pengesahan.kepalaNama, 'Nama Kepala Sekolah');
   assert.equal(pengesahan.pengawasJabatan, 'Pengawas Pembina');
   assert.equal(pengesahan.dinasJabatan, 'Kepala Dinas Pendidikan Kab./Kota');
   assert.equal(pengesahan.dinasNama, 'Dr. Budi Hartono, M.Pd.');
@@ -557,7 +557,7 @@ test('10-Bab Modul Ajar & Paket Soal proporsional, CP lengkap, dan sinkronisasi 
   assert.equal(kisiTbl.rows.length, 30);
 });
 
-test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Abdul Patah Haris, serta pemisahan judul BAB & Lampiran KSP', () => {
+test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Nama Kepala Sekolah, serta pemisahan judul BAB & Lampiran KSP', () => {
   assert.equal(shouldAutoUseSerdangBedagaiLogo('Kabupaten Serdang Bedagai', 'SD'), true);
   assert.equal(shouldAutoUseSerdangBedagaiLogo('serdang bedagai', 'SMP'), true);
   assert.equal(shouldAutoUseSerdangBedagaiLogo('Kabupaten Serdang Bedagai', 'SMA'), false);
@@ -590,7 +590,7 @@ test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Abdul Patah H
 
   const pengesahan = sergaiKsp.blocks.find((b) => b.kind === 'pengesahan');
   assert.ok(pengesahan && pengesahan.kind === 'pengesahan');
-  assert.equal(pengesahan.kepalaNama, 'Abdul Patah Haris');
+  assert.equal(pengesahan.kepalaNama, 'Nama Kepala Sekolah');
 
   const bab1 = sergaiKsp.blocks.find((b) => b.id === 'kosp-identitas');
   assert.ok(bab1 && bab1.kind === 'keyvalue' && bab1.headerLines);
@@ -615,7 +615,7 @@ test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Abdul Patah H
   );
   assert.equal(lamp1.headerLines.extraCenteredLines?.[0].bold, false);
   assert.equal(lamp1.headerLines.extraCenteredLines?.[2].spaceAfter, true);
-  assert.equal(lamp1.signOff?.name, 'Abdul Patah Haris');
+  assert.equal(lamp1.signOff?.name, 'Nama Kepala Sekolah');
   assert.equal(lamp1.signOff?.nipLine, 'NIP. 198001012005011001');
 
   for (const [id, line1] of [
@@ -635,3 +635,81 @@ test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Abdul Patah H
     assert.equal(blk.headerLines.line1, line1);
   }
 });
+
+test('Keadaan/Lokasi Sekolah, catatan singkat, jumlah murid/rombel & satuan biaya BOSP tersinkron ke seluruh dokumen kepala sekolah', () => {
+  const lokasiKeys = [
+    'perkotaan',
+    'semi_perkotaan',
+    'pedesaan',
+    'jalan_raya',
+    'pesisir_terpencil',
+  ] as const;
+
+  const kspSnippets = new Set<string>();
+  const rkjmSnippets = new Set<string>();
+  const rktSnippets = new Set<string>();
+  const edsSnippets = new Set<string>();
+
+  for (const lokasiSekolah of lokasiKeys) {
+    const ctx = createContext({
+      jenjang: 'SD',
+      schoolName: 'SD NEGERI HARAPAN NUSANTARA',
+      jumlahSiswa: 180,
+      jumlahRombel: 6,
+      satuanBiayaBos: 950000,
+      lokasiSekolah,
+      catatanLokasiSekolah: 'Catatan unik sekolah dekat fasilitas umum.',
+    });
+
+    const ksp = hydrateDoc('ks-kosp', ctx);
+    const kspText = JSON.stringify(ksp.blocks);
+    assert.ok(kspText.includes('Catatan unik sekolah dekat fasilitas umum.'), `KSP (${lokasiSekolah}) wajib memuat catatan lokasi`);
+    assert.ok(kspText.includes('180'), `KSP (${lokasiSekolah}) wajib memuat jumlah murid 180`);
+    assert.ok(kspText.includes('6'), `KSP (${lokasiSekolah}) wajib memuat jumlah rombel 6`);
+    kspSnippets.add(kspText);
+
+    const rkjm = hydrateDoc('ks-rkjm', ctx);
+    const rkjmText = JSON.stringify(rkjm.blocks);
+    assert.ok(rkjmText.includes('Catatan unik sekolah dekat fasilitas umum.'), `RKJM (${lokasiSekolah}) wajib memuat catatan lokasi`);
+    rkjmSnippets.add(rkjmText);
+
+    const rkt = hydrateDoc('ks-rkt', ctx);
+    const rktText = JSON.stringify(rkt.blocks);
+    assert.ok(rktText.includes('Catatan unik sekolah dekat fasilitas umum.'), `RKT (${lokasiSekolah}) wajib memuat catatan lokasi`);
+    rktSnippets.add(rktText);
+
+    const eds = hydrateDoc('ks-eds-rapor', ctx);
+    const edsText = JSON.stringify(eds.blocks);
+    assert.ok(edsText.includes('Catatan unik sekolah dekat fasilitas umum.'), `EDS (${lokasiSekolah}) wajib memuat catatan lokasi`);
+    edsSnippets.add(edsText);
+  }
+
+  assert.equal(kspSnippets.size, 5, 'Kelima pilihan lokasi harus menghasilkan narasi KSP yang berbeda');
+  assert.equal(rkjmSnippets.size, 5, 'Kelima pilihan lokasi harus menghasilkan narasi RKJM yang berbeda');
+  assert.equal(rktSnippets.size, 5, 'Kelima pilihan lokasi harus menghasilkan narasi RKT yang berbeda');
+  assert.equal(edsSnippets.size, 5, 'Kelima pilihan lokasi harus menghasilkan narasi EDS yang berbeda');
+
+  const syncCtx = createContext({
+    jenjang: 'SD',
+    schoolName: 'SD NEGERI HARAPAN NUSANTARA',
+    jumlahSiswa: 180,
+    jumlahRombel: 6,
+    satuanBiayaBos: 950000,
+    lokasiSekolah: 'jalan_raya',
+    catatanLokasiSekolah: 'Gerbang utama berbatasan langsung dengan jalur lintas.',
+  });
+
+  const rkasText = JSON.stringify(hydrateDoc('ks-rkas-bos', syncCtx).blocks);
+  assert.ok(rkasText.includes('171.000.000'), 'RKAS wajib menghitung pagu otomatis 180 x Rp950.000 = Rp171.000.000');
+  assert.ok(rkasText.includes('950.000'), 'RKAS wajib menampilkan satuan biaya per murid');
+  assert.ok(rkasText.includes('6 Rombel') || rkasText.includes('6 rombel'), 'RKAS wajib menampilkan jumlah rombel');
+
+  for (const id of ['ks-sk-struktur', 'ks-kaldik-jadwal', 'ks-kehadiran-mutasi'] as const) {
+    const docText = JSON.stringify(hydrateDoc(id, syncCtx).blocks);
+    assert.ok(
+      docText.includes('180 Peserta Didik (6 Rombel)'),
+      `${id} wajib menampilkan 180 Peserta Didik (6 Rombel)`
+    );
+  }
+});
+

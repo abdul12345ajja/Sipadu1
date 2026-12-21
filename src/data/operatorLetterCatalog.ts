@@ -112,7 +112,7 @@ export function buildLetterMasterContext(settings: Partial<SchoolSettings>): Let
   return {
     namaSekolah: settings.namaSekolah?.trim() || 'SD/MI PERCONTOHAN SIPADU',
     npsn: settings.npsn?.trim() || '00000000',
-    namaKepsek: settings.namaKepalaSekolah?.trim() || 'Abdul Patah Haris, S.Pd.I, Gr.',
+    namaKepsek: settings.namaKepalaSekolah?.trim() || 'Nama Kepala Sekolah',
     nipKepsek: settings.nipKepalaSekolah?.trim() || '19820711 201001 1 012',
     kepalaLabel,
     satuanLabel,

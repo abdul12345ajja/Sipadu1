@@ -1,7 +1,7 @@
 import type { Jenjang } from '../types/perangkatAjar.ts';
 import type { TeacherType } from '../types/schoolAdmin.ts';
 
-export const APP_DEVELOPER_NAME = 'Abdul Patah Haris, S.Pd.I, Gr.';
+export const APP_DEVELOPER_NAME = 'Tim Pengembang SIPADU';
 export const APP_MERCHANT_NAME = 'SIPADU Digital Pendidikan';
 export const APP_OFFICIAL_NAME =
   'SIPADU (Sistem Perangkat Ajar & Administrasi Sekolah/Madrasah Digital untuk jenjang SD/MI, SMP/MTs, SMA/SMK/MA sesuai Kurikulum Nasional)';

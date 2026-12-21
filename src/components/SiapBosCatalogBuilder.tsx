@@ -29,6 +29,7 @@ import {
 } from '../data/siapbosDocCatalog.ts';
 import { blankOr, formatIndonesianDate } from '../data/schoolTemplates.ts';
 import { downloadSchoolDocumentPdf, printSchoolDocument } from '../utils/schoolExport.ts';
+import { getSchoolLocationOption } from '../utils/schoolProfileNarratives.ts';
 import {
   SIAPBOS_BANK_JAN_2026,
   SIAPBOS_BAST_JASA_ITEMS,
@@ -154,7 +155,27 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
   const openDocument = (doc: SiapbosCatalogDocMeta, mode: 'sample' | 'blank') => {
     setSelectedDocId(doc.id);
     setOrientation(doc.defaultOrientation);
-    setFormValues(mode === 'sample' ? { ...doc.sampleValues } : {});
+    if (mode === 'sample') {
+      const nextValues: Record<string, string> = { ...doc.sampleValues };
+      if (
+        (doc.id === 'rkas' || doc.id === 'alokasi_komponen') &&
+        schoolSettings.jumlahSiswa > 0
+      ) {
+        const satuan =
+          schoolSettings.satuanBiayaBos && schoolSettings.satuanBiayaBos > 0
+            ? schoolSettings.satuanBiayaBos
+            : SIAPBOS_SAMPLE_IDENTITY.satuanBiaya;
+        nextValues.jumlahSiswa = String(schoolSettings.jumlahSiswa);
+        nextValues.satuanBiaya = String(satuan);
+        nextValues.paguTotal = String(schoolSettings.jumlahSiswa * satuan);
+        if (schoolSettings.jumlahRombel && schoolSettings.jumlahRombel > 0) {
+          nextValues.jumlahRombel = String(schoolSettings.jumlahRombel);
+        }
+      }
+      setFormValues(nextValues);
+    } else {
+      setFormValues({});
+    }
     setView('builder');
     setMobilePane(mode === 'sample' ? 'preview' : 'form');
   };
@@ -374,7 +395,25 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
         const totalReal = rkasRows.reduce((s, r) => s + r.real, 0);
         const sisaTotal = totalPagu - totalReal;
         const pctSerapan = totalPagu > 0 ? ((totalReal / totalPagu) * 100).toFixed(1).replace('.', ',') : '0,0';
-        const jumlahSiswa = num('jumlahSiswa', SIAPBOS_SAMPLE_IDENTITY.jumlahMurid);
+        const jumlahSiswa = num(
+          'jumlahSiswa',
+          schoolSettings.jumlahSiswa > 0
+            ? schoolSettings.jumlahSiswa
+            : SIAPBOS_SAMPLE_IDENTITY.jumlahMurid
+        );
+        const jumlahRombel = num(
+          'jumlahRombel',
+          schoolSettings.jumlahRombel && schoolSettings.jumlahRombel > 0
+            ? schoolSettings.jumlahRombel
+            : 6
+        );
+        const satuanBiaya = num(
+          'satuanBiaya',
+          schoolSettings.satuanBiayaBos && schoolSettings.satuanBiayaBos > 0
+            ? schoolSettings.satuanBiayaBos
+            : SIAPBOS_SAMPLE_IDENTITY.satuanBiaya
+        );
+        const lokasiOpt = getSchoolLocationOption(schoolSettings.lokasiSekolah);
         return (
           <div className="space-y-3 text-[10.5px] font-sans">
             <div className="text-center space-y-0.5">
@@ -390,8 +429,11 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
             {renderMetaGrid([
               ['Satuan Pendidikan', identity.namaSekolah],
               ['NPSN', identity.npsn],
-              ['Periode / Tahap', valStr('tahap', 'Tahap 1 & Tahap 2')],
-              ['Jumlah Peserta Didik', `${jumlahSiswa} Siswa`],
+              ['Murid / Rombel', `${jumlahSiswa} Murid / ${jumlahRombel} Rombel`],
+              [
+                'Satuan Biaya / Lokasi',
+                `Rp${satuanBiaya.toLocaleString('id-ID')}/murid${lokasiOpt ? ` · ${lokasiOpt.label}` : ''}`,
+              ],
             ])}
 
             <p className="text-[10.5px] font-serif leading-relaxed text-justify text-slate-800">
@@ -697,8 +739,10 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
             )}
 
             {renderSignatures(undefined, [
-              'Kepala Sekolah sebagai Arsip Pengawasan Internal',
-              'Berkas Laporan Pertanggungjawaban (LPJ) Dana BOS/BOSP',
+              'Kepala Dinas Pendidikan Kabupaten Nusantara',
+              'Kepala Bidang Pembinaan SD / Tim Manajemen BOSP Kabupaten Nusantara',
+              'Pengawas Pembina',
+              'Arsip',
             ])}
           </div>
         );
@@ -1545,9 +1589,26 @@ export const SiapBosCatalogBuilder: React.FC<SiapBosCatalogBuilderProps> = ({
                   <input
                     type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
                     value={formValues[field.key] ?? ''}
-                    onChange={(e) =>
-                      setFormValues((prev) => ({ ...prev, [field.key]: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormValues((prev) => {
+                        const next = { ...prev, [field.key]: val };
+                        if (
+                          (activeDoc.id === 'rkas' || activeDoc.id === 'alokasi_komponen') &&
+                          (field.key === 'jumlahSiswa' || field.key === 'satuanBiaya')
+                        ) {
+                          const s =
+                            Number(String(next.jumlahSiswa || '').replace(/[^\d.-]/g, '')) || 0;
+                          const b =
+                            Number(String(next.satuanBiaya || '').replace(/[^\d.-]/g, '')) ||
+                            SIAPBOS_SAMPLE_IDENTITY.satuanBiaya;
+                          if (s > 0 && b > 0) {
+                            next.paguTotal = String(s * b);
+                          }
+                        }
+                        return next;
+                      });
+                    }}
                     placeholder={field.placeholder}
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
                   />
