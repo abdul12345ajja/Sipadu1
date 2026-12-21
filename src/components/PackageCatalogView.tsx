@@ -24,6 +24,8 @@ import {
   type SipaduCatalogPackageId,
 } from '../../shared/sipaduPackages.ts';
 import { CostEfficiencySection } from './CostEfficiencySection.tsx';
+import { EasyOrderStepsSection } from './EasyOrderStepsSection.tsx';
+import { FloatingWhatsAppButton } from './FloatingWhatsAppButton.tsx';
 import { SipaduFaqSection } from './SipaduFaqSection.tsx';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
 import { SipaduGuaranteeSection } from './SipaduGuaranteeSection.tsx';
@@ -121,16 +123,16 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
             <a href="#daftar-paket" className="text-[#0B192C] hover:underline whitespace-nowrap">
               Daftar Paket
             </a>
+            <a href="#cara-pesan" className="hover:text-[#0B192C] hover:underline whitespace-nowrap">
+              Cara Pesan
+            </a>
             <a
               href="#cara-pembayaran"
               className="hover:text-[#0B192C] hover:underline whitespace-nowrap"
             >
               Cara Pembayaran
             </a>
-            <a
-              href="#faq"
-              className="hover:text-[#0B192C] hover:underline whitespace-nowrap"
-            >
+            <a href="#faq" className="hover:text-[#0B192C] hover:underline whitespace-nowrap">
               FAQ
             </a>
             <button
@@ -146,10 +148,16 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-lg transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex px-3 py-2 text-xs font-semibold text-[#0B192C] hover:underline whitespace-nowrap"
             >
-              {isAuthenticated ? 'Buka Workspace' : 'Masuk / Daftar'}
+              {isAuthenticated ? 'Workspace' : 'Masuk'}
             </button>
+            <a
+              href="#daftar-paket"
+              className="px-4 py-2 text-xs font-extrabold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-lg transition-colors whitespace-nowrap shadow-xs"
+            >
+              PESAN SEKARANG
+            </a>
           </div>
         </div>
 
@@ -207,8 +215,11 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
           </p>
         </section>
 
+        {/* 3-Step Easy Order Guide */}
+        <EasyOrderStepsSection id="cara-pesan" compact />
+
         {/* 3 Product Packages Grid */}
-        <section id="daftar-paket" className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        <section id="daftar-paket" className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {packages.map((pkg) => {
             const pricing = resolvePackagePricing(pkg);
             const isHighlighted = Boolean(pkg.featured);
@@ -232,8 +243,8 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
                       {pkg.category}
                     </span>
                     {isHighlighted && (
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#D4AF37] text-[#0B192C] whitespace-nowrap">
-                        Paket Terlengkap
+                      <span className="px-2.5 py-1 rounded-md text-[10px] font-extrabold tracking-wide uppercase bg-[#D4AF37] text-[#0B192C] whitespace-nowrap">
+                        PALING LARIS &amp; HEMAT
                       </span>
                     )}
                   </div>
@@ -300,6 +311,15 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
                           : 'Harga Normal Resmi'}
                       </span>
                     </div>
+                    <p
+                      className={`mt-2 pt-2 border-t text-[11px] italic ${
+                        isHighlighted
+                          ? 'border-white/10 text-amber-100/90'
+                          : 'border-slate-200 text-slate-500'
+                      }`}
+                    >
+                      Sekali klik langsung diarahkan ke halaman pembayaran aman.
+                    </p>
                   </div>
 
                   <p
@@ -324,32 +344,33 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
                       </li>
                     ))}
                   </ul>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setDetailPkg(pkg)}
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline cursor-pointer ${
+                        isHighlighted ? 'text-[#D4AF37]' : 'text-[#1D4ED8]'
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      <span>Lihat rincian lengkap isi paket</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-2.5 pt-4 border-t border-current/10">
+                <div className="pt-4 border-t border-current/10">
                   <button
                     type="button"
                     onClick={() => onSelectOrderPackage(pkg.id)}
-                    className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors ${
+                    className={`w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold tracking-wide transition-colors cursor-pointer ${
                       isHighlighted
                         ? 'bg-[#D4AF37] hover:bg-amber-300 text-[#0B192C]'
-                        : 'bg-[#0B192C] hover:bg-[#162D4D] text-white'
+                        : 'bg-[#059669] hover:bg-emerald-700 text-white'
                     }`}
                   >
-                    <span>Pesan Sekarang / Beli Paket</span>
+                    <span>PILIH &amp; BAYAR PAKET INI</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDetailPkg(pkg)}
-                    className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
-                      isHighlighted
-                        ? 'border-white/25 text-white hover:bg-white/10'
-                        : 'border-slate-300 text-[#0B192C] hover:bg-slate-50'
-                    }`}
-                  >
-                    <Eye className="w-3.5 h-3.5 shrink-0" />
-                    <span>Lihat Detail Lengkap &amp; Manfaat</span>
                   </button>
                 </div>
               </article>
@@ -598,6 +619,8 @@ export const PackageCatalogView: React.FC<PackageCatalogViewProps> = ({
           </div>
         </div>
       )}
+
+      <FloatingWhatsAppButton message="Halo Admin SIPADU, saya butuh bantuan memilih atau membayar paket di sipadu.my.id/paket." />
 
       <SiteFooter
         onNavigatePath={onNavigatePath}

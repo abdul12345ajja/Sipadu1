@@ -30,9 +30,9 @@ const OPERATOR_SAMPLE_TABS: Array<{ id: OperatorSampleSubTab; label: string }> =
   { id: 'undangan_rapor', label: 'Undangan Rapor' },
 ];
 
-const SCHOOL_NAME = 'SD/MI PERCONTOHAN SIPADU';
+const SCHOOL_NAME = 'SD NEGERI NUSANTARA';
 const SCHOOL_ADDR =
-  'Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000';
+  'Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 1020XXXX';
 const KEPSEK_NAME = 'Nama Kepala Sekolah, S.Pd.';
 const KEPSEK_NIP = '19800101 200501 1 001';
 const SHEET_CLASS =
@@ -284,7 +284,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
                   421.2/118/DISDIK/2026
                   <div className="text-[9px] text-slate-500">02 Des 2026</div>
                 </td>
-                <td className="border border-slate-800 px-1.5 py-1">Dinas Pendidikan Sergai</td>
+                <td className="border border-slate-800 px-1.5 py-1">Dinas Pendidikan Kab. Nusantara</td>
                 <td className="border border-slate-800 px-1.5 py-1">
                   Edaran Jadwal Pembagian Rapor &amp; Pemutakhiran Dapodik
                 </td>
@@ -301,7 +301,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
               <p className="font-mono text-[10px]">NIP. {KEPSEK_NIP}</p>
             </div>
             <div>
-              <p>Kota Pendidikan, 19 Desember 2026</p>
+              <p>Nusantara, 19 Desember 2026</p>
               <p>Operator Administrasi Sekolah</p>
               <div className="h-10" />
               <p className="font-bold underline">Siti Rahmawati, S.Pd.</p>
@@ -400,7 +400,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
                   <td className="py-0.5">3. Tempat</td>
                   <td className="py-0.5">:</td>
                   <td className="py-0.5">
-                    Aula Dinas Pendidikan &amp; Lapangan Korwil Kecamatan Kota Pendidikan
+                    Aula Dinas Pendidikan &amp; Lapangan Korwil Kecamatan Nusantara
                   </td>
                 </tr>
                 <tr>
@@ -423,7 +423,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
           </div>
 
           <KepsekSignature
-            dateText="Kota Pendidikan, 04 Desember 2026"
+            dateText="Nusantara, 04 Desember 2026"
             tembusan={[
               '1. Guru Kelas / Guru Mata Pelajaran terkait',
               '2. Arsip sekolah',
@@ -445,8 +445,8 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
 
           <div className="space-y-2.5 font-sans text-[11.5px]">
             <p className="text-justify">
-              Yang bertanda tangan di bawah ini, Kepala {SCHOOL_NAME}, Kecamatan Kota Pendidikan,
-              Kabupaten Serdang Bedagai, Provinsi Sumatera Utara, menerangkan bahwa:
+              Yang bertanda tangan di bawah ini, Kepala {SCHOOL_NAME}, Kecamatan Nusantara,
+              Kabupaten Nusantara, Provinsi Nusantara, menerangkan bahwa:
             </p>
             <table className="w-full text-[11px]">
               <tbody>
@@ -458,7 +458,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
                 <tr>
                   <td className="py-0.5">2. Tempat, Tanggal Lahir</td>
                   <td className="py-0.5">:</td>
-                  <td className="py-0.5">Serdang Bedagai, 18 Mei 2014</td>
+                  <td className="py-0.5">Kota Nusantara, 18 Mei 2014</td>
                 </tr>
                 <tr>
                   <td className="py-0.5">3. Nama Orang Tua / Wali</td>
@@ -538,7 +538,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
             </p>
           </div>
 
-          <KepsekSignature dateText="Kota Pendidikan, 12 Juni 2026" showPasfoto />
+          <KepsekSignature dateText="Nusantara, 12 Juni 2026" showPasfoto />
         </div>
       )}
 
@@ -555,15 +555,15 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
 
           <div className="space-y-2.5 font-sans text-[11px]">
             <p className="text-justify">
-              Yang bertanda tangan di bawah ini, Kepala {SCHOOL_NAME}, Kecamatan Kota Pendidikan,
-              Kabupaten Serdang Bedagai, Provinsi Sumatera Utara, menerangkan bahwa:
+              Yang bertanda tangan di bawah ini, Kepala {SCHOOL_NAME}, Kecamatan Nusantara,
+              Kabupaten Nusantara, Provinsi Nusantara, menerangkan bahwa:
             </p>
 
             <table className="w-full text-[11px]">
               <tbody>
                 {[
                   ['1. Nama', 'Farhan Hakim Siregar'],
-                  ['2. Tempat / Tgl Lahir', 'Medan, 24 Maret 2016'],
+                  ['2. Tempat / Tgl Lahir', 'Kota Nusantara, 24 Maret 2016'],
                   ['3. Jenis Kelamin', 'Laki-laki'],
                   ['4. NIS / NISN', '2015 / 0164829104'],
                   ['5. Kelas', 'V (Lima) / Semester Ganjil Tahun Ajaran 2026/2027'],
@@ -583,18 +583,18 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
             <p className="text-justify">
               Berdasarkan surat permohonan pindah sekolah dari orang tua/wali tertanggal 14
               Desember 2026 serta surat keterangan bersedia menerima dari sekolah tujuan Nomor
-              421.2/088/SDN-105298/XII/2026 tanggal 16 Desember 2026, peserta didik tersebut di
+              421.2/088/SDN-MAJU/XII/2026 tanggal 16 Desember 2026, peserta didik tersebut di
               atas pindah sekolah (mutasi keluar) dengan rincian berikut:
             </p>
 
             <table className="w-full text-[11px]">
               <tbody>
                 {[
-                  ['1. Sekolah Tujuan', 'UPTD SD Negeri No. 105298 Lubuk Pakam'],
-                  ['2. NPSN Sekolah Tujuan', '10200482'],
+                  ['1. Sekolah Tujuan', 'SD Negeri Contoh 02 Kabupaten Maju'],
+                  ['2. NPSN Sekolah Tujuan', '1020XXXX'],
                   [
                     '3. Alamat Sekolah Tujuan',
-                    'Jl. Tengku Raja Muda No. 7, Kec. Lubuk Pakam, Deli Serdang, Sumut',
+                    'Jl. Pendidikan Nusantara No. 7, Kec. Maju, Kabupaten Maju, Provinsi Nusantara',
                   ],
                   ['4. Alasan Pindah', 'Mengikuti kepindahan tugas dan domisili orang tua'],
                 ].map(([label, val]) => (
@@ -620,10 +620,10 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
           </div>
 
           <KepsekSignature
-            dateText="Kota Pendidikan, 19 Desember 2026"
+            dateText="Nusantara, 19 Desember 2026"
             tembusan={[
-              '1. Kepala Dinas Pendidikan Kabupaten Serdang Bedagai (u.p. Bidang Pembinaan SD)',
-              '2. Koordinator Wilayah Bidang Pendidikan Kecamatan Kota Pendidikan',
+              '1. Kepala Dinas Pendidikan Kabupaten Nusantara (u.p. Bidang Pembinaan SD)',
+              '2. Koordinator Wilayah Bidang Pendidikan Kecamatan Nusantara',
               '3. Orang tua/wali peserta didik yang bersangkutan',
               '4. Arsip sekolah',
             ]}
@@ -680,14 +680,14 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
 
             <p className="text-justify">
               Untuk melaksanakan tugas menghadiri kegiatan Rapat Gugus / Kelompok Kerja Guru (KKG)
-              Gugus II Kecamatan Kota Pendidikan, yang dilaksanakan pada:
+              Gugus II Kecamatan Nusantara, yang dilaksanakan pada:
             </p>
             <table className="w-full text-[11.5px]">
               <tbody>
                 {[
                   ['1. Hari / Tanggal', 'Sabtu, 12 Desember 2026'],
                   ['2. Waktu', 'Pukul 08.00 WIB s.d. selesai'],
-                  ['3. Tempat', 'Aula SDN Inti No. 101930, Jl. Serdang No. 4 Kota Pendidikan'],
+                  ['3. Tempat', 'Aula SD Negeri Inti Nusantara, Jl. Pendidikan No. 4 Kota Karya'],
                   ['4. Agenda', 'Penyusunan Perangkat Ajar & Evaluasi Pembelajaran Semester'],
                 ].map(([label, val]) => (
                   <tr key={label}>
@@ -705,7 +705,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
             </p>
           </div>
 
-          <KepsekSignature dateText="Kota Pendidikan, 10 Desember 2026" />
+          <KepsekSignature dateText="Nusantara, 10 Desember 2026" />
         </div>
       )}
 
@@ -758,20 +758,20 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
                 <tr>
                   <td className="py-0.5">Tempat, Tanggal Lahir</td>
                   <td className="py-0.5">:</td>
-                  <td className="py-0.5">Serdang Bedagai, 12 Mei 2014</td>
+                  <td className="py-0.5">Kota Nusantara, 12 Mei 2014</td>
                 </tr>
                 <tr>
                   <td className="py-0.5">Alamat (sesuai KK)</td>
                   <td className="py-0.5">:</td>
                   <td className="py-0.5">
-                    Jl. Merdeka Dusun III, Desa Tualang, Kec. Kota Pendidikan
+                    Jl. Pendidikan Digital No. 01, Desa Nusantara, Kecamatan Nusantara
                   </td>
                 </tr>
                 <tr>
                   <td className="py-0.5">Alamat Tempat Tinggal</td>
                   <td className="py-0.5">:</td>
                   <td className="py-0.5">
-                    Jl. Merdeka Dusun III, Desa Tualang, Kec. Kota Pendidikan
+                    Jl. Pendidikan Digital No. 01, Desa Nusantara, Kecamatan Nusantara
                   </td>
                 </tr>
               </tbody>
@@ -787,7 +787,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
             </p>
           </div>
 
-          <KepsekSignature dateText="Kota Pendidikan, 12 Juni 2026" />
+          <KepsekSignature dateText="Nusantara, 12 Juni 2026" />
         </div>
       )}
 
@@ -859,7 +859,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
                 <ol className="list-decimal pl-4 space-y-1 text-justify">
                   <li>
                     Melaksanakan tugas sebagai Tenaga Administrasi / Tenaga Keamanan / Tenaga
-                    Kebersihan *) di {SCHOOL_NAME}, Dinas Pendidikan Kabupaten Serdang Bedagai;
+                    Kebersihan *) di {SCHOOL_NAME}, Dinas Pendidikan Kabupaten Nusantara;
                   </li>
                   <li>
                     Melaksanakan Surat Perintah Tugas ini dengan saksama dan penuh tanggung jawab;
@@ -869,7 +869,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
               </div>
             </div>
 
-            <KepsekSignature dateText="Kota Pendidikan, 15 Juli 2026" />
+            <KepsekSignature dateText="Nusantara, 15 Juli 2026" />
 
             <div className="border-t border-slate-200 pt-2 text-[10.5px] font-sans text-slate-700 space-y-0.5">
               <p className="font-semibold">Catatan:</p>
@@ -889,7 +889,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
               <p className="font-bold uppercase text-xs text-[#0B192C]">
                 Lampiran Surat Perintah Tugas
               </p>
-              <p>{SCHOOL_NAME} · Kabupaten Serdang Bedagai</p>
+              <p>{SCHOOL_NAME} · Kabupaten Nusantara</p>
               <p className="font-mono text-[10.5px]">
                 Nomor: 800/015/SD-SIPADU/VII/2026 · Tanggal: 15 Juli 2026
               </p>
@@ -951,7 +951,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
               </div>
             ))}
 
-            <KepsekSignature dateText="Kota Pendidikan, 15 Juli 2026" />
+            <KepsekSignature dateText="Nusantara, 15 Juli 2026" />
           </div>
         </>
       )}
@@ -981,7 +981,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
                 </tr>
               </tbody>
             </table>
-            <p className="text-right shrink-0">Kota Pendidikan, 19 Desember 2026</p>
+            <p className="text-right shrink-0">Nusantara, 19 Desember 2026</p>
           </div>
 
           <div className="text-[11.5px] font-sans space-y-0.5 pt-2">
@@ -1032,7 +1032,7 @@ export const OperatorSamplePackView: React.FC<OperatorSamplePackViewProps> = ({
             </p>
           </div>
 
-          <KepsekSignature dateText="Kota Pendidikan, 19 Desember 2026" showGreeting />
+          <KepsekSignature dateText="Nusantara, 19 Desember 2026" showGreeting />
         </div>
       )}
     </div>

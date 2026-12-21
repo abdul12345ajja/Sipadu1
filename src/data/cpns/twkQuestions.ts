@@ -74,7 +74,7 @@ export const TWK_QUESTIONS: CpnsQuestion[] = [
     category: 'TWK',
     topic: 'Bahasa Negara · Kaidah EYD Edisi V (HOTS)',
     question:
-      'Perhatikan draf surat edaran resmi berikut: (1) "Sehubungan dengan akan dilaksanakannya evaluasi kinerja tahunan, maka seluruh kepala bidang harap hadir." (2) "Kegiatan tersebut diselenggarakan pada hari Senin, tanggal 14 Juli 2026 di Aula Dinas Pendidikan Kabupaten Serdang Bedagai." (3) "Surat tugas ini ditandatangani oleh Sekretaris Daerah atas nama Bupati." (4) "Semua peserta diwajibkan membawa surat keterangan sehat dari puskesmas." Berdasarkan kaidah EYD Edisi V dan keefektifan kalimat dinas, pernyataan yang paling tepat mengenai keempat kalimat di atas adalah...',
+      'Perhatikan draf surat edaran resmi berikut: (1) "Sehubungan dengan akan dilaksanakannya evaluasi kinerja tahunan, maka seluruh kepala bidang harap hadir." (2) "Kegiatan tersebut diselenggarakan pada hari Senin, tanggal 14 Juli 2026 di Aula Dinas Pendidikan Kabupaten Nusantara." (3) "Surat tugas ini ditandatangani oleh Sekretaris Daerah atas nama Bupati." (4) "Semua peserta diwajibkan membawa surat keterangan sehat dari puskesmas." Berdasarkan kaidah EYD Edisi V dan keefektifan kalimat dinas, pernyataan yang paling tepat mengenai keempat kalimat di atas adalah...',
     options: [
       { key: 'A', text: 'Kalimat (1) sudah efektif karena kata penghubung sehubungan dengan berpasangan dengan maka', score: 0 },
       { key: 'B', text: 'Kalimat (2) dan (3) sudah baku, sedangkan kalimat (1) tidak efektif karena penggunaan konjungsi ganda "sehubungan dengan ... maka"', score: 5 },

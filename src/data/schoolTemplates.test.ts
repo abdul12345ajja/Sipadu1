@@ -579,7 +579,7 @@ test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Abdul Patah H
     'ks-kosp',
     createContext({
       jenjang: 'SD',
-      schoolName: 'SD NEGERI NO 101929 PERBAUNGAN',
+      schoolName: 'SD NEGERI NUSANTARA',
       kotaCetak: 'Kabupaten Serdang Bedagai',
       namaKepalaSekolah: '',
       nipKepalaSekolah: '198001012005011001',
@@ -611,7 +611,7 @@ test('Otomatisasi Logo Kabupaten Serdang Bedagai (SD/SMP), default Abdul Patah H
   assert.ok(lamp1.headerLines.line2.startsWith('SK PEMBERLAKUAN KSP TAHUN PELAJARAN'));
   assert.equal(
     lamp1.headerLines.extraCenteredLines?.[0].text,
-    'KEPUTUSAN KEPALA SEKOLAH SD NEGERI NO 101929 PERBAUNGAN'
+    'KEPUTUSAN KEPALA SEKOLAH SD NEGERI NUSANTARA'
   );
   assert.equal(lamp1.headerLines.extraCenteredLines?.[0].bold, false);
   assert.equal(lamp1.headerLines.extraCenteredLines?.[2].spaceAfter, true);

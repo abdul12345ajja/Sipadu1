@@ -23,17 +23,17 @@ export const TIU_QUESTIONS: CpnsQuestion[] = [
     category: 'TIU',
     topic: 'Verbal · Silogisme Bersyarat (HOTS)',
     question:
-      'Seluruh peserta seleksi CPNS yang lolos verifikasi administrasi berhak mengikuti ujian SKD berbasis CAT. Peserta yang mengikuti ujian SKD berbasis CAT diwajibkan membawa Kartu Ujian dan KTP asli. Sebagian pelamar formasi guru di Kabupaten Serdang Bedagai belum melengkapi unggahan transkrip nilai asli sehingga tidak lolos verifikasi administrasi. Berdasarkan premis-premis tersebut, simpulan logis yang pasti benar adalah...',
+      'Seluruh peserta seleksi CPNS yang lolos verifikasi administrasi berhak mengikuti ujian SKD berbasis CAT. Peserta yang mengikuti ujian SKD berbasis CAT diwajibkan membawa Kartu Ujian dan KTP asli. Sebagian pelamar formasi guru di Kabupaten Nusantara belum melengkapi unggahan transkrip nilai asli sehingga tidak lolos verifikasi administrasi. Berdasarkan premis-premis tersebut, simpulan logis yang pasti benar adalah...',
     options: [
-      { key: 'A', text: 'Seluruh pelamar formasi guru di Kabupaten Serdang Bedagai tidak dapat mengikuti ujian SKD berbasis CAT', score: 0 },
-      { key: 'B', text: 'Sebagian pelamar formasi guru di Kabupaten Serdang Bedagai tidak berhak mengikuti ujian SKD berbasis CAT', score: 5 },
+      { key: 'A', text: 'Seluruh pelamar formasi guru di Kabupaten Nusantara tidak dapat mengikuti ujian SKD berbasis CAT', score: 0 },
+      { key: 'B', text: 'Sebagian pelamar formasi guru di Kabupaten Nusantara tidak berhak mengikuti ujian SKD berbasis CAT', score: 5 },
       { key: 'C', text: 'Pelamar yang membawa Kartu Ujian dan KTP asli pasti diterima menjadi ASN', score: 0 },
       { key: 'D', text: 'Semua pelamar yang gagal verifikasi administrasi tetap diperbolehkan ikut ujian CAT asalkan membawa KTP asli', score: 0 },
-      { key: 'E', text: 'Tidak ada satu pun pelamar formasi guru di Kabupaten Serdang Bedagai yang lolos verifikasi administrasi', score: 0 },
+      { key: 'E', text: 'Tidak ada satu pun pelamar formasi guru di Kabupaten Nusantara yang lolos verifikasi administrasi', score: 0 },
     ],
     bestOption: 'B',
     explanation:
-      'Karena sebagian pelamar formasi guru di Serdang Bedagai tidak lolos verifikasi administrasi, maka kelompok "sebagian pelamar" tersebut tidak memenuhi syarat untuk berhak mengikuti ujian SKD berbasis CAT.',
+      'Karena sebagian pelamar formasi guru di Kabupaten Nusantara tidak lolos verifikasi administrasi, maka kelompok "sebagian pelamar" tersebut tidak memenuhi syarat untuk berhak mengikuti ujian SKD berbasis CAT.',
   },
   {
     id: 'tiu-03',
@@ -293,7 +293,7 @@ export const TIU_QUESTIONS: CpnsQuestion[] = [
     category: 'TIU',
     topic: 'Numerik · Kecepatan, Jarak & Waktu Susul',
     question:
-      'Sebuah mobil dinas pengantar berkas ujian berangkat dari Medan pukul 07.00 WIB menuju Tebing Tinggi dengan kecepatan rata-rata 60 km/jam. Pukul 07.30 WIB, kurir kedua menyusul dari rute yang sama dengan kecepatan rata-rata 75 km/jam. Pada pukul berapakah kurir kedua tepat menyusul mobil pertama?',
+      'Sebuah mobil dinas pengantar berkas ujian berangkat dari Kota Maju pukul 07.00 WIB menuju Kota Karya dengan kecepatan rata-rata 60 km/jam. Pukul 07.30 WIB, kurir kedua menyusul dari rute yang sama dengan kecepatan rata-rata 75 km/jam. Pada pukul berapakah kurir kedua tepat menyusul mobil pertama?',
     options: [
       { key: 'A', text: '09.00 WIB', score: 0 },
       { key: 'B', text: '09.30 WIB', score: 5 },

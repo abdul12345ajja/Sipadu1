@@ -753,7 +753,7 @@ export const TKA_QUESTION_BANK: TkaBankQuestion[] = [
     indikatorHots: 'Menguji kesesuaian pernyataan klaim teks terhadap tabel angka pendukung.',
     stimulusTitle: 'Laporan Adopsi Transportasi Publik Pelajar',
     stimulusTable: {
-      title: 'Moda Transportasi Harian Siswa SMA Negeri Harapan (2024 vs 2026)',
+      title: 'Moda Transportasi Harian Siswa SMA Negeri Nusantara (2024 vs 2026)',
       headers: ['Moda Utama', 'Tahun 2024 (%)', 'Tahun 2026 (%)', 'Rata-Rata Waktu Tempuh 2026'],
       rows: [
         ['Bus Sekolah / Trans Kota', '22%', '41%', '34 menit'],

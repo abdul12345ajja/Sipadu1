@@ -24,6 +24,8 @@ import {
   type SampleDocKind,
 } from './SampleDocumentPreviewModal.tsx';
 import { CostEfficiencySection } from './CostEfficiencySection.tsx';
+import { EasyOrderStepsSection } from './EasyOrderStepsSection.tsx';
+import { FloatingWhatsAppButton } from './FloatingWhatsAppButton.tsx';
 import { SipaduFaqSection } from './SipaduFaqSection.tsx';
 import { SiteFooter, type FooterTargetPath } from './SiteFooter.tsx';
 import { SipaduGuaranteeSection } from './SipaduGuaranteeSection.tsx';
@@ -216,32 +218,32 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </button>
 
           <nav
-            aria-label="Navigasi cepat portal terpadu SIPADU"
+            aria-label="Navigasi utama SIPADU"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
           >
             <a
               href="#uji-sampel"
-              className="text-[#059669] font-semibold hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               Contoh Dokumen
+            </a>
+            <a
+              href="#cara-pesan"
+              className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Cara Pesan
             </a>
             <a
               href="#rincian-modul"
               className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Fitur Terpadu
-            </a>
-            <a
-              href="#cara-pakai"
-              className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Cara Pakai
+              Fitur
             </a>
             <a
               href="#harga-paket"
               className="hover:text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Harga Hemat
+              Paket &amp; Harga
             </a>
             <a
               href="#faq"
@@ -249,84 +251,47 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             >
               FAQ
             </a>
-            <span aria-hidden="true" className="text-slate-300 select-none">
-              |
-            </span>
-            <a
-              href="/cpns"
-              onClick={(e) => {
-                e.preventDefault();
-                onOpenCpns();
-              }}
-              className="font-semibold text-[#1D4ED8] hover:text-[#059669] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              Simulasi CPNS
-            </a>
-            {onOpenTka && (
-              <a
-                href="/tka"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpenTka();
-                }}
-                className="font-semibold text-[#1D4ED8] hover:text-[#059669] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-              >
-                Ujian TKA
-              </a>
-            )}
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => (isAuthenticated ? onEnterSipadu() : onOpenAuth('login'))}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#162D4D] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex px-3 py-2 text-xs font-semibold text-[#0B192C] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              {isAuthenticated ? 'Buka Workspace' : 'Masuk / Daftar'}
+              {isAuthenticated ? 'Workspace' : 'Masuk'}
+            </button>
+            <button
+              type="button"
+              onClick={handleGoCatalog}
+              className="px-4 py-2 text-xs font-extrabold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-lg transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            >
+              PESAN SEKARANG
             </button>
           </div>
         </div>
 
-        {/* Mobile Quick Links for Page Sections & Exam Portals */}
-        <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs">
-          <a href="#cara-pakai" className="font-semibold text-[#0B192C] hover:underline whitespace-nowrap shrink-0">
-            Cara Pakai
+        {/* Mobile Quick Links */}
+        <div className="md:hidden border-t border-slate-100 bg-[#FDFBF6] px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs">
+          <a href="#cara-pesan" className="font-semibold text-[#0B192C] hover:underline whitespace-nowrap shrink-0">
+            Cara Pesan
           </a>
-          <a href="#uji-sampel" className="font-semibold text-[#059669] hover:underline whitespace-nowrap shrink-0">
-            Sampel PDF
+          <a href="#uji-sampel" className="font-semibold text-slate-700 hover:underline whitespace-nowrap shrink-0">
+            Contoh Dokumen
           </a>
-          <a href="#rincian-modul" className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0">
-            Fitur
-          </a>
-          <a href="#harga-paket" className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0">
+          <a href="#harga-paket" className="font-semibold text-slate-700 hover:underline whitespace-nowrap shrink-0">
             Harga
           </a>
-          <a href="#faq" className="font-semibold text-slate-600 hover:underline whitespace-nowrap shrink-0">
+          <a href="#faq" className="font-semibold text-slate-700 hover:underline whitespace-nowrap shrink-0">
             FAQ
           </a>
-          <span aria-hidden="true" className="text-slate-300 select-none shrink-0">|</span>
-          <a
-            href="/cpns"
-            onClick={(e) => {
-              e.preventDefault();
-              onOpenCpns();
-            }}
-            className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
+          <button
+            type="button"
+            onClick={() => (isAuthenticated ? onEnterSipadu() : onOpenAuth('login'))}
+            className="font-semibold text-[#0B192C] hover:underline whitespace-nowrap shrink-0"
           >
-            CPNS →
-          </a>
-          {onOpenTka && (
-            <a
-              href="/tka"
-              onClick={(e) => {
-                e.preventDefault();
-                onOpenTka();
-              }}
-              className="font-semibold text-[#059669] hover:underline whitespace-nowrap shrink-0"
-            >
-              TKA →
-            </a>
-          )}
+            {isAuthenticated ? 'Workspace' : 'Masuk'}
+          </button>
         </div>
       </header>
 
@@ -347,69 +312,75 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
       )}
 
       <main className="flex-1">
-        {/* ==================== 1. AIRY CENTERED HERO SECTION ==================== */}
-        <section className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-20">
+        {/* ==================== 1. EXECUTIVE INSTITUTIONAL HERO SECTION ==================== */}
+        <section className="bg-[#0B192C] text-white border-b-2 border-[#D4AF37]/60 pt-14 pb-16 sm:pt-20 sm:pb-22">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
             <div className="space-y-5">
-              <p className="text-xs sm:text-sm font-semibold text-[#059669]">
-                Aplikasi Web Otomatis Administrasi Sekolah · SD/MI, SMP/MTs, SMA/SMK/MA · Oleh{' '}
-                <span className="text-[#0B192C]">Abdul Patah Haris, S.Pd.I, Gr.</span>
+              <p className="text-xs sm:text-sm font-semibold tracking-wide uppercase text-[#D4AF37]">
+                SIPADU · Untuk Kepala Sekolah, Wakasek &amp; Tim Akreditasi / Supervisi
               </p>
 
-              <h1 className="text-[clamp(1.95rem,4vw,3.3rem)] font-extrabold tracking-tight text-[#0B192C] leading-[1.13] text-balance max-w-4xl mx-auto">
-                Selesaikan Administrasi Kelas, SPJ BOSP, dan Persuratan Sekolah dalam Hitungan
-                Menit—Bukan Berminggu-minggu.
+              <h1 className="text-[clamp(2rem,4.1vw,3.35rem)] font-extrabold tracking-tight text-white leading-[1.13] text-balance max-w-4xl mx-auto">
+                Seluruh Administrasi Kepala Sekolah, Rapi &amp; Siap Supervisi.
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-3xl mx-auto">
-                Cukup sekali isi data sekolah atau NPSN 8 digit: Modul Ajar guru, 17 berkas SPJ
-                SIAPBOS (Kuitansi, SPK, BAST, SPPD, BKU), hingga Buku Agenda Surat Operator langsung
-                jadi rapi ukuran F4/A4 dan tersimpan aman di Cloud.
+              <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-3xl mx-auto">
+                Susun dokumen perencanaan, RKAS, program kerja, hingga instrumen supervisi dengan
+                format resmi yang konsisten. Tinggal sesuaikan identitas sekolah, cetak, dan
+                arsipkan.
               </p>
             </div>
 
-            {/* 2 Primary Conversion CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 pt-1">
+            {/* 2 Clear Anti-Confusion CTAs */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 pt-2">
+              <button
+                type="button"
+                onClick={handleGoCatalog}
+                className="min-h-[52px] inline-flex items-center justify-center gap-2 px-8 py-3.5 text-sm sm:text-base font-extrabold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shadow-md cursor-pointer"
+              >
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span>PESAN / AKTIFKAN AKSES</span>
+              </button>
               <a
                 href="#uji-sampel"
-                className="min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-bold text-white bg-[#059669] hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap"
+                className="min-h-[52px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold text-white bg-transparent border border-amber-200/50 hover:bg-white/10 rounded-xl transition-colors whitespace-nowrap"
               >
-                <Download className="w-4 h-4 shrink-0" />
-                <span>Coba Sampel Gratis Sekarang (Tanpa Daftar)</span>
-              </a>
-              <a
-                href="#mitra-uji-coba"
-                className="min-h-[50px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-bold text-[#0B192C] bg-[#D4AF37] hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap"
-              >
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Daftar Mitra Uji Coba Gratis (Sisa 3 Kuota)</span>
+                <Eye className="w-4 h-4 shrink-0 text-[#D4AF37]" />
+                <span>Lihat Contoh Dokumen</span>
               </a>
             </div>
 
-            {/* Clean Typographic Trust Strip (No Pills, No Nested Boxes) */}
-            <div className="pt-8 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-6 text-left text-xs sm:text-sm text-slate-600 max-w-4xl mx-auto">
+            {/* Quiet Institutional Trust Strip */}
+            <div className="pt-8 border-t border-white/15 grid grid-cols-1 md:grid-cols-3 gap-6 text-left text-xs sm:text-sm text-slate-200 max-w-4xl mx-auto">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#0B192C]">Beli Pribadi Mulai Rp 35rb:</strong> Tanpa
-                  menunggu pencairan dana sekolah atau ribet birokrasi SPJ.
+                  <strong className="text-white">Tata Naskah Dinas Resmi:</strong> Format A4/F4
+                  seragam, pemisahan per Bab rapi, siap diperiksa Pengawas &amp; Auditor.
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#0B192C]">Presisi F4/A4 (.pdf &amp; .docx):</strong> Kop
-                  surat, logo daerah, &amp; titik tanda tangan pejabat otomatis rapi.
+                  <strong className="text-white">Identitas Sekolah Terkunci:</strong> Nama Sekolah,
+                  NPSN, serta Kepala Sekolah otomatis konsisten di seluruh dokumen.
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#0B192C]">Garansi Uang Kembali 100%:</strong> Berlaku 7
-                  hari penuh tanpa potongan jika format tidak sesuai.
+                  <strong className="text-white">Garansi Perbaikan 3 x 24 Jam:</strong> Komitmen
+                  penuh penyempurnaan tata letak file tanpa biaya tambahan.
                 </span>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ==================== 1B. CARA PESAN MUDAH (3 LANGKAH) ==================== */}
+        <section className="bg-[#FDFBF6] border-b border-amber-200/70 py-14 sm:py-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <EasyOrderStepsSection id="cara-pesan" onOrderClick={handleGoCatalog} />
           </div>
         </section>
 
@@ -1184,18 +1155,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         </section>
       </main>
 
-      {/* Floating WhatsApp CS Button */}
-      <a
-        href={getWhatsAppSupportPath(
-          'Halo Admin SIPADU, saya tertarik dengan aplikasi administrasi sekolah dan ingin tanya cara aktivasi token.'
-        )}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-[#059669] px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition-transform hover:scale-105 hover:bg-emerald-700"
-      >
-        <MessageCircle className="w-5 h-5 shrink-0" />
-        <span className="hidden sm:inline">Tanya Admin / Beli Token</span>
-      </a>
+      {/* Floating WhatsApp Help Button */}
+      <FloatingWhatsAppButton message="Halo Admin SIPADU, saya ingin bertanya atau memesan akses administrasi sekolah di sipadu.my.id." />
 
       {/* Unified Site Footer Across All Pages */}
       <SiteFooter

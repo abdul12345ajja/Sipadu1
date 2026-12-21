@@ -208,13 +208,69 @@ function writeJsonStorage(key: string, value: unknown): void {
   }
 }
 
+const LEGACY_SAMPLE_NAME_RE = /101929|perbaungan/i;
+const LEGACY_SAMPLE_REGION_RE = /serdang\s*bedagai|sergai|sumatera\s*utara|\bsumut\b/i;
+
+function sanitizeLegacySchoolSettings(s: SchoolSettings): SchoolSettings {
+  const isLegacySchool =
+    LEGACY_SAMPLE_NAME_RE.test(s.namaSekolah) || s.npsn.trim() === '10209500' || s.npsn.trim() === '101929';
+  if (!isLegacySchool) return s;
+  return {
+    ...s,
+    namaSekolah: 'SD Negeri Nusantara',
+    npsn: '1020XXXX',
+    alamatSekolah:
+      !s.alamatSekolah || LEGACY_SAMPLE_NAME_RE.test(s.alamatSekolah) || LEGACY_SAMPLE_REGION_RE.test(s.alamatSekolah)
+        ? 'Desa Nusantara, Kecamatan Nusantara'
+        : s.alamatSekolah,
+    desaKelurahan:
+      !s.desaKelurahan || LEGACY_SAMPLE_NAME_RE.test(s.desaKelurahan)
+        ? 'Desa Nusantara'
+        : s.desaKelurahan,
+    kecamatan:
+      !s.kecamatan || LEGACY_SAMPLE_NAME_RE.test(s.kecamatan)
+        ? 'Kecamatan Nusantara'
+        : s.kecamatan,
+    kotaTempatCetak:
+      !s.kotaTempatCetak || LEGACY_SAMPLE_REGION_RE.test(s.kotaTempatCetak)
+        ? 'Kabupaten Nusantara'
+        : s.kotaTempatCetak,
+    provinsi:
+      !s.provinsi || LEGACY_SAMPLE_REGION_RE.test(s.provinsi)
+        ? 'Provinsi Nusantara'
+        : s.provinsi,
+  };
+}
+
 export const loadSchoolSettings = (): SchoolSettings =>
-  readJsonStorage(SCHOOL_SETTINGS_KEY, EMPTY_SCHOOL_SETTINGS);
+  sanitizeLegacySchoolSettings(readJsonStorage(SCHOOL_SETTINGS_KEY, EMPTY_SCHOOL_SETTINGS));
 export const saveSchoolSettings = (s: SchoolSettings): void =>
   writeJsonStorage(SCHOOL_SETTINGS_KEY, s);
 
-export const loadKopSuratConfig = (): KopSuratConfig =>
-  readJsonStorage(KOP_SURAT_KEY, EMPTY_KOP_SURAT);
+function sanitizeLegacyKopLine(line: string): string {
+  if (!line) return line;
+  return line
+    .replace(/SD\s+NEGERI\s+(?:NO\.?\s*)?101929\s+PERBAUNGAN/gi, 'SD Negeri Nusantara')
+    .replace(/SDN\s+(?:NO\.?\s*)?101929\s+PERBAUNGAN/gi, 'SD Negeri Nusantara')
+    .replace(/PEMERINTAH\s+KABUPATEN\s+SERDANG\s+BEDAGAI/gi, 'PEMERINTAH KABUPATEN NUSANTARA')
+    .replace(/KABUPATEN\s+SERDANG\s+BEDAGAI/gi, 'Kabupaten Nusantara')
+    .replace(/PROVINSI\s+SUMATERA\s+UTARA/gi, 'Provinsi Nusantara')
+    .replace(/SUMATERA\s+UTARA/gi, 'Provinsi Nusantara')
+    .replace(/PERBAUNGAN/gi, 'Nusantara')
+    .replace(/SERDANG\s+BEDAGAI/gi, 'Nusantara')
+    .replace(/SERGAI/gi, 'Nusantara')
+    .replace(/101929/g, '1020XXXX');
+}
+
+export const loadKopSuratConfig = (): KopSuratConfig => {
+  const loaded = readJsonStorage(KOP_SURAT_KEY, EMPTY_KOP_SURAT);
+  return {
+    ...loaded,
+    headerLine1: sanitizeLegacyKopLine(loaded.headerLine1),
+    headerLine2: sanitizeLegacyKopLine(loaded.headerLine2),
+    headerLine3: sanitizeLegacyKopLine(loaded.headerLine3),
+  };
+};
 export const saveKopSuratConfig = (k: KopSuratConfig): void =>
   writeJsonStorage(KOP_SURAT_KEY, k);
 

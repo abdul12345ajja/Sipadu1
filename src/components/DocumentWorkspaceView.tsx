@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -17,7 +17,12 @@ import type {
   HydratedAdminDocument,
   PaperSize,
 } from '../types/schoolAdmin.ts';
+import {
+  buildPrincipalOfficialDoc,
+  getPrincipalSampleDocByTemplateId,
+} from '../data/principalSamplePack.ts';
 import { resolveEffectiveLogos } from '../utils/regionalLogos.ts';
+import { printDocumentContainer } from '../utils/printHelper.ts';
 import {
   downloadSchoolDocumentDocx,
   downloadSchoolDocumentPdf,
@@ -25,6 +30,7 @@ import {
 } from '../utils/schoolExport.ts';
 import { APP_COPYRIGHT_FULL } from '../utils/schoolGovernance.ts';
 import { TIER_INFO } from '../utils/schoolPricing.ts';
+import { PrincipalOfficialDocSheets } from './PrincipalOfficialSheetRenderer.tsx';
 
 interface DocumentPageGroup {
   id: string;
@@ -148,6 +154,58 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
 
+  const officialBaseDoc = getPrincipalSampleDocByTemplateId(documentRecord.id);
+  const [useOfficialPdfLayout, setUseOfficialPdfLayout] = useState<boolean>(() =>
+    Boolean(officialBaseDoc)
+  );
+
+  useEffect(() => {
+    setUseOfficialPdfLayout(Boolean(getPrincipalSampleDocByTemplateId(documentRecord.id)));
+  }, [documentRecord.id]);
+
+  const officialIdentity = useMemo(() => {
+    const isEmptyOrPlaceholder = (v?: string) =>
+      !v || !v.trim() || /^\.+$/.test(v.trim()) || v.includes('________') || /\[.*\]/.test(v);
+    return {
+      schoolName: !isEmptyOrPlaceholder(documentRecord.signerSchoolName)
+        ? documentRecord.signerSchoolName
+        : undefined,
+      npsn: !isEmptyOrPlaceholder(documentRecord.signerSchoolNpsn)
+        ? documentRecord.signerSchoolNpsn
+        : undefined,
+      city: !isEmptyOrPlaceholder(documentRecord.kotaCetak)
+        ? documentRecord.kotaCetak
+        : undefined,
+      addressShort: !isEmptyOrPlaceholder(documentRecord.signerSchoolLocationLine)
+        ? documentRecord.signerSchoolLocationLine
+        : undefined,
+      addressFull: !isEmptyOrPlaceholder(documentRecord.signerSchoolLocationLine)
+        ? documentRecord.signerSchoolLocationLine
+        : undefined,
+      kepalaSekolah: !isEmptyOrPlaceholder(documentRecord.signerKepalaSekolah)
+        ? documentRecord.signerKepalaSekolah
+        : undefined,
+      nipKepalaSekolah: !isEmptyOrPlaceholder(documentRecord.signerNipKepalaSekolah)
+        ? documentRecord.signerNipKepalaSekolah
+        : undefined,
+    };
+  }, [
+    documentRecord.signerSchoolName,
+    documentRecord.signerSchoolNpsn,
+    documentRecord.kotaCetak,
+    documentRecord.signerSchoolLocationLine,
+    documentRecord.signerKepalaSekolah,
+    documentRecord.signerNipKepalaSekolah,
+  ]);
+
+  const officialDoc = useMemo(
+    () =>
+      officialBaseDoc ? buildPrincipalOfficialDoc(documentRecord.id, officialIdentity) : undefined,
+    [officialBaseDoc, documentRecord.id, officialIdentity]
+  );
+
+  const showOfficialLayout = Boolean(officialDoc && useOfficialPdfLayout);
+
   const printContainerRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
@@ -158,6 +216,19 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
 
   const executePrintNow = () => {
     onPrintNotice(null);
+    if (showOfficialLayout && officialDoc) {
+      printDocumentContainer(
+        printContainerRef.current,
+        `${documentRecord.code}_${documentRecord.title}`,
+        {
+          paperSize,
+          orientation: officialDoc.hasLandscapePages ? 'landscape' : 'portrait',
+          marginMode: 'narrow',
+          onFallbackNotice: (msg) => onPrintNotice(msg),
+        }
+      );
+      return;
+    }
     printSchoolDocument(
       printContainerRef.current,
       `${documentRecord.code}_${documentRecord.title}`,
@@ -852,8 +923,39 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
           </div>
         </div>
 
-        {/* Paper Size Switcher (F4 / A4) + Print + Anti-Edit PDF + Subscription DOCX */}
+        {/* Format Toggle (KS-01..KS-09) + Paper Size Switcher (F4 / A4) + Print + PDF + DOCX */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {officialDoc && (
+            <div
+              role="group"
+              aria-label="Pilih tampilan format dokumen Kepala Sekolah"
+              className="inline-flex items-center rounded-lg border border-emerald-300 bg-emerald-50 p-0.5 text-[11px] font-semibold"
+            >
+              <button
+                type="button"
+                onClick={() => setUseOfficialPdfLayout(true)}
+                className={`px-2.5 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                  showOfficialLayout
+                    ? 'bg-emerald-800 text-white shadow-xs'
+                    : 'text-emerald-900 hover:bg-emerald-100'
+                }`}
+              >
+                Format Resmi ({officialDoc.pages.length} Hlm)
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseOfficialPdfLayout(false)}
+                className={`px-2.5 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                  !showOfficialLayout
+                    ? 'bg-emerald-800 text-white shadow-xs'
+                    : 'text-emerald-900 hover:bg-emerald-100'
+                }`}
+              >
+                Editor Draft
+              </button>
+            </div>
+          )}
+
           <div
             role="group"
             aria-label="Pilih ukuran kertas dokumen"
@@ -1006,7 +1108,14 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
       {/* Official F4/A4 Precision Multi-Page Printable Document Sheets */}
       <div ref={printContainerRef} id="printable-area" className="print-container">
         <div ref={sheetRef} className="space-y-6">
-          {pages.map((page, pageIndex) => {
+          {showOfficialLayout && officialDoc ? (
+            <PrincipalOfficialDocSheets
+              doc={officialDoc}
+              identity={officialIdentity}
+              paperSize={paperSize}
+            />
+          ) : (
+            pages.map((page, pageIndex) => {
             const isLastPage = pageIndex === pages.length - 1;
             const isCoverPage = page.blocks.length === 1 && page.blocks[0].kind === 'cover';
             const showDocumentKop = !isKospBook && pageIndex === 0 && !isCoverPage;
@@ -1167,7 +1276,8 @@ export const DocumentWorkspaceView: React.FC<DocumentWorkspaceViewProps> = ({
                 </div>
               </div>
             );
-          })}
+          })
+          )}
         </div>
       </div>
     </div>

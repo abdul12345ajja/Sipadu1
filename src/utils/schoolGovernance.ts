@@ -21,7 +21,7 @@ export function getWhatsAppSupportPath(message?: string): string {
 }
 export const APP_SUPPORT_HOURS = 'Senin – Sabtu, 08.00 – 17.00 WIB (Minggu & Hari Libur Nasional: Layanan Tiket Email)';
 export const APP_BUSINESS_ADDRESS =
-  'Jl. Nusantara Komplek Pendidikan, Kec. Perbaungan, Kabupaten Serdang Bedagai, Provinsi Sumatera Utara 20986, Indonesia';
+  'Jl. Pendidikan Digital No. 01, Kecamatan Nusantara, Kabupaten Nusantara, Provinsi Nusantara, Indonesia';
 
 export const TAHUN_PELAJARAN_OPTIONS = [
   '2024/2025',

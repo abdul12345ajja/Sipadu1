@@ -72,8 +72,8 @@ const VALID_BILLING = {
   email: 'ahmad.fauzi@contoh.sch.id',
   phone: '081298765432',
   address: 'Jl. Merdeka Pendidikan No. 45',
-  city: 'Kab. Deli Serdang',
-  province: 'Sumatera Utara',
+  city: 'Kab. Maju',
+  province: 'Provinsi Nusantara',
   postalCode: '20512',
 };
 

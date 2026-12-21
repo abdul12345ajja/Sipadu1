@@ -216,15 +216,15 @@ export function buildSiapbosDemoWorkspace(
   const year = baseWorkspace.profile.tahunAnggaran || new Date().getFullYear();
   const schoolKey = baseWorkspace.schoolKey;
   const kodeSurat = baseWorkspace.profile.kodeSingkatSurat || 'SDN01';
-  const schoolName = baseWorkspace.profile.namaSekolah.trim() || 'SD Negeri 01 Harapan Bangsa';
+  const schoolName = baseWorkspace.profile.namaSekolah.trim() || 'SD Negeri Nusantara';
 
   const profile = {
     ...baseWorkspace.profile,
-    npsn: baseWorkspace.profile.npsn || '20260101',
+    npsn: baseWorkspace.profile.npsn || '1020XXXX',
     namaSekolah: schoolName,
-    alamatSekolah: baseWorkspace.profile.alamatSekolah.trim() || 'Jl. Pendidikan No. 14, Kec. Sukamaju',
-    kotaKabupaten: baseWorkspace.profile.kotaKabupaten.trim() || 'Kab. Serdang Bedagai',
-    provinsi: baseWorkspace.profile.provinsi.trim() || 'Sumatera Utara',
+    alamatSekolah: baseWorkspace.profile.alamatSekolah.trim() || 'Jl. Pendidikan Digital No. 01, Desa Nusantara, Kecamatan Nusantara',
+    kotaKabupaten: baseWorkspace.profile.kotaKabupaten.trim() || 'Kab. Nusantara',
+    provinsi: baseWorkspace.profile.provinsi.trim() || 'Provinsi Nusantara',
     tahunAnggaran: year,
     tahapAktif: 'Tahap 1' as const,
     paguBosTahunan: Math.max(baseWorkspace.profile.paguBosTahunan || 0, 120_000_000),
@@ -292,7 +292,7 @@ export function buildSiapbosDemoWorkspace(
             id: 'VND-DEMO-1',
             namaToko: 'CV Mitra Aksara Nusantara',
             namaPemilik: 'Andi Kurniawan',
-            alamat: 'Jl. Merdeka No. 88, Kab. Serdang Bedagai',
+            alamat: 'Jl. Merdeka No. 88, Kab. Nusantara',
             npwp: '02.456.789.1-125.000',
             noKtp: '1218021505850002',
             bankName: 'Bank BRI',
@@ -303,7 +303,7 @@ export function buildSiapbosDemoWorkspace(
             id: 'VND-DEMO-2',
             namaToko: 'Catering Ibu Sari Mandiri',
             namaPemilik: 'Sari Wulandari',
-            alamat: 'Jl. Kartini No. 5, Kec. Sukamaju',
+            alamat: 'Jl. Kartini No. 5, Kec. Nusantara',
             npwp: '',
             noKtp: '1218024808880004',
             bankName: 'Bank Mandiri',

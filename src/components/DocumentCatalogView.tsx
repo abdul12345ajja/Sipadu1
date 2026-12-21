@@ -15,6 +15,7 @@ import type {
   HydratedAdminDocument,
   UserRole,
 } from '../types/schoolAdmin.ts';
+import { getPrincipalSampleDocByTemplateId } from '../data/principalSamplePack.ts';
 import { TIER_INFO } from '../utils/schoolPricing.ts';
 import { ThreeStepWorkflowBar } from './ThreeStepWorkflowBar.tsx';
 
@@ -33,6 +34,7 @@ interface DocumentCatalogViewProps {
   onRequestPrint: (doc: HydratedAdminDocument) => void;
   onRequestPdf: (doc: HydratedAdminDocument) => void;
   onOpenSubscriptionModal: () => void;
+  onOpenPrincipalSample?: (templateId: string) => void;
 }
 
 export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
@@ -50,6 +52,7 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
   onRequestPrint,
   onRequestPdf,
   onOpenSubscriptionModal,
+  onOpenPrincipalSample,
 }) => {
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const isSubjectBlocked = role === 'teacher' && Boolean(subjectRestriction?.restricted);
@@ -122,6 +125,33 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
         </div>
       )}
 
+      {/* Koleksi 9 Contoh Lengkap Administrasi Kepala Sekolah (SD Negeri Nusantara) */}
+      {role === 'principal' && onOpenPrincipalSample && (
+        <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-emerald-700 text-white flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 text-xs space-y-0.5">
+              <p className="font-bold text-emerald-950">
+                Koleksi 9 Contoh Dokumen Lengkap Kepala Sekolah — Siap Cetak A4 (SD Negeri Nusantara)
+              </p>
+              <p className="text-emerald-900/85">
+                RKJM (14 hlm), RKT (12 hlm), RKAS Dana BOSP nominal penuh (12 hlm), KSP/KOM (12 hlm), SK Pembagian Tugas &amp; Struktur (5 hlm), Rekap Kehadiran 98,6% &amp; Mutasi (4 hlm), Kaldik &amp; Jadwal Induk (4 hlm), Supervisi/PKG (4 hlm), serta EDS/Rapor &amp; KIB (4 hlm).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenPrincipalSample('ks-rkjm')}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          >
+            <Eye className="w-3.5 h-3.5 shrink-0" />
+            <span>Buka 9 Contoh Lengkap</span>
+          </button>
+        </div>
+      )}
+
       {/* Role-Specific Official License Promotion Banner */}
       {!hasActiveSubscription && (
         <div className="bg-amber-50 border border-amber-300 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -179,6 +209,8 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
             const tierMeta = TIER_INFO[doc.tier];
             const isFreeDoc = doc.tier === 'FREE';
             const unlocked = !isSubjectBlocked && (isFreeDoc || isDocUnlocked(doc.scopedDocumentId));
+            const sampleDoc =
+              role === 'principal' ? getPrincipalSampleDocByTemplateId(doc.id) : undefined;
 
             return (
               <article
@@ -250,19 +282,34 @@ export const DocumentCatalogView: React.FC<DocumentCatalogViewProps> = ({
                   </div>
                 </div>
 
-                {/* Actions: Pratinjau, Cetak, Download PDF */}
+                {/* Actions: Buka Dokumen Lengkap (KS), Galeri Contoh, Cetak, Download PDF */}
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={isSubjectBlocked}
                     onClick={() => onOpenPreview(doc)}
-                    className="flex-1 min-w-[125px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0F294A] hover:bg-[#173B69] rounded-lg transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-[#0F294A] hover:bg-[#173B69] rounded-lg transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <Eye className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      {isSubjectBlocked ? 'Pratinjau Terkunci' : 'Lihat Pratinjau / Contoh Hasil'}
+                      {isSubjectBlocked
+                        ? 'Pratinjau Terkunci'
+                        : sampleDoc
+                          ? `Buka Dokumen Lengkap (${sampleDoc.pages.length} Halaman)`
+                          : 'Lihat Pratinjau / Contoh Hasil'}
                     </span>
                   </button>
+
+                  {sampleDoc && onOpenPrincipalSample && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPrincipalSample(doc.id)}
+                      className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg transition-colors whitespace-nowrap"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0 text-emerald-700" />
+                      <span>Contoh Netral</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

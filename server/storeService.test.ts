@@ -62,8 +62,8 @@ const VALID_BILLING = {
   email: 'siti.rahmawati@contoh.sch.id',
   phone: '081234567890',
   address: 'Jl. Pendidikan No. 18, Kel. Simpang Tiga',
-  city: 'Kab. Serdang Bedagai',
-  province: 'Sumatera Utara',
+  city: 'Kab. Nusantara',
+  province: 'Provinsi Nusantara',
   postalCode: '20986',
 };
 

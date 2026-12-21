@@ -61,8 +61,8 @@ test('Paket Guru 1 Mapel & paket tahunan menyimpan lockedFieldsSnapshot dan masa
       unlockedDocumentIds: ['SUB-BUNDLE_KEPSEK-NPSN1234'],
       schoolKey: 'NPSN1234',
       lockedFieldsSnapshot: {
-        schoolName: 'SD NEGERI 101929',
-        npsn: '10209500',
+        schoolName: 'SD NEGERI NUSANTARA',
+        npsn: '1020XXXX',
         namaKepalaSekolah: 'Abdul Patah Haris',
       },
       amount: 170512,
@@ -83,7 +83,7 @@ test('Paket Guru 1 Mapel & paket tahunan menyimpan lockedFieldsSnapshot dan masa
   );
   assert.equal(status.status, 'PAID');
   assert.equal(status.statusCode, '00');
-  assert.equal(status.lockedFieldsSnapshot?.npsn, '10209500');
+  assert.equal(status.lockedFieldsSnapshot?.npsn, '1020XXXX');
 
   const expiredToken = issueReceiptToken(
     {

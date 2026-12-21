@@ -40,6 +40,7 @@ import { LegalAndContactPage } from './components/LegalAndContactPage.tsx';
 import { OperatorSuratView } from './components/OperatorSuratView.tsx';
 import { PackageCatalogView } from './components/PackageCatalogView.tsx';
 import { PpdbModuleView } from './components/PpdbModuleView.tsx';
+import { PrincipalSamplePackModal } from './components/PrincipalSamplePackModal.tsx';
 import { PublicLandingPage } from './components/PublicLandingPage.tsx';
 import { QrisPaymentModal } from './components/QrisPaymentModal.tsx';
 import { RoleSelectionPage } from './components/RoleSelectionPage.tsx';
@@ -322,6 +323,7 @@ export default function App() {
   });
   const [complianceTab, setComplianceTab] = useState<ComplianceTab | null>(null);
   const [sampleDocKind, setSampleDocKind] = useState<SampleDocKind | null>(null);
+  const [principalSampleId, setPrincipalSampleId] = useState<string | null>(null);
   const [tokenValidationOpen, setTokenValidationOpen] = useState(false);
   const [paymentModal, setPaymentModal] = useState<PaymentModalRequest | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -1946,6 +1948,7 @@ export default function App() {
                       onRequestPrint={(doc) => handleRequestUnlockAndExecute(doc, 'print')}
                       onRequestPdf={(doc) => handleRequestUnlockAndExecute(doc, 'pdf')}
                       onOpenSubscriptionModal={handleOpenSubscriptionModal}
+                      onOpenPrincipalSample={(tplId) => setPrincipalSampleId(tplId)}
                     />
                   ) : (
                     <PpdbModuleView onNotice={setPrintNotice} />
@@ -1992,6 +1995,14 @@ export default function App() {
           navigatePortal('sipadu');
         }}
         onClose={() => setSampleDocKind(null)}
+      />
+
+      {/* Complete 9-Document Administrasi Kepala Sekolah Sample Pack Modal */}
+      <PrincipalSamplePackModal
+        open={principalSampleId !== null}
+        initialTemplateId={principalSampleId}
+        onClose={() => setPrincipalSampleId(null)}
+        onNotice={setPrintNotice}
       />
 
       {/* Token Validation Modal */}

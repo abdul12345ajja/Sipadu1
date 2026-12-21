@@ -159,10 +159,10 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                 PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
               </p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD/MI PERCONTOHAN SIPADU
+                SD NEGERI NUSANTARA
               </p>
               <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000 ·
+                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 1020XXXX ·
                 support@sipadu.my.id
               </p>
             </div>
@@ -447,13 +447,13 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
           <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-8 pt-6 text-center text-[11px] font-sans">
             <div>
               <p>Mengetahui,</p>
-              <p>Kepala SD/MI Percontohan SIPADU</p>
+              <p>Kepala SD Negeri Nusantara</p>
               <div className="h-12" />
               <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
               <p className="font-mono text-[10px]">NIP. 19800101 200501 1 001</p>
             </div>
             <div>
-              <p>Kota Pendidikan, 04 Maret 2026</p>
+              <p>Nusantara, 04 Maret 2026</p>
               <p>Guru Mata Pelajaran</p>
               <div className="h-12" />
               <p className="font-bold underline">Nama Guru Penyusun, S.Pd.</p>
@@ -477,10 +477,10 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                 PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
               </p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD/MI PERCONTOHAN SIPADU
+                SD NEGERI NUSANTARA
               </p>
               <p className="text-[10px] text-slate-600 font-sans">
-                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000 · Pengelola Dana BOSP
+                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 1020XXXX · Pengelola Dana BOSP
                 Reguler
               </p>
             </div>
@@ -504,7 +504,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                 <tr>
                   <td className="py-1 w-36 font-semibold align-top">Sudah terima dari</td>
                   <td className="py-1 w-4 align-top">:</td>
-                  <td className="py-1">Bendahara Dana BOSP SD/MI Percontohan SIPADU</td>
+                  <td className="py-1">Bendahara Dana BOSP SD Negeri Nusantara</td>
                 </tr>
                 <tr>
                   <td className="py-1 font-semibold align-top">Uang sejumlah</td>
@@ -637,7 +637,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
         <div className="a4-sheet doc-chapter-break print:break-before-page paper-f4 max-w-[720px] mx-auto bg-white border border-slate-300 shadow-[0_12px_36px_-12px_rgba(11,25,44,0.14)] px-6 sm:px-10 py-8 sm:py-10 text-slate-900 font-serif text-[12px] sm:text-[13px] leading-relaxed space-y-5">
           <div className="border-b-2 border-[#0B192C] pb-2 flex items-center justify-between font-sans text-xs">
             <span className="font-bold uppercase text-[#0B192C]">
-              MINI BUNDEL SPJ SIAPBOS — SD/MI PERCONTOHAN SIPADU
+              MINI BUNDEL SPJ SIAPBOS — SD NEGERI NUSANTARA
             </span>
             <span className="font-mono text-[10px] text-slate-600">
               BAPB · BAST · ST/SPPD · Cek BKU
@@ -706,7 +706,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                   </td>
                   <td className="border border-slate-800 px-2 py-1.5">
                     Verifikasi SPJ BOSP Tahap I &amp; Rekonsiliasi ARKAS di Dinas Pendidikan Kab.
-                    Serdang Bedagai
+                    Nusantara
                   </td>
                 </tr>
                 <tr>
@@ -751,10 +751,10 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
                 PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
               </p>
               <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-                SD/MI PERCONTOHAN SIPADU
+                SD NEGERI NUSANTARA
               </p>
               <p className="text-[10px] sm:text-[11px] text-slate-600 font-sans">
-                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000 · Terakreditasi A
+                Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 1020XXXX · Terakreditasi A
               </p>
             </div>
             <OfficialSchoolCrestSvg />
@@ -775,7 +775,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
           <p className="text-justify font-sans text-[11.5px]">
             Setelah memperhatikan pertimbangan Komite Sekolah, hasil evaluasi Rapor Pendidikan
             Tahun 2025, serta verifikasi Tim Pengembang Kurikulum bersama Pengawas Pembina, dengan
-            ini Kurikulum Satuan Pendidikan (KSP) SD/MI Percontohan SIPADU ditetapkan berlaku
+            ini Kurikulum Satuan Pendidikan (KSP) SD Negeri Nusantara ditetapkan berlaku
             efektif mulai Tahun Pelajaran 2025/2026 mengacu Permendikbudristek No. 12 Tahun 2024 dan
             Kepka BSKAP No. 046/H/KR/2025.
           </p>
@@ -789,8 +789,8 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
               <p className="text-[10px] text-slate-600">SK Komite No. 001/KM/2025</p>
             </div>
             <div>
-              <p>Ditetapkan di Kota Pendidikan, 14 Juli 2025</p>
-              <p>Kepala SD/MI Percontohan SIPADU</p>
+              <p>Ditetapkan di Nusantara, 14 Juli 2025</p>
+              <p>Kepala SD Negeri Nusantara</p>
               <div className="h-11" />
               <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
               <p className="font-mono text-[10px]">NIP. 19800101 200501 1 001</p>
@@ -817,7 +817,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
           <div className="text-center space-y-0.5 border-b border-slate-300 pb-2">
             <p className="font-bold uppercase text-sm text-[#0B192C]">DAFTAR ISI</p>
             <p className="font-sans text-[10.5px] text-slate-500">
-              Dokumen 1 Kurikulum Satuan Pendidikan (KSP) — SD/MI Percontohan SIPADU
+              Dokumen 1 Kurikulum Satuan Pendidikan (KSP) — SD Negeri Nusantara
             </p>
           </div>
           <div className="space-y-1.5 text-[11.5px] font-sans print-avoid-break break-inside-avoid">
@@ -850,7 +850,7 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
           <div className="print-avoid-break break-inside-avoid rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2 text-justify font-sans text-[11.5px]">
             <p className="font-bold text-[#0B192C]">A. Analisis Konteks &amp; Capaian Rapor Pendidikan</p>
             <p>
-              SD/MI Percontohan SIPADU (NPSN 00000000) menyelenggarakan 12 rombongan belajar dengan
+              SD Negeri Nusantara (NPSN 1020XXXX) menyelenggarakan 12 rombongan belajar dengan
               318 peserta didik dan 18 pendidik terlatih. Berdasarkan Rapor Pendidikan 2025, capaian{' '}
               <strong>Literasi mencapai 89,4% (Baik)</strong> dan{' '}
               <strong>Numerasi 85,2% (Baik)</strong>, dengan fokus penguatan pembiasaan literasi
@@ -981,10 +981,10 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
             PORTAL ADMINISTRASI SEKOLAH &amp; MADRASAH DIGITAL
           </p>
           <p className="text-sm sm:text-base font-bold uppercase text-[#0B192C]">
-            SD/MI PERCONTOHAN SIPADU
+            SD NEGERI NUSANTARA
           </p>
           <p className="text-[10px] text-slate-600 font-sans">
-            Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 00000000
+            Jl. Pendidikan Digital No. 01 — Portal sipadu.my.id · NPSN: 1020XXXX
           </p>
         </div>
         <OfficialSchoolCrestSvg />
@@ -1104,13 +1104,13 @@ export const SampleSheetDocumentContent: React.FC<{ kind: SampleDocKind }> = ({ 
       <div className="print-avoid-break break-inside-avoid grid grid-cols-2 gap-8 pt-4 text-center text-[11px] font-sans">
         <div>
           <p>Mengetahui,</p>
-          <p>Kepala SD/MI Percontohan SIPADU</p>
+          <p>Kepala SD Negeri Nusantara</p>
           <div className="h-10" />
           <p className="font-bold underline">Nama Kepala Sekolah, S.Pd.</p>
           <p className="font-mono text-[10px]">NIP. 19800101 200501 1 001</p>
         </div>
         <div>
-          <p>Kota Pendidikan, 05 Januari 2026</p>
+          <p>Nusantara, 05 Januari 2026</p>
           <p>Guru Bersangkutan</p>
           <div className="h-10" />
           <p className="font-bold underline">Nama Guru Penyusun, S.Pd.</p>

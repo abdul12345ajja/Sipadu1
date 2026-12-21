@@ -382,7 +382,7 @@ export const CheckoutPageView: React.FC<CheckoutPageViewProps> = ({
                     required
                     value={billing.city}
                     onChange={(e) => updateField('city', e.target.value)}
-                    placeholder="Contoh: Kab. Serdang Bedagai"
+                    placeholder="Contoh: Kab. Nusantara"
                     className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0B192C]"
                   />
                 </label>
@@ -395,7 +395,7 @@ export const CheckoutPageView: React.FC<CheckoutPageViewProps> = ({
                       required
                       value={billing.province}
                       onChange={(e) => updateField('province', e.target.value)}
-                      placeholder="Sumatera Utara"
+                      placeholder="Provinsi Nusantara"
                       className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-[#0B192C]"
                     />
                   </label>

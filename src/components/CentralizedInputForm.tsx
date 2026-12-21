@@ -586,7 +586,7 @@ export const CentralizedInputForm: React.FC<CentralizedInputFormProps> = ({
               )}
             </div>
             <datalist id="sipadu-kabupaten-suggestions">
-              <option value="Kabupaten Serdang Bedagai" />
+              <option value="Kabupaten Nusantara" />
             </datalist>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
               <label className="space-y-1">
@@ -726,7 +726,7 @@ export const CentralizedInputForm: React.FC<CentralizedInputFormProps> = ({
                 <input
                   type="text"
                   list="sipadu-kabupaten-suggestions"
-                  placeholder="Misal: Kabupaten Serdang Bedagai"
+                  placeholder="Misal: Kabupaten Nusantara"
                   value={schoolSettings.kotaTempatCetak}
                   onChange={(e) =>
                     updateSchoolSettings({

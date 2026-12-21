@@ -97,7 +97,7 @@ export function buildLetterMasterContext(settings: Partial<SchoolSettings>): Let
   const satuanLabel = isMadrasah ? 'Madrasah' : 'Sekolah';
   const kota = settings.kotaTempatCetak?.trim() || 'Kota Pendidikan';
   const kecamatan = settings.kecamatan?.trim() || 'Pendidikan Digital';
-  const provinsi = settings.provinsi?.trim() || 'Sumatera Utara';
+  const provinsi = settings.provinsi?.trim() || 'Provinsi Nusantara';
   const instansiInduk = isMadrasah
     ? `Kantor Kementerian Agama ${kota}`
     : `Dinas Pendidikan ${kota}`;

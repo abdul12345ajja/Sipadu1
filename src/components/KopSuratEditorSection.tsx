@@ -259,8 +259,8 @@ export const KopSuratEditorSection: React.FC = () => {
                   </p>
                   <p className="text-[11px] text-slate-500 truncate">
                     {effectiveLogos.isAutoSerdangBedagai
-                      ? `Otomatis: Kab. Serdang Bedagai (${schoolSettings.jenjang})`
-                      : 'PNG/JPG transparan · Otomatis untuk Kab. Serdang Bedagai SD/SMP'}
+                      ? `Logo wilayah terdeteksi otomatis (${schoolSettings.jenjang})`
+                      : 'PNG/JPG transparan · Otomatis sesuai wilayah sekolah (bila tersedia)'}
                   </p>
                 </div>
               </div>
